@@ -21,27 +21,27 @@ test('mobile scheduling skips all offscreen stages', () => {
 test('A2 engineering artwork exposes four correctly named technical callouts', () => {
   assert.equal((component.match(/class="hww-callout"/g) ?? []).length, 4);
   for (const label of ['Backer', 'Mount rail', 'Core panel', 'Printed face']) {
-    assert.match(component, new RegExp(`>${label}<`));
+    assert.ok(component.includes('>' + label + '<'));
   }
 });
 
 test('A3 material captions are independently anchored to their corresponding swatches', () => {
   assert.equal((component.match(/class="hww-caption hww-caption-/g) ?? []).length, 3);
-  for (const label of ['Sage', 'Paper', 'Accent']) assert.match(component, new RegExp(`>${label}<`));
-  assert.match(styles, /\\.hww-caption-sage\\s*\\{left:33\\.3%;top:83\\.5%;\\}/);
-  assert.match(styles, /\\.hww-caption-paper\\s*\\{left:54\\.2%;top:83\\.5%;\\}/);
-  assert.match(styles, /\\.hww-caption-red\\s*\\{left:77\\.1%;top:75\\.5%;\\}/);
+  for (const label of ['Sage', 'Paper', 'Accent']) assert.ok(component.includes('>' + label + '<'));
+  assert.ok(styles.includes('.hww-caption-sage {left:33.3%;top:83.5%;}'));
+  assert.ok(styles.includes('.hww-caption-paper {left:54.2%;top:83.5%;}'));
+  assert.ok(styles.includes('.hww-caption-red {left:77.1%;top:75.5%;}'));
 });
 
 test('A4 highlights the existing rendered sign with a blueprint frame, not duplicate lettering', () => {
-  assert.match(component, /class="hww-sign"/);
-  assert.match(component, /stroke-dasharray="4 5"/);
-  assert.doesNotMatch(component, /<text[^>]*>iasidea\\./);
-  assert.match(styles, /\\.hww-step\\[data-hww-active\\] \\.hww-sign \\{animation:hww-signage/);
+  assert.ok(component.includes('class="hww-sign"'));
+  assert.ok(component.includes('stroke-dasharray="4 5"'));
+  assert.ok(!component.includes('iasidea.</text>'));
+  assert.ok(styles.includes('.hww-step[data-hww-active] .hww-sign {animation:hww-signage'));
 });
 
 test('active stage state and rail progress are bound to the same stage duration', () => {
-  assert.match(component, /--hww-stage-duration:\\s*<\\?=\\s*\\(int\\)\\$duration\\s*\\?>ms/);
-  assert.match(styles, /\\.hww-step\\[data-hww-active\\] \\.hww-rail::after \\{animation:hww-rail-progress var\\(--hww-stage-duration,3000ms\\)/);
-  assert.match(styles, /\\.hww-step\\[data-hww-state=past\\] \\.hww-rail::after/);
+  assert.ok(component.includes('--hww-stage-duration:<?= (int)$duration ?>ms'));
+  assert.ok(styles.includes('.hww-step[data-hww-active] .hww-rail::after {animation:hww-rail-progress var(--hww-stage-duration,3000ms)'));
+  assert.ok(styles.includes('.hww-step[data-hww-state=past] .hww-rail::after'));
 });
