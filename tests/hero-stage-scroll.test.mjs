@@ -110,7 +110,7 @@ test('row layout: one fresh input from split or partial rotation goes straight t
   assert.deepEqual(rows(670, 90), auto(3));
   assert.deepEqual(rows(836, 90), auto(3));
   assert.deepEqual(rows(1100, 90), auto(4));
-  assert.deepEqual(rows(1100, -90), auto(2));
+  assert.deepEqual(rows(1100, -90), auto(1));
   assert.deepEqual(rows(500, -90), auto(0));
   assert.deepEqual(intent(500, 12), manual);
 });

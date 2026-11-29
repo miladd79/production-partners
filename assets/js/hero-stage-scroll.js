@@ -42,16 +42,26 @@ export function stageIntent(y, delta, start, distance, galleryOverlap = 0, autoR
   // Browser zoom can quantize scrollY to fractional CSS pixels.
   const near = [hero, split, rotated, gallery].find(stop => Math.abs(y - stop) < (stop === split && autoRotate ? 1.5 : 0.75));
   if (near !== undefined) y = near;
+  const exit = gallery + Math.max(0, galleryOverlap);
+  if (autoRotate && galleryOverlap > 0 && Math.abs(y - exit) < .75) y = exit;
   const down = delta > 0;
   const auto = index => ({ kind: 'auto', index });
   if (y < hero) return down && y + delta >= hero ? auto(0) : { kind: 'native' };
-  if (y > gallery) return !down && y + delta <= gallery ? auto(3) : { kind: 'native' };
+  if (y > gallery) {
+    if (autoRotate && galleryOverlap > 0) {
+      if (down) return { kind: 'native' };
+      if (y <= exit) return auto(3);
+      return y + delta <= exit ? auto(4) : { kind: 'native' };
+    }
+    return !down && y + delta <= gallery ? auto(3) : { kind: 'native' };
+  }
   if (down) {
     if (y < split) return auto(1);
     if (y < rotated) return autoRotate ? auto(3) : { kind: 'manual' };
     if (y < gallery) return auto(3);
     if (y === gallery && galleryOverlap > 0) return auto(4);
   } else {
+    if (autoRotate && y > split) return auto(1);
     if (y > rotated) return auto(2);
     // A fresh upward gesture from any rotation progress reverses the
     // existing timeline all the way to the full hero. Forward scrubbing
@@ -73,8 +83,10 @@ export class HeroStageScroll {
     this.options = { ...STAGE_SCROLL, ...options };
     this.raf = 0;
     this.target = null;
-    this.pendingGallery = false;
-    this.earlyWheel = false;
+    this.pendingStage = null;
+    this.earlyWheel = null;
+    this.transitionFraction = 0;
+    this.transitionDirection = 0;
     this.lastWheel = -Infinity;
     this.wheelOwned = false;
     this.accum = 0;
@@ -124,6 +136,20 @@ export class HeroStageScroll {
     return stopPositions(start, distance)[3];
   }
 
+  returnStop() {
+    const gallery = this.galleryStop();
+    return gallery + ((this.options.autoRotate || this.hero.panelAxis === 'rows') ? Math.max(0, this.hero.galleryOverlap || 0) : 0);
+  }
+
+  // Only a distinct gesture in the final part of a transition may queue one
+  // adjacent stop in the same direction. Never queue a forward gallery exit.
+  nextQueued(direction) {
+    if (this.target === null || this.transitionFraction < .85 || direction !== this.transitionDirection) return null;
+    if (direction > 0) return this.target === 1 ? 3 : null;
+    if (!(this.options.autoRotate || this.hero.panelAxis === 'rows')) return null;
+    return ({4:3, 3:1, 1:0})[this.target] ?? null;
+  }
+
   // Native touch momentum (and platform wheel scrolling) can cross the end of
   // the sticky track without a cancellable input event at the boundary.
   // Arm only on a real upward input originating BELOW the gallery. Programmatic
@@ -142,7 +168,7 @@ export class HeroStageScroll {
       return;
     }
     guard.last = now; // Keep ownership through native momentum, not a fixed lock timer.
-    const end = this.galleryStop();
+    const end = this.returnStop();
     if (window.scrollY < end - .75) {
       guard.landed = true;
       if (guard.source === 'wheel') this.wheelOwned = true;
@@ -193,11 +219,11 @@ export class HeroStageScroll {
     const fresh = now - this.lastWheel > this.options.quietMs;
     if (fresh) {
       this.wheelOwned = false; this.accum = 0; this.returnGuard = null;
-      this.earlyWheel = this.target === 1 && this.hero.progress >= STAGE_STOPS[1] - .06;
+      this.earlyWheel = this.nextQueued(Math.sign(delta));
     }
-    if (delta < 0) { this.pendingGallery = false; this.earlyWheel = false; }
+    if (this.target !== null && Math.sign(delta) !== this.transitionDirection) { this.pendingStage = null; this.earlyWheel = null; }
     if (delta > 0) this.returnGuard = null;
-    else if (window.scrollY > this.galleryStop() + .75) this.armReturn('wheel');
+    else if (window.scrollY > this.returnStop() + .75) this.armReturn('wheel');
     this.lastWheel = now;
     if (!e.cancelable) {
       // A native upward burst is still guarded by the scroll listener.
@@ -205,12 +231,11 @@ export class HeroStageScroll {
       return;
     }
     if (this.target !== null || this.wheelOwned) {
-      // Accept only a distinct new gesture near the end of the split. A
-      // momentum tail from the original gesture must never skip Stage 2.
-      if (this.target === 1 && this.earlyWheel && delta > 0) {
+      // Only a fresh input, not momentum from the original gesture.
+      if (this.earlyWheel !== null && Math.sign(delta) === this.transitionDirection) {
         this.accum += delta;
-        if (this.accum >= this.options.wheelThreshold) {
-          this.pendingGallery = true; this.earlyWheel = false; this.accum = 0;
+        if (Math.abs(this.accum) >= this.options.wheelThreshold) {
+          this.pendingStage = this.earlyWheel; this.earlyWheel = null; this.accum = 0;
         }
       }
       e.preventDefault();
@@ -219,10 +244,10 @@ export class HeroStageScroll {
     }
     // Even if native scrolling landed exactly on the stop, its remaining wheel
     // events are not a fresh request to collapse the gallery.
-    if (this.returnGuard?.source === 'wheel' && delta < 0 && window.scrollY <= this.galleryStop() + .75) {
+    if (this.returnGuard?.source === 'wheel' && delta < 0 && window.scrollY <= this.returnStop() + .75) {
       e.preventDefault();
       this.wheelOwned = true;
-      if (window.scrollY < this.galleryStop() - .75) window.scrollTo({ top: this.galleryStop(), behavior: 'instant' });
+      if (window.scrollY < this.returnStop() - .75) window.scrollTo({ top: this.returnStop(), behavior: 'instant' });
       this.hero.request();
       return;
     }
@@ -249,15 +274,18 @@ export class HeroStageScroll {
     if (e.touches.length !== 1) { this.touch = null; this.cancel(); return; }
     if (!this.active() || this.excluded(e.target, 1) || this.excluded(e.target, -1)) { this.touch = null; return; }
     const t = e.touches[0];
-    if (!this.hero.stage.contains(e.target) || window.scrollY > this.galleryStop() + .75) {
+    const y = window.scrollY, gallery = this.galleryStop(), end = this.returnStop();
+    const inOverlap = end > gallery && y >= gallery - .75 && y <= end + .75;
+    if ((!this.hero.stage.contains(e.target) && !inOverlap) || y > end + .75) {
       // Observe (do not hijack) native swipes starting in the next section.
       this.touch = null;
       this.nativeTouch = { x: t.clientX, y: t.clientY, lastY: t.clientY,
-        fromBelow: window.scrollY > this.galleryStop() + .75 };
+        fromBelow: y > end + .75 };
       return;
     }
     this.touch = { x: t.clientX, y: t.clientY, lastY: t.clientY, axis: null,
-      consumed: this.target !== null && !(this.target === 1 && this.hero.progress >= STAGE_STOPS[1] - .06), native: false };
+      early: this.nextQueued(this.transitionDirection),
+      consumed: this.target !== null && this.nextQueued(this.transitionDirection) === null, native: false };
   }
 
   onTouchMove(e) {
@@ -292,8 +320,8 @@ export class HeroStageScroll {
     const delta = s.lastY - t.clientY;
     s.lastY = t.clientY;
     if (s.consumed || this.target !== null) {
-      if (!s.consumed && this.target === 1 && delta > 0) this.pendingGallery = true;
-      if (!s.consumed && delta < 0) this.pendingGallery = false;
+      if (!s.consumed && s.early !== null && Math.sign(delta) === this.transitionDirection) this.pendingStage = s.early;
+      if (delta && Math.sign(delta) !== this.transitionDirection) this.pendingStage = null;
       e.preventDefault(); s.consumed = true; return;
     }
     if (!delta) return;
@@ -334,21 +362,26 @@ export class HeroStageScroll {
     const reverseRotation = index === 0
       ? clamp((from - STAGE_STOPS[1]) / (STAGE_STOPS[2] - STAGE_STOPS[1]), 0, 1) : 0;
     const fullGallery = index === 3 && from < STAGE_STOPS[2];
-    const duration = index <= 1
-      ? this.options.revealSplitMs + reverseRotation * this.options.reverseExtraMs
-      : index === 4 ? this.options.galleryExitMs :
-        fullGallery ? this.options.rowsGalleryMs : this.options.galleryMs;
+    const reverseGallery = index === 1 && from > STAGE_STOPS[1];
+    const reverseStack = index === 3 && y > stopPositions(start, distance)[3] + .75;
+    const duration = reverseStack || index === 4 ? this.options.galleryExitMs
+      : reverseGallery || fullGallery ? this.options.rowsGalleryMs
+      : index <= 1 ? this.options.revealSplitMs + reverseRotation * this.options.reverseExtraMs
+      : this.options.galleryMs;
     const begun = performance.now();
     let animationBounds = {start,distance};
     let overlap = this.hero.galleryOverlap;
     this.manual = null;
-    if (index !== 3) this.returnGuard = null;
+    this.returnGuard = null;
     this.target = index;
+    this.transitionDirection = Math.sign(destination({start,distance}) - y);
+    this.transitionFraction = 0;
     this.hero.track.dataset.stageScroll = 'running';
     const tick = now => {
       if (!this.active()) { this.cancel(); return; }
       const t = clamp((now - begun) / Math.max(1, duration), 0, 1);
       const ease = t * t * (3 - 2 * t);
+      this.transitionFraction = ease;
       // The track origin is stable while pinned. Avoid a layout read on every
       // animation tick; a responsive geometry change invalidates the cache.
       if (animationBounds.distance !== this.hero.distance || overlap !== this.hero.galleryOverlap) {
@@ -366,11 +399,11 @@ export class HeroStageScroll {
         this.raf = 0;
         this.target = null;
         this.hero.track.dataset.stageScroll = 'idle';
-        // A distinct gesture received near the end of the split is not lost.
-        // Only the gallery may be queued, never its exit.
-        const queued = index === 1 && this.pendingGallery;
-        this.pendingGallery = false; this.earlyWheel = false;
-        if (queued) this.start(3);
+        // Consume one separately initiated adjacent-stage request, if any.
+        const queued = this.pendingStage;
+        this.pendingStage = null; this.earlyWheel = null;
+        this.transitionDirection = 0;
+        if (queued !== null) this.start(queued);
         // Preserve ownership of the triggering gesture through its momentum tail.
       }
     };
@@ -381,9 +414,11 @@ export class HeroStageScroll {
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
     this.target = null;
-    this.pendingGallery = false; this.earlyWheel = false;
+    this.pendingStage = null; this.earlyWheel = null;
     this.wheelOwned = false;
     this.accum = 0;
+    this.transitionFraction = 0;
+    this.transitionDirection = 0;
     this.lastWheel = -Infinity;
     this.manual = null;
     this.touch = null;

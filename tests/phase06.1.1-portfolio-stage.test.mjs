@@ -14,8 +14,13 @@ test('one production gesture completes rotation and morph for columns and rows',
     for(const y of [499,500,620,836,1000])assert.deepEqual(route(axis,y,24),auto(3));
     assert.deepEqual(route(axis,100,24),auto(1));
     assert.deepEqual(route(axis,1100,24),auto(4));
-    assert.deepEqual(route(axis,1100,-24),auto(2));
+    assert.deepEqual(route(axis,1100,-24),auto(1));
     assert.deepEqual(route(axis,500,-24),auto(0));
+    for(const y of [501.6,620,836,1000])assert.deepEqual(route(axis,y,-24),auto(1));
+    assert.deepEqual(route(axis,1900,-24),auto(3));
+    assert.deepEqual(route(axis,1500,-24),auto(3));
+    assert.deepEqual(route(axis,2000,-200),auto(4));
+    assert.deepEqual(route(axis,2000,-24),{kind:"native"});
   }
 });
 test('automatic split boundary tolerates fractional viewport scroll rounding',()=>{
