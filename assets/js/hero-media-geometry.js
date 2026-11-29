@@ -88,9 +88,9 @@ export function mediaNaturalSize(source) {
   };
 }
 
-export function drawCoverFrame(ctx, source, width, height, focalX = 0.5, focalY = 0.5) {
+export function drawCoverFrame(ctx, source, width, height, focalX = 0.5, focalY = 0.5, viewWidth = width, viewHeight = height) {
   const { width: mw, height: mh } = mediaNaturalSize(source);
-  const rect = coverSourceRect(mw, mh, width, height, focalX, focalY);
+  const rect = coverSourceRect(mw, mh, viewWidth, viewHeight, focalX, focalY);
   ctx.drawImage(source, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, width, height);
   return rect;
 }

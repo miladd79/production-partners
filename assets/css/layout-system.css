@@ -119,24 +119,29 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible {outline-color:var
 @property --stack-clarity {syntax:'<number>';inherits:false;initial-value:1;}
 @media (prefers-reduced-motion:no-preference) {
   :root:not([data-motion=off]) .hero-experience.is-motion[data-stack-depth] .work {
-    --stack-blur-max:8px;
+    --stack-blur-max:var(--pp-gallery-blur-desktop, 8px);
     filter:blur(calc(var(--stack-blur-max) * var(--stack-depth)));
     opacity:calc(1 - .65 * var(--stack-depth));
     transform:scale(calc(1 - .015 * var(--stack-depth)));
     transform-origin:50% 50%;
   }
   :root:not([data-motion=off]) .hero-experience.is-motion + .bd[data-stack-entering] .bd-shell:not(:focus-within) {
-    --stack-entry-blur:8px;
+    --stack-entry-blur:var(--pp-entry-blur-desktop, 8px);
     --stack-entry-lift:48px;
     opacity:var(--stack-clarity, 1);
     filter:blur(calc(var(--stack-entry-blur) * (1 - var(--stack-clarity, 1))));
     transform:translateY(calc(var(--stack-entry-lift) * (1 - var(--stack-clarity, 1))));
   }
   @media (max-width:800px) {
-    :root:not([data-motion=off]) .hero-experience.is-motion[data-stack-depth] .work { --stack-blur-max:4px; }
+    :root:not([data-motion=off]) .hero-experience.is-motion[data-stack-depth] .work { --stack-blur-max:var(--pp-gallery-blur-mobile, 4px); }
     :root:not([data-motion=off]) .hero-experience.is-motion + .bd[data-stack-entering] .bd-shell:not(:focus-within) {
-      --stack-entry-blur:3px;
+      --stack-entry-blur:var(--pp-entry-blur-mobile, 3px);
       --stack-entry-lift:24px;
     }
   }
 }
+
+@property --pp-gallery-blur-desktop {syntax:'<length>';inherits:false;initial-value:8px;}
+@property --pp-gallery-blur-mobile {syntax:'<length>';inherits:false;initial-value:4px;}
+@property --pp-entry-blur-desktop {syntax:'<length>';inherits:false;initial-value:8px;}
+@property --pp-entry-blur-mobile {syntax:'<length>';inherits:false;initial-value:3px;}

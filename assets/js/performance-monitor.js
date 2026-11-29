@@ -1,4 +1,5 @@
 import { HERO_MOTION } from './hero-motion-config.js';
+import { ORIGINAL_RENDERING_PROFILE, RENDERING_PROFILES } from './performance-config.js';
 
 const { split, morph } = HERO_MOTION.stages;
 const WINDOW_MS = 2200;
@@ -18,7 +19,7 @@ export function classifyStage(state, previous) {
   if (state.target === 4) return 'layered';
   if (state.layered) return state.scrolling ? 'layered' : null;
   if (state.pastGallery) return state.scrolling ? 'page-scroll' : null;
-  if (state.target === 0 || state.target === 2 ||
+  if (state.target === 0 || state.target === 2 || (state.target === 1 && state.direction < 0) ||
       (state.scrolling && previous && p < previous.progress)) return 'reverse';
   if (state.target === 1) return 'split';
   if (p >= .999 && state.target === null) return 'gallery-idle';
@@ -41,6 +42,21 @@ export function estimateFrameInterval(intervals) {
   if (intervals.length < 8) return null;
   // Favor the faster recurring intervals. Late callbacks should not inflate the reference.
   return quantile([...intervals].sort((a, b) => a - b), .2);
+}
+
+export function assessCalibration(intervals) {
+  const observedIntervalMs = estimateFrameInterval(intervals);
+  let confidence = 'insufficient';
+  if (observedIntervalMs !== null) {
+    const sorted = [...intervals].sort((a, b) => a - b);
+    if (observedIntervalMs >= 25) confidence = 'ambiguous-slow';
+    else if (quantile(sorted, .8) > observedIntervalMs * 1.2) confidence = 'variable';
+    else confidence = 'observed-stable';
+  }
+  return {
+    samples: intervals.length, confidence, observedIntervalMs,
+    referenceIntervalMs: confidence === 'observed-stable' ? observedIntervalMs : null
+  };
 }
 
 export function summarizeFrames(intervals, baseline) {
@@ -68,21 +84,24 @@ function buffer(limit) {
 }
 
 export function createPerformanceMonitor({ readState, clock, document, LongTaskObserver }) {
-  const cadence = buffer(PERFORMANCE_LIMITS.intervals);
-  const history = buffer(PERFORMANCE_LIMITS.history);
-  const longTasks = buffer(PERFORMANCE_LIMITS.longTasks);
-  const stageData = new Map(PERFORMANCE_STAGES.map(stage => [stage, {
-    intervals: buffer(PERFORMANCE_LIMITS.intervals), windows: 0
+  const profileData = Object.fromEntries(Object.keys(RENDERING_PROFILES).map(profile => [profile, {
+    calibration: buffer(PERFORMANCE_LIMITS.intervals),
+    history: buffer(PERFORMANCE_LIMITS.history),
+    longTasks: buffer(PERFORMANCE_LIMITS.longTasks),
+    stages: Object.fromEntries(PERFORMANCE_STAGES.map(stage => [stage, {
+      intervals: buffer(PERFORMANCE_LIMITS.intervals), windows: 0
+    }]))
   }]));
   let enabled = false, raf = null, previous = null, stage = null, lastTime = null, session = null;
   const longTasksSupported = Boolean(LongTaskObserver?.supportedEntryTypes?.includes('longtask'));
   let exhausted = false, observer = null, callbackCount = 0, callbackWorkMs = 0;
+  let activeProfile = ORIGINAL_RENDERING_PROFILE, calibrating = false;
 
   function recordLongTasks(entries) {
     if (!session) return;
     for (const entry of entries) {
       if (entry.startTime >= session.start) {
-        longTasks.push({ stage: session.stage, startMs: entry.startTime, durationMs: entry.duration });
+        profileData[session.profile].longTasks.push({ stage: session.stage, startMs: entry.startTime, durationMs: entry.duration });
       }
     }
   }
@@ -96,8 +115,10 @@ export function createPerformanceMonitor({ readState, clock, document, LongTaskO
     }
     const intervals = session.intervals.read();
     if (intervals.length) {
-      stageData.get(session.stage).windows++;
-      history.push({ stage: session.stage, startMs: session.start, endMs: at, intervals });
+      const { profile, stage, calibration, start } = session;
+      const data = profileData[profile];
+      if (!calibration) data.stages[stage].windows++;
+      data.history.push({ profile, stage, calibration, startMs: start, endMs: at, intervals });
     }
     session = null;
     lastTime = null;
@@ -113,16 +134,20 @@ export function createPerformanceMonitor({ readState, clock, document, LongTaskO
     if (!enabled || document.hidden) return;
     const state = readState(now);
     const next = classifyStage(state, previous);
+    const profile = state.profile ?? ORIGINAL_RENDERING_PROFILE;
+    const calibration = next === 'gallery-idle' && Boolean(state.calibration);
     previous = state;
-    if (next !== stage) {
+    if (next !== stage || profile !== activeProfile || calibration !== calibrating) {
       finish(now);
       stage = next;
+      activeProfile = profile;
+      calibrating = calibration;
       exhausted = false;
     }
     if (next && !exhausted) {
       if (!session) {
-        session = { stage: next, start: now, intervals: buffer(PERFORMANCE_LIMITS.intervals) };
-        if (longTasksSupported) {
+        session = { stage: next, profile, calibration, start: now, intervals: buffer(PERFORMANCE_LIMITS.intervals) };
+        if (longTasksSupported && !calibration) {
           observer = new LongTaskObserver(list => recordLongTasks(list.getEntries()));
           observer.observe({ type: 'longtask' });
         }
@@ -130,8 +155,8 @@ export function createPerformanceMonitor({ readState, clock, document, LongTaskO
       if (lastTime !== null && now > lastTime) {
         const interval = now - lastTime;
         session.intervals.push(interval);
-        stageData.get(next).intervals.push(interval);
-        cadence.push(interval);
+        const data = profileData[profile];
+        (calibration ? data.calibration : data.stages[next].intervals).push(interval);
       }
       lastTime = now;
       const budget = next.endsWith('idle') || next === 'fullscreen' ? IDLE_WINDOW_MS : WINDOW_MS;
@@ -150,6 +175,7 @@ export function createPerformanceMonitor({ readState, clock, document, LongTaskO
     finish(clock.now());
     previous = null;
     stage = null;
+    calibrating = false;
     exhausted = false;
   }
 
@@ -161,27 +187,47 @@ export function createPerformanceMonitor({ readState, clock, document, LongTaskO
   document.addEventListener('visibilitychange', syncVisibility);
   return {
     wake,
+    changeProfile(profile) {
+      // Cut the window at the change itself, including while the monitor is paused.
+      stop();
+      activeProfile = profile;
+      wake();
+    },
     pause() { enabled = false; stop(); },
     resume() { enabled = true; syncVisibility(); },
     reset() {
       stop();
-      cadence.clear(); history.clear(); longTasks.clear();
-      for (const item of stageData.values()) { item.intervals.clear(); item.windows = 0; }
+      for (const data of Object.values(profileData)) {
+        data.calibration.clear(); data.history.clear(); data.longTasks.clear();
+        for (const item of Object.values(data.stages)) { item.intervals.clear(); item.windows = 0; }
+      }
       callbackCount = 0; callbackWorkMs = 0;
       syncVisibility();
     },
     report({ historyLimit = PERFORMANCE_LIMITS.history } = {}) {
-      const baseline = estimateFrameInterval(cadence.read());
+      const profiles = Object.fromEntries(Object.entries(profileData).map(([profile, data]) => {
+        const calibration = assessCalibration(data.calibration.read());
+        const baseline = calibration.referenceIntervalMs;
+        return [profile, {
+          calibration,
+          summaries: Object.fromEntries(Object.entries(data.stages).map(([name, item]) => [name, {
+            windows: item.windows, frames: summarizeFrames(item.intervals.read(), baseline)
+          }])),
+          history: historyLimit > 0 ? data.history.read().slice(-historyLimit).map(({ intervals, ...item }) => ({
+            ...item, frames: summarizeFrames(intervals, item.calibration ? null : baseline)
+          })) : [],
+          longTasks: data.longTasks.read()
+        }];
+      }));
+      const current = profiles[activeProfile];
+      const baseline = current.calibration.referenceIntervalMs;
       return {
-        version: 1, enabled, hidden: document.hidden, sampling: session !== null,
+        version: 2, enabled, hidden: document.hidden, sampling: session !== null, activeProfile, profiles,
         estimatedFrameIntervalMs: baseline, stage,
         callbackCount, callbackWorkMs,
-        live: session ? summarizeFrames(session.intervals.read(), baseline) : null,
-        summaries: Object.fromEntries([...stageData].map(([name, item]) => [name, {
-          windows: item.windows, frames: summarizeFrames(item.intervals.read(), baseline)
-        }])),
-        history: history.read().slice(-historyLimit).map(({ intervals, ...item }) => ({ ...item, frames: summarizeFrames(intervals, baseline) })),
-        longTasksSupported, longTasks: longTasks.read()
+        live: session ? summarizeFrames(session.intervals.read(), session.calibration ? null : baseline) : null,
+        calibration: current.calibration, summaries: current.summaries, history: current.history,
+        longTasksSupported, longTasks: current.longTasks
       };
     },
     destroy() {

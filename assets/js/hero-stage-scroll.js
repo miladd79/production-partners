@@ -77,6 +77,11 @@ export function manualPosition(position, delta, low, high, inputPx, maxStep) {
   return clamp(position + fraction * (high - low), low, high);
 }
 
+function inspectorInput(event) {
+  return document.documentElement.hasAttribute('data-performance-debug') &&
+    event.target instanceof Element && event.target.closest('[data-performance-inspector]');
+}
+
 export class HeroStageScroll {
   constructor(hero, options = STAGE_SCROLL) {
     this.hero = hero;
@@ -209,7 +214,7 @@ export class HeroStageScroll {
   }
 
   onWheel(e) {
-    if (!this.active() || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey ||
+    if (inspectorInput(e) || !this.active() || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey ||
         Math.abs(e.deltaX) >= Math.abs(e.deltaY) || this.excluded(e.target, Math.sign(e.deltaY))) return;
     const scale = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
     const delta = e.deltaY * scale;
@@ -269,6 +274,7 @@ export class HeroStageScroll {
   }
 
   onTouchStart(e) {
+    if (inspectorInput(e)) return;
     this.returnGuard = null;
     this.nativeTouch = null;
     if (e.touches.length !== 1) { this.touch = null; this.cancel(); return; }
@@ -342,10 +348,11 @@ export class HeroStageScroll {
     if (this.returnGuard?.source === 'touch') this.returnGuard.last = performance.now();
   }
   onKey(e) {
+    if (inspectorInput(e)) return;
     if (['Tab', 'Escape', 'Home', 'End', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', ' '].includes(e.key)) this.cancel();
   }
-  onPointer(e) { if (e.pointerType === 'mouse') this.cancel(); }
-  onClick(e) { if (e.target instanceof Element && e.target.closest('a, button')) this.cancel(); }
+  onPointer(e) { if (!inspectorInput(e) && e.pointerType === 'mouse') this.cancel(); }
+  onClick(e) { if (!inspectorInput(e) && e.target instanceof Element && e.target.closest('a, button')) this.cancel(); }
   onVisibility() { if (document.hidden) this.cancel(); }
 
   start(index) {

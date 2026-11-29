@@ -30,6 +30,22 @@
   display: none;
 }
 
+#pp-debug-overlay.is-collapsed .pp-profile-controls {
+  display: none;
+}
+
+.pp-profile-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+#pp-debug-overlay .pp-profile-controls [aria-pressed="true"] {
+  border-color: #b5e2ba;
+  color: #b5e2ba;
+}
+
 #pp-debug-overlay .pp-debug-head {
   display: flex;
   align-items: center;

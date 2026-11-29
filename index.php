@@ -54,10 +54,14 @@ $isLocalHost = in_array($hostname, ['localhost', '127.0.0.1', '::1'], true)
     || str_ends_with($hostname, '.localhost');
 $debug = $isLocalHost && isset($_GET['debug']) && $_GET['debug'] === '1';
 $performanceDebug = false;
-if (($_GET['debug'] ?? null) === '1' && ($_GET['perf'] ?? null) === '1') {
+$forwarded = isset($_SERVER['HTTP_FORWARDED']) || isset($_SERVER['HTTP_X_FORWARDED_FOR'])
+    || isset($_SERVER['HTTP_X_FORWARDED_HOST']) || isset($_SERVER['HTTP_X_FORWARDED_PROTO'])
+    || isset($_SERVER['HTTP_X_REAL_IP']) || isset($_SERVER['HTTP_VIA']);
+if (PHP_SAPI === 'cli-server' && getenv('PP_PERF_DEV') === '1' && !$forwarded
+    && ($_GET['debug'] ?? null) === '1' && ($_GET['perf'] ?? null) === '1') {
     $remote = $_SERVER['REMOTE_ADDR'] ?? '';
     $performanceDebug = $isLocalHost && in_array($remote, ['127.0.0.1', '::1', '::ffff:127.0.0.1'], true);
-    if (!$performanceDebug && PHP_SAPI === 'cli-server') {
+    if (!$performanceDebug) {
         $devHost = getenv('PP_PERF_DEV_HOST');
         $devClient = getenv('PP_PERF_DEV_CLIENT');
         $performanceDebug = filter_var($devHost, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)

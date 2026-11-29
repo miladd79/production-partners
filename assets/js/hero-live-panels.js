@@ -10,6 +10,15 @@ import {
   panelSourceRect
 } from './hero-media-geometry.js';
 
+export function panelBackingSize(width, height, axis, resolutionScale = 1) {
+  const scale = Math.min(1, 1920 / Math.max(width, height)) * resolutionScale;
+  const rows = axis === 'rows';
+  return {
+    width: rows ? Math.max(1, Math.round(width * scale)) : Math.max(4, Math.round(width * scale / 4) * 4),
+    height: rows ? Math.max(4, Math.round(height * scale / 4) * 4) : Math.max(1, Math.round(height * scale))
+  };
+}
+
 export class HeroLivePanels {
   constructor({
     video,
@@ -35,6 +44,7 @@ export class HeroLivePanels {
     this.slices = [];
     this.drawCount = 0;
     this.resizeCount = 0;
+    this.resolutionScale = 1;
     this.contexts = [];
     this.faceMask = 0;
     this.visibleFaces = 0;
@@ -101,6 +111,19 @@ export class HeroLivePanels {
     this.showFallbackStills();
   }
 
+  setResolutionScale(scale) {
+    if (!Number.isFinite(scale) || scale <= 0 || scale > 1) return false;
+    if (scale === this.resolutionScale) return true;
+    if (this.running || this.faceMask) return false;
+    this.resolutionScale = scale;
+    this.slices = [];
+    // The next visible paint must be fresh, even at the same media timestamp.
+    // Hidden stores are left allocated until then.
+    this._lastFrameTime = -1;
+    this.paintedFaces = 0;
+    return true;
+  }
+
   setFaceState({ angles = [], visibleCount = 0 } = {}) {
     this.angles = angles;
     this.visibleFaces = visibleCount;
@@ -128,11 +151,9 @@ export class HeroLivePanels {
     // Allocate at most one stage-sized backing store (no DPR multiplier).
     // Panel backing sizes are stable during split, rotation and morph.
     const {width, height} = this.stageSize;
-    const scale = Math.min(1, 1920 / Math.max(width, height));
-    // Divide only the sliced axis into whole pixels; no fractional canvas sizes.
-    const rows = this.axis === 'rows';
-    const w = rows ? Math.max(1, Math.round(width * scale)) : Math.max(4, Math.round(width * scale / 4) * 4);
-    const h = rows ? Math.max(4, Math.round(height * scale / 4) * 4) : Math.max(1, Math.round(height * scale));
+    this.coverSize = panelBackingSize(width, height, this.axis);
+    const { width: w, height: h } = this.resolutionScale === 1
+      ? this.coverSize : panelBackingSize(width, height, this.axis, this.resolutionScale);
     if (this.master.width !== w || this.master.height !== h) {
       this.master.width = w;
       this.master.height = h;
@@ -159,7 +180,8 @@ export class HeroLivePanels {
     try {
       this.ensureMasterSize();
       if (fresh) {
-        drawCoverFrame(this.masterCtx, this.video, this.master.width, this.master.height, this.focal.x, this.focal.y);
+        drawCoverFrame(this.masterCtx, this.video, this.master.width, this.master.height,
+          this.focal.x, this.focal.y, this.coverSize.width, this.coverSize.height);
         this.paintedFaces = 0;
       }
       for (let i = 0; i < this.canvases.length; i++) {
