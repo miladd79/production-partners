@@ -1,0 +1,79 @@
+/* Phase 02.8 — one palette for all editorial surfaces. Media colours are untouched. */
+:root {
+  color-scheme: light;
+  --color-background:#F3F1EB;
+  --color-heading:#202520;
+  --color-text:#555F57;
+  --color-border:#C9CEC5;
+  --color-white:#FFFFFF;
+  --color-accent:#D52B1E;
+  --color-accent-light:#E85A4E;
+  --color-accent-text:#A9231B;
+  --color-accent-depth:#861A13;
+  --color-accent-soft:#F8E0DD;
+  --color-focus:#A9231B;
+  --color-glass-light:#DCE8DF;
+  --color-glass-tint:#A8C4B4;
+  --color-glass-ink:#294B3E;
+  --color-partnership:#20352B;
+  --color-partnership-start:#2B4538;
+  --color-partnership-end:#182922;
+  --color-partner-text:#D2DDD5;
+  --color-partner-link:#FFFFFF;
+  --color-on-primary:#FFFFFF;
+  --color-primary-hover:#353831;
+  --color-ui-surface:#FAF9F6;
+  --color-ui-border:#D5D8D0;
+  --header-light-bg:rgba(250,249,246,.94);
+  --header-light-border:rgba(20,20,20,.1);
+  --header-fallback-light:#F3F1EB;
+  --ink:var(--color-heading);
+  --paper:var(--color-background);
+  --muted:var(--color-text);
+  --container-max:1360px;
+  --container-gutter:clamp(20px,4vw,64px);
+  --section-inset:max(var(--container-gutter),calc((100% - var(--container-max))/2));
+  --section-space:clamp(56px,7vw,112px);
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px;
+  --space-6:24px; --space-8:32px; --space-12:48px; --space-16:64px;
+  --gallery-gap:12px;
+  --gallery-radius:12px;
+  --partner-radius:8px;
+  --type-material:clamp(26px,8.6cqi,120px);
+  --type-glass:clamp(25px,7cqi,96px);
+  --type-section:clamp(32px,4vw,64px);
+  --type-statement:clamp(24px,3.1vw,44px);
+  --type-partner:clamp(24px,2.7vw,38px);
+  --type-body:clamp(15px,1.2vw,18px);
+  --ui-motion:250ms;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-background:#171D1A;
+  --color-heading:#F1F2EB;
+  --color-text:#B8C3BA;
+  --color-border:#43534A;
+  --color-accent:#D52B1E;
+  --color-accent-light:#FF776A;
+  --color-accent-text:#FF8276;
+  --color-accent-depth:#821D18;
+  --color-accent-soft:#492B29;
+  --color-focus:#FF8276;
+  --color-glass-ink:#F0F7F1;
+  --color-partnership:#263A30;
+  --color-partnership-start:#30483B;
+  --color-partnership-end:#202E27;
+  --color-partner-text:#D7E2DA;
+  --color-on-primary:#202520;
+  --color-primary-hover:#D8E1D8;
+  --color-ui-surface:#222C26;
+  --color-ui-border:#43534A;
+  --header-light-bg:rgba(31,42,36,.96);
+  --header-light-border:#44534A;
+  --header-fallback-light:#222C26;
+}
+@media(max-width:800px) { :root { --gallery-gap:8px; --section-space:56px; } }
+/* Mobile has its own optical scale; keep both words on one row at 320px. */
+@media(max-width:640px) {
+  :root { --type-material:clamp(28px,10.2cqi,52px); --type-glass:clamp(25px,8.5cqi,42px); }
+}

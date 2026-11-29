@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "kind": "delivery-package",
+  "id": "flip-tiles",
+  "templateId": "TPL-0037",
+  "title": "Flip Tiles",
+  "version": "0.1.0-prototype.2",
+  "status": "pre-commerce prototype",
+  "deliveryTarget": "vanilla",
+  "entry": "src/flip-tiles.js",
+  "canonicalEntry": "src/flip-tiles.js",
+  "configuration": "src/configuration.js",
+  "stylesheet": "src/styles.css",
+  "adapter": null,
+  "dependencies": [
+    {
+      "name": "three",
+      "version": "0.181.0",
+      "license": "MIT",
+      "reason": "Locally packaged instanced tiles with perspective rotation.",
+      "files": [
+        "src/vendor/three.module.min.js",
+        "src/vendor/three.core.min.js",
+        "src/vendor/three.LICENSE"
+      ]
+    }
+  ],
+  "hostDependencies": [],
+  "lifecycle": [
+    "mountFlipTiles",
+    "ready",
+    "update",
+    "revealAt",
+    "centerReveal",
+    "reset",
+    "getState",
+    "destroy"
+  ],
+  "package": {
+    "archive": "flip-tiles-vanilla-0.1.0-prototype.2.zip",
+    "root": "flip-tiles-vanilla-0.1.0-prototype.2",
+    "install": "INSTALL.md",
+    "include": [
+      "CUSTOMIZATION.md",
+      "INSTALL.md",
+      "MEDIA_PROVENANCE.md",
+      "README.md",
+      "THIRD_PARTY_NOTICES.md",
+      "WEBSITE-USE.md",
+      "delivery-manifest.json",
+      "demo/media/coastal-studio.jpg",
+      "demo/media/concrete-sanctuary.jpg",
+      "demo/media/misty-forest-gathering-bw.png",
+      "demo/media/misty-forest-gathering-color.png",
+      "images/background-image.png",
+      "images/foreground-image.png",
+      "src/configuration.js",
+      "src/digital-renderer.js",
+      "src/flip-tiles.js",
+      "src/styles.css",
+      "src/vendor/three.LICENSE",
+      "src/vendor/three.core.min.js",
+      "src/vendor/three.module.min.js"
+    ]
+  }
+}

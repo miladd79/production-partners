@@ -1,0 +1,17 @@
+# Phase 05.0 — Immersive Portfolio Explorer
+
+Base: exact `production-partners(5).rar` source (Phase 04.2.1). No media files or external dependencies shipped. The five new capability folders contain only `.gitkeep` so Git can create them. Existing hero and editorial media paths remain untouched.
+
+## Design / interaction
+- Existing 1+4 sticky gallery, centered rail, scroll stops, four-card rotation and balanced stack preserved. New editorial title, reduced chrome, accessible card labels, accent-arrow hover. Covers remain eagerly requested (like the previous gallery) so the rotating cards can reveal their backs without a lazy-load gap. Other photographs are loaded on opening/selection; thumbnail images use lazy loading.
+- Native dialog outside the sticky hero. Desktop FLIP-style cover ghost and shared Kinetic animation primitive; overview, collection and immersive modes. Manual wraparound navigation, decoded 450 ms crossfade, thumbnails, keyboard, touch swipe, 2x pan-able zoom. Desktop closes back toward the cover when in the cover view; other modes fade closed.
+- Width <=1024px, or coarse pointer <=1366px: bottom-aligned sheet, 94dvh maximum, safe-area bottom padding, fixed toolbar, internal scrolling, draggable grab handle with threshold/flick dismissal and snap-back. Escape, close control, backdrop click and native focus semantics retained; scroll lock/restore independent of hero timeline. No custom scroll lock elsewhere. Existing sliders pause auto-advance behind the modal; decorative reflection/metric motions pause. No new libraries, canvas or WebGL.
+- Cover discovery in `assets/media/capabilities/{wall-graphics,window-graphics-film,dimensional-signage,exterior-signage,floor-graphics}`. Case insensitive `cover.*` priority WebP > AVIF > JPG/JPEG > PNG > GIF > BMP > SVG, alternate cover encodings excluded. Natural sorting, URL encoding, invalid raster header rejection and runtime image-error handling. Cover first in collection; fallback to first valid image or neutral placeholder. Existing approved non-demo configured URLs remain supported. Empty categories still show service copy. Existing noindex safety policy remains while any category is empty/demo.
+- CTA uses existing configured contact URL. For mailto, category is encoded into subject. No contact form exists yet.
+
+## Validation
+- `node --test tests/*.test.mjs`: 47 tests pass (45 previous + 2 new).
+- `php tests/portfolio-images.php`: discovery, priority, sort, spaces, invalid raster, missing folder pass.
+- `python tests/portfolio-isolated.py`: real PHP markup, CSS, and actual controller/portfolio modules embedded in Chromium; viewport sizes 1920x1080, 1440x900, 1280x550, 1024x768, 768x1024, 390x844, 320x640, plus reduced-motion static mode. Fixtures generated temporarily; no production photos overwritten. Empty/broken images, all three views, manual crossfade, zoom, scroll lock, Escape, focus restore, grab dismissal tested.
+- `CHROMIUM_EXECUTABLE=/usr/bin/chromium python tests/gallery-return-isolated.py`: eight geometry/depth cases; forward single gesture, reverse gate, native touch and fallback checks passed.
+- Full HTTP navigation blocked by environment policy; isolated browser testing used instead. Archive lacks actual hero videos/posters; no real video playback validation, Safari/iOS hardware or physical trackpad verification. Preview screenshots use temporary photos previously supplied by user, not distributed in patch.

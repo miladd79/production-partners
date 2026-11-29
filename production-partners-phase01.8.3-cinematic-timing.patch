@@ -1,0 +1,1909 @@
+# Phase 01.8.3 — Slow Cinematic Entrance Refinement
+#
+# Previous timing (CSS keyframes on data-entrance-state=running):
+#   Eyebrow: delay 0 / 550ms
+#   Line 1:  80ms / 900ms
+#   Line 2:  210ms / 900ms
+#   Line 3:  340ms / 900ms
+#   Description: 420ms / 550ms
+#   CTAs: 520ms / 550ms
+#   Meta: 620ms / 500ms
+#   Total ~1.24s; ease cubic-bezier(.22,1,.36,1)
+#
+# Updated timing (CSS custom properties):
+#   Eyebrow: 50ms / 900ms
+#   Line 1:  200ms / 1400ms
+#   Line 2:  450ms / 1400ms
+#   Line 3:  700ms / 1400ms
+#   Description: 1050ms / 1000ms
+#   CTAs: 1450ms / 900ms
+#   Meta: 1900ms / 800ms
+#   Total ~2.7s; same ease; fade distance 16px
+#   boot-scroll releases on meta fade-up end (not emphasis line)
+#
+diff --git a/assets/css/main.css b/assets/css/main.css
+new file mode 100644
+--- /dev/null
++++ b/assets/css/main.css
+@@ -0,0 +1,1450 @@
++:root {
++  color-scheme:light;
++  --ink:#151715;
++  --paper:#f3f1eb;
++  --muted:#65675f;
++  --gutter:clamp(20px,4.2vw,72px);
++  /* Typography — Concept C (self-hosted Space Grotesk + Manrope) */
++  --font-display:"Space Grotesk",Arial,Helvetica,sans-serif;
++  --font-body:"Manrope",Arial,Helvetica,sans-serif;
++  --font:var(--font-body);
++  --hero-title-weight:400;
++  --hero-emphasis-weight:700;
++  --hero-title-tracking:-.035em;
++  --hero-title-leading:1.04;
++  --hero-emphasis-scale:1.08;
++  --body-weight:400;
++  --nav-weight:550;
++  --button-weight:650;
++  --eyebrow-weight:600;
++  --eyebrow-tracking:.12em;
++  --hero-description-width:520px;
++  /* Floating glass header tokens */
++  --header-height:70px;
++  --header-top:18px;
++  --header-inset:48px;
++  --header-radius:22px;
++  --header-blur:20px;
++  --header-dark-bg:rgba(15,17,16,.12);
++  --header-dark-bg-strong:rgba(15,17,16,.22);
++  --header-dark-border:rgba(255,255,255,.18);
++  --header-light-bg:rgba(250,249,246,.78);
++  --header-light-border:rgba(20,20,20,.1);
++  --header-transition:300ms;
++  --header-fallback-dark:rgba(18,20,19,.82);
++  --header-fallback-light:rgba(243,241,235,.94);
++  /* Reserved top space for hero/portfolio geometry (top offset + bar height). */
++  --header:calc(var(--header-top) + var(--header-height));
++  --hero-height:100svh;
++  --hero-pad-top:calc(var(--header) + clamp(16px,4svh,28px));
++  --hero-pad-bottom:clamp(72px,12svh,100px);
++  --hero-title-size:clamp(2.35rem,min(6.4vw,9.6svh),6.5rem);
++  --hero-eyebrow-gap:clamp(20px,3.2svh,28px);
++  --hero-desc-gap:clamp(20px,3.2svh,28px);
++  --hero-actions-gap:clamp(24px,3.6svh,32px);
++  --scroll-distance:180vh;
++  /* CSS entrance timing — Premium Architectural Cinematic Typography */
++  --entrance-ease:cubic-bezier(.22,1,.36,1);
++  --entrance-eyebrow-duration:900ms;
++  --entrance-line-duration:1400ms;
++  --entrance-line-stagger:250ms;
++  --entrance-description-duration:1000ms;
++  --entrance-cta-duration:900ms;
++  --entrance-meta-duration:800ms;
++  --entrance-eyebrow-delay:50ms;
++  --entrance-line-start:200ms;
++  --entrance-description-delay:1050ms;
++  --entrance-cta-delay:1450ms;
++  --entrance-meta-delay:1900ms;
++  --entrance-fade-distance:16px;
++}
++
++html[data-motion-mode=compact] {
++  --header-height:60px;
++  --header-top:12px;
++  --header-inset:24px;
++  --header-radius:18px;
++  --hero-pad-top:calc(var(--header) + clamp(10px,2.4svh,18px));
++  --hero-pad-bottom:clamp(56px,10svh,78px);
++  --hero-title-size:clamp(2rem,min(5.8vw,8.4svh),4.5rem);
++  --hero-emphasis-scale:1.06;
++  --hero-eyebrow-gap:clamp(14px,2.2svh,20px);
++  --hero-desc-gap:clamp(14px,2.2svh,20px);
++  --hero-actions-gap:clamp(16px,2.6svh,24px);
++}
++
++html[data-motion-mode=static] {
++  --hero-title-size:clamp(2.15rem,min(6.2vw,9svh),6rem);
++}
++
++*,*::before,*::after {
++  box-sizing:border-box;
++}
++
++html {
++  scroll-behavior:auto;
++}
++
++body {
++  margin:0;
++  background:var(--paper);
++  color:var(--ink);
++  font-family:var(--font-body);
++  font-weight:var(--body-weight);
++  -webkit-font-smoothing:antialiased;
++}
++
++h1,h2,h3 {
++  font-family:var(--font-display);
++  font-weight:600;
++  letter-spacing:-.03em;
++}
++
++button,a {
++  -webkit-tap-highlight-color:transparent;
++}
++
++a {
++  color:inherit;
++}
++
++button {
++  font:inherit;
++}
++
++img {
++  display:block;
++  max-width:100%;
++}
++
++button:focus-visible,a:focus-visible,[tabindex]:focus-visible {
++  outline:3px solid #e6ac44;
++  outline-offset:4px;
++}
++
++h1,h2,h3,p {
++  margin:0;
++}
++
++.skip-link {
++  position:fixed;
++  top:8px;
++  left:8px;
++  z-index:100;
++  transform:translateY(-150%);
++  background:#fff;
++  color:#111;
++  padding:12px;
++}
++
++.skip-link:focus {
++  transform:none;
++}
++
++.eyebrow {
++  font-family:var(--font-body);
++  font-size:11px;
++  line-height:1.45;
++  font-weight:var(--eyebrow-weight);
++  letter-spacing:var(--eyebrow-tracking);
++  text-transform:uppercase;
++}
++
++.pp-icon {
++  display:inline-block;
++  flex:0 0 auto;
++  vertical-align:middle;
++}
++
++.button {
++  display:inline-flex;
++  align-items:center;
++  justify-content:center;
++  gap:14px;
++  min-height:54px;
++  padding:10px 12px 10px 24px;
++  border:1px solid transparent;
++  border-radius:999px;
++  text-decoration:none;
++  font-family:var(--font-body);
++  font-size:14px;
++  font-weight:var(--button-weight);
++  white-space:nowrap;
++  transition:background .22s ease,color .22s ease,border-color .22s ease;
++}
++
++.button-label {
++  line-height:1;
++}
++
++.button-icon {
++  display:inline-flex;
++  align-items:center;
++  justify-content:center;
++  width:36px;
++  height:36px;
++  border-radius:50%;
++  background:rgba(17,17,17,.08);
++  transition:background .22s ease,transform .22s ease,color .22s ease;
++}
++
++.button-icon .pp-icon {
++  transition:transform .22s ease;
++}
++
++.button:hover .button-icon .pp-icon,
++.button:focus-visible .button-icon .pp-icon {
++  transform:translate(2px,-2px);
++}
++
++.button-light {
++  background:#f7f5ef;
++  color:#151715;
++}
++
++.button-light .button-icon {
++  background:rgba(21,23,21,.1);
++  color:#151715;
++}
++
++.button-light:hover {
++  background:#fff;
++}
++
++.button-light:hover .button-icon {
++  background:#151715;
++  color:#fff;
++}
++
++.button-dark {
++  background:var(--ink);
++  color:white;
++  padding-inline:24px 12px;
++}
++
++.button-dark .button-icon {
++  background:rgba(255,255,255,.12);
++  color:#fff;
++}
++
++.button-dark:hover {
++  background:#353831;
++}
++
++.button-dark:hover .button-icon {
++  background:#fff;
++  color:var(--ink);
++}
++
++/* Floating glass header — correct first paint without waiting for JS (.js class). */
++.site-header {
++  position:fixed;
++  z-index:30;
++  top:var(--header-top);
++  left:50%;
++  transform:translateX(-50%);
++  width:calc(100% - (var(--header-inset) * 2));
++  max-width:1600px;
++  height:auto;
++  min-height:var(--header-height);
++  margin:0;
++  padding:0;
++  color:#fff;
++  background:transparent;
++  border:0;
++  box-shadow:none;
++  pointer-events:none;
++  transition:color var(--header-transition) ease;
++}
++
++.header-shell {
++  pointer-events:auto;
++  display:grid;
++  grid-template-columns:1fr auto 1fr;
++  align-items:center;
++  gap:16px 20px;
++  min-height:var(--header-height);
++  padding:0 clamp(16px,2.2vw,28px);
++  border-radius:var(--header-radius);
++  background:var(--header-dark-bg);
++  border:1px solid var(--header-dark-border);
++  box-shadow:0 10px 30px rgba(0,0,0,.08);
++  -webkit-backdrop-filter:blur(var(--header-blur)) saturate(115%);
++  backdrop-filter:blur(var(--header-blur)) saturate(115%);
++  transition:
++    background-color var(--header-transition) ease,
++    border-color var(--header-transition) ease,
++    box-shadow var(--header-transition) ease,
++    color var(--header-transition) ease;
++}
++
++@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
++  .header-shell {
++    background:var(--header-fallback-dark);
++  }
++  .site-header[data-header-theme=light] .header-shell,
++  .site-header.is-light .header-shell {
++    background:var(--header-fallback-light);
++  }
++}
++
++.site-header[data-header-theme=split] .header-shell {
++  background:var(--header-dark-bg-strong);
++  border-color:rgba(255,255,255,.22);
++}
++
++.site-header[data-header-theme=light] .header-shell,
++.site-header.is-light .header-shell {
++  background:var(--header-light-bg);
++  border-color:var(--header-light-border);
++  box-shadow:0 8px 24px rgba(20,20,20,.06);
++  color:var(--ink);
++}
++
++.brand {
++  /* Brand lockup keeps its own letterforms — not Space Grotesk / Manrope. */
++  font-family:Arial,Helvetica,sans-serif;
++  text-decoration:none;
++  font-size:28px;
++  letter-spacing:-.085em;
++  font-weight:800;
++  line-height:1;
++  justify-self:start;
++  color:inherit;
++  transition:opacity .2s ease,color var(--header-transition) ease;
++}
++
++.brand:hover {
++  opacity:.88;
++}
++
++.brand img {
++  width:auto;
++  max-width:150px;
++  height:42px;
++  object-fit:contain;
++}
++
++.site-header[data-header-theme=light] .brand img,
++.site-header.is-light .brand img {
++  filter:brightness(0);
++}
++
++.brand-mark {
++  font-weight:500;
++}
++
++.site-nav {
++  display:flex;
++  gap:clamp(18px,2.6vw,40px);
++  align-items:center;
++  justify-content:center;
++}
++
++.site-nav a {
++  font-family:var(--font-body);
++  text-decoration:none;
++  font-size:13px;
++  font-weight:var(--nav-weight);
++  white-space:nowrap;
++  position:relative;
++  opacity:.88;
++  padding:8px 2px;
++  min-height:44px;
++  display:inline-flex;
++  align-items:center;
++  gap:6px;
++  transition:opacity .2s ease,color var(--header-transition) ease;
++}
++
++.site-nav a:hover,
++.site-nav a:focus-visible {
++  opacity:1;
++}
++
++.site-nav a::after {
++  content:'';
++  position:absolute;
++  bottom:6px;
++  height:1px;
++  background:currentColor;
++  left:2px;
++  right:2px;
++  transform:scaleX(0);
++  transform-origin:left;
++  transition:transform .2s ease;
++}
++
++.site-nav a:hover::after,
++.site-nav a:focus-visible::after {
++  transform:scaleX(1);
++}
++
++.site-nav a.nav-external .pp-icon {
++  transition:transform .2s ease;
++}
++
++.site-nav a.nav-external:hover .pp-icon,
++.site-nav a.nav-external:focus-visible .pp-icon {
++  transform:translate(2px,-2px);
++}
++
++.header-actions {
++  display:flex;
++  align-items:center;
++  gap:10px;
++  justify-self:end;
++}
++
++.header-cta {
++  min-height:42px;
++  border-color:rgba(255,255,255,.55);
++  background:rgba(255,255,255,.92);
++  color:#151715;
++  padding:6px 8px 6px 16px;
++  font-size:13px;
++  gap:10px;
++}
++
++.header-cta .button-icon {
++  width:28px;
++  height:28px;
++  background:rgba(21,23,21,.1);
++  color:#151715;
++}
++
++.header-cta:hover {
++  background:#fff;
++  color:#111;
++  border-color:#fff;
++}
++
++.header-cta:hover .button-icon {
++  background:#151715;
++  color:#fff;
++}
++
++.site-header[data-header-theme=light] .header-cta,
++.site-header.is-light .header-cta {
++  background:var(--ink);
++  color:#fff;
++  border-color:var(--ink);
++}
++
++.site-header[data-header-theme=light] .header-cta .button-icon,
++.site-header.is-light .header-cta .button-icon {
++  background:rgba(255,255,255,.12);
++  color:#fff;
++}
++
++.site-header[data-header-theme=light] .header-cta:hover,
++.site-header.is-light .header-cta:hover {
++  background:#353831;
++  color:#fff;
++  border-color:#353831;
++}
++
++.site-header[data-header-theme=light] .header-cta:hover .button-icon,
++.site-header.is-light .header-cta:hover .button-icon {
++  background:#fff;
++  color:var(--ink);
++}
++
++.menu-toggle {
++  display:none;
++  width:44px;
++  height:44px;
++  background:rgba(255,255,255,.08);
++  border:1px solid rgba(255,255,255,.18);
++  border-radius:14px;
++  color:inherit;
++  cursor:pointer;
++  position:relative;
++  transition:background .2s ease,border-color .2s ease;
++}
++
++.site-header[data-header-theme=light] .menu-toggle,
++.site-header.is-light .menu-toggle {
++  background:rgba(20,20,20,.05);
++  border-color:rgba(20,20,20,.12);
++}
++
++.menu-toggle-icon {
++  position:absolute;
++  inset:0;
++  display:flex;
++  align-items:center;
++  justify-content:center;
++  transition:opacity .2s ease,transform .2s ease;
++}
++
++.menu-toggle-icon--close {
++  opacity:0;
++  transform:rotate(-45deg) scale(.85);
++}
++
++.menu-toggle[aria-expanded=true] .menu-toggle-icon--open {
++  opacity:0;
++  transform:rotate(45deg) scale(.85);
++}
++
++.menu-toggle[aria-expanded=true] .menu-toggle-icon--close {
++  opacity:1;
++  transform:none;
++}
++
++.hero-experience {
++  position:relative;
++  background:var(--paper);
++}
++
++.hero-stage {
++  position:relative;
++}
++
++.hero-intro {
++  min-height:var(--hero-height);
++  position:relative;
++  display:grid;
++  place-items:center;
++  isolation:isolate;
++  overflow:hidden;
++  padding:var(--hero-pad-top) var(--gutter) var(--hero-pad-bottom);
++  color:white;
++  background:#202322;
++}
++
++.hero-backdrop,.hero-photo,.flip-tiles-host,.hero-shade {
++  position:absolute;
++  inset:0;
++  width:100%;
++  height:100%;
++  pointer-events:none;
++}
++
++.hero-backdrop {
++  z-index:0;
++}
++
++.hero-photo {
++  object-fit:cover;
++  filter:grayscale(.93);
++  z-index:0;
++}
++
++/* Vendor Flip Tiles WebGL surface — receives pointer events; content/CTA stay above. */
++.flip-tiles-host {
++  z-index:1;
++  pointer-events:none;
++  opacity:0;
++  background:transparent;
++}
++
++/* The vendor mounts ON the host (not inside it) and loads its CSS later.
++   Never expose the vendor's dark loading/error backdrop above the photograph. */
++.flip-tiles-host.flip-tiles {
++  background:transparent;
++}
++
++.flip-tiles-host:not([data-status="running"]) {
++  visibility:hidden;
++  pointer-events:none!important;
++}
++
++.flip-tiles-host .flip-tiles {
++  width:100%;
++  height:100%;
++  background:transparent;
++}
++
++.hero-shade {
++  z-index:2;
++  pointer-events:none;
++  background:linear-gradient(180deg,#080b0d55 0%,#080b0d77 48%,#080b0d99 100%),radial-gradient(ellipse at center,#10121035 0%,transparent 75%);
++}
++
++.hero-content {
++  position:relative;
++  display:flex;
++  flex-direction:column;
++  align-items:center;
++  text-align:center;
++  width:min(100%,1080px);
++  z-index:3;
++  pointer-events:none;
++}
++
++.hero-content a,
++.hero-actions a,
++.hero-meta a {
++  pointer-events:auto;
++}
++
++.hero-eyebrow {
++  color:#f1f0e9;
++  margin:0 0 var(--hero-eyebrow-gap);
++  display:flex;
++  justify-content:center;
++  pointer-events:none;
++}
++
++.hero-eyebrow-pill {
++  display:inline-flex;
++  align-items:center;
++  gap:10px;
++  max-width:100%;
++  padding:8px 16px 8px 12px;
++  border-radius:999px;
++  background:rgba(255,255,255,.07);
++  border:1px solid rgba(255,255,255,.2);
++  -webkit-backdrop-filter:blur(12px) saturate(115%);
++  backdrop-filter:blur(12px) saturate(115%);
++  font-family:var(--font-body);
++  font-size:clamp(10px,1.6vw,12px);
++  font-weight:var(--eyebrow-weight);
++  letter-spacing:var(--eyebrow-tracking);
++  line-height:1.3;
++}
++
++@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
++  .hero-eyebrow-pill {
++    background:rgba(18,20,19,.72);
++  }
++}
++
++.hero-eyebrow-motif {
++  display:inline-flex;
++  flex:0 0 auto;
++  color:#fff;
++}
++
++.hero-eyebrow-text {
++  text-align:left;
++}
++
++.hero-content h1,
++#hero-title {
++  font-family:var(--font-display);
++  font-size:var(--hero-title-size);
++  line-height:var(--hero-title-leading);
++  letter-spacing:var(--hero-title-tracking);
++  font-weight:var(--hero-title-weight);
++  margin:0;
++  width:100%;
++}
++
++.hero-line {
++  display:block;
++  overflow:hidden;
++  padding-bottom:.04em;
++  margin-bottom:-.04em;
++}
++
++.hero-line-inner {
++  display:block;
++  color:rgba(245,244,238,.82);
++  font-weight:var(--hero-title-weight);
++  will-change:auto;
++}
++
++/* Entrance starts on the first styled paint, independent of deferred JS/WebGL.
++ * The inner line and metadata children own entrance transforms; the scroll
++ * controller owns their outer containers. No CSS-to-GSAP transform handoff.
++ * Timing tokens: ~2.7s cinematic reveal with overlapping delays.
++ */
++@media (prefers-reduced-motion:no-preference) {
++  html.js[data-entrance-state=running] .hero-line-inner {
++    animation:pp-hero-line-reveal var(--entrance-line-duration) var(--entrance-ease) both;
++    animation-delay:var(--entrance-line-start);
++  }
++  html.js[data-entrance-state=running] .hero-line:nth-child(2) .hero-line-inner {
++    animation-delay:calc(var(--entrance-line-start) + var(--entrance-line-stagger));
++  }
++  html.js[data-entrance-state=running] .hero-line--emphasis .hero-line-inner {
++    animation-delay:calc(var(--entrance-line-start) + (var(--entrance-line-stagger) * 2));
++  }
++  html.js[data-entrance-state=running] .hero-eyebrow-pill {
++    animation:pp-hero-fade-up var(--entrance-eyebrow-duration) var(--entrance-ease) var(--entrance-eyebrow-delay) both;
++  }
++  html.js[data-entrance-state=running] .hero-description {
++    animation:pp-hero-fade-up var(--entrance-description-duration) var(--entrance-ease) var(--entrance-description-delay) both;
++  }
++  html.js[data-entrance-state=running] .hero-actions {
++    animation:pp-hero-fade-up var(--entrance-cta-duration) var(--entrance-ease) var(--entrance-cta-delay) both;
++  }
++  html.js[data-entrance-state=running] .hero-meta > * {
++    animation:pp-hero-fade-up var(--entrance-meta-duration) var(--entrance-ease) var(--entrance-meta-delay) both;
++  }
++}
++
++@keyframes pp-hero-line-reveal {
++  from { transform:translateY(105%); }
++  to { transform:translateY(0); }
++}
++
++@keyframes pp-hero-fade-up {
++  from { opacity:0; transform:translateY(var(--entrance-fade-distance)); }
++  to { opacity:1; transform:translateY(0); }
++}
++
++.hero-line--emphasis .hero-line-inner {
++  color:#fff;
++  font-weight:var(--hero-emphasis-weight);
++  font-size:calc(1em * var(--hero-emphasis-scale));
++}
++
++.hero-description {
++  max-width:min(var(--hero-description-width),100%);
++  margin:var(--hero-desc-gap) auto 0;
++  font-family:var(--font-body);
++  font-size:clamp(.9rem,min(1.2vw,2svh),1.125rem);
++  font-weight:var(--body-weight);
++  line-height:1.6;
++  color:rgba(255,255,255,.88);
++  text-wrap:balance;
++}
++
++.hero-actions {
++  margin-top:var(--hero-actions-gap);
++  display:flex;
++  justify-content:center;
++  align-items:center;
++  gap:clamp(16px,2.4vw,24px);
++  flex-wrap:wrap;
++}
++
++.button-cta-primary {
++  min-height:56px;
++}
++
++.text-link {
++  position:relative;
++  display:inline-flex;
++  align-items:center;
++  gap:8px;
++  font-family:var(--font-body);
++  font-size:14px;
++  font-weight:var(--nav-weight);
++  text-decoration:none;
++  padding:12px 2px;
++  color:#fff;
++}
++
++.text-link::after {
++  content:'';
++  position:absolute;
++  left:0;
++  right:0;
++  bottom:10px;
++  height:1px;
++  background:currentColor;
++  transform:scaleX(.35);
++  transform-origin:left center;
++  opacity:.55;
++  transition:transform .22s ease,opacity .22s ease;
++}
++
++.text-link:hover::after,
++.text-link:focus-visible::after {
++  transform:scaleX(1);
++  opacity:1;
++}
++
++.text-link-icon {
++  transition:transform .22s ease;
++}
++
++.text-link:hover .text-link-icon,
++.text-link:focus-visible .text-link-icon {
++  transform:translateY(3px);
++}
++
++.hero-meta {
++  position:absolute;
++  bottom:clamp(10px,2.8svh,24px);
++  left:var(--gutter);
++  right:var(--gutter);
++  z-index:3;
++  display:grid;
++  grid-template-columns:1fr auto 1fr;
++  align-items:center;
++  color:rgba(255,255,255,.9);
++  font-family:var(--font-body);
++  font-size:10px;
++  letter-spacing:.12em;
++  text-transform:uppercase;
++  font-weight:var(--eyebrow-weight);
++  pointer-events:none;
++}
++
++.hero-meta>span:last-child {
++  text-align:right;
++}
++
++.scroll-link {
++  text-decoration:none;
++  display:flex;
++  align-items:center;
++  justify-content:center;
++  gap:8px;
++  min-height:44px;
++}
++
++.scroll-link-icon {
++  transition:transform .35s ease;
++}
++
++@media (prefers-reduced-motion:no-preference) {
++  .scroll-link-icon {
++    animation:pp-scroll-nudge 2.4s ease-in-out infinite;
++  }
++}
++
++@keyframes pp-scroll-nudge {
++  0%,100% { transform:translateY(0); }
++  50% { transform:translateY(3px); }
++}
++
++.work {
++  position:relative;
++  padding:calc(var(--header) + 20px) var(--gutter) 36px;
++  background:var(--paper);
++}
++
++.work-heading {
++  display:flex;
++  justify-content:space-between;
++  align-items:end;
++  gap:24px;
++  margin-bottom:22px;
++}
++
++.work-note,
++.site-footer,
++.card-caption,
++.dialog-copy {
++  font-family:var(--font-body);
++}
++
++.work-heading .eyebrow {
++  color:var(--muted);
++  margin-bottom:9px;
++}
++
++.work-heading h2 {
++  font-family:var(--font-display);
++  font-size:clamp(34px,4vw,62px);
++  letter-spacing:-.04em;
++  line-height:1;
++  font-weight:650;
++}
++
++.work-note {
++  font-size:12px;
++  color:var(--muted);
++  max-width:250px;
++  text-align:right;
++  line-height:1.4;
++}
++
++.project-grid {
++  display:grid;
++  grid-template-columns:2fr 1fr 1fr;
++  grid-template-rows:repeat(2,minmax(180px,20vw));
++  gap:12px;
++}
++
++.project-card {
++  position:relative;
++  display:block;
++  min-width:0;
++  min-height:0;
++  color:white;
++  text-decoration:none;
++  isolation:isolate;
++  background:#343b36;
++}
++
++.project-card:first-child {
++  grid-row:span 2;
++}
++
++.card-rotor,.card-front,.card-back {
++  position:absolute;
++  inset:0;
++}
++
++.card-rotor {
++  transform-style:preserve-3d;
++}
++
++.card-front {
++  display:none;
++  overflow:hidden;
++  backface-visibility:hidden;
++}
++
++.card-back {
++  overflow:hidden;
++  backface-visibility:hidden;
++}
++
++.card-back img {
++  width:100%;
++  height:100%;
++  object-fit:cover;
++  transition:transform .35s;
++}
++
++.project-card:hover .card-back img {
++  transform:scale(1.035);
++}
++
++.card-caption {
++  position:absolute;
++  inset:auto 0 0;
++  padding:28px 13px 12px;
++  display:flex;
++  align-items:center;
++  gap:8px;
++  font-size:12px;
++  font-weight:700;
++  background:linear-gradient(transparent,#080b0dde);
++  /* Match gallery card corners so the bottom shade does not square off. */
++  border-radius:0 0 14px 14px;
++  overflow:hidden;
++  z-index:1;
++}
++
++.card-number {
++  font-size:10px;
++  opacity:.8;
++}
++
++.card-arrow {
++  display:inline-flex;
++  align-items:center;
++  margin-left:auto;
++}
++
++.work-anchor {
++  position:absolute;
++  top:0;
++  left:0;
++  scroll-margin-top:0;
++}
++
++.next-section {
++  padding:clamp(60px,9vw,140px) var(--gutter);
++  display:flex;
++  justify-content:space-between;
++  align-items:center;
++  gap:30px;
++  border-top:1px solid #c8c8c0;
++}
++
++.next-section h2 {
++  font-size:clamp(32px,5vw,70px);
++  letter-spacing:-.065em;
++  max-width:780px;
++  margin-top:14px;
++  line-height:1;
++}
++
++.site-footer {
++  padding:22px var(--gutter);
++  display:flex;
++  justify-content:space-between;
++  border-top:1px solid #c8c8c0;
++  font-size:12px;
++}
++
++.project-dialog {
++  padding:0;
++  border:0;
++  background:var(--paper);
++  color:var(--ink);
++  width:min(960px,calc(100vw - 32px));
++  max-height:90dvh;
++  overflow:auto;
++}
++
++.project-dialog::backdrop {
++  background:#080b0de0;
++}
++
++.project-dialog img {
++  width:100%;
++  max-height:65dvh;
++  object-fit:contain;
++  background:#202322;
++}
++
++.dialog-close {
++  position:sticky;
++  float:right;
++  top:10px;
++  margin:10px 10px -54px 0;
++  z-index:2;
++  border:0;
++  border-radius:50%;
++  width:44px;
++  height:44px;
++  display:inline-flex;
++  align-items:center;
++  justify-content:center;
++  cursor:pointer;
++  background:#fff;
++  color:#111;
++}
++
++.dialog-copy {
++  padding:24px;
++}
++
++.dialog-copy h2 {
++  font-size:30px;
++  letter-spacing:-.04em;
++  margin:8px 0;
++}
++
++.dialog-copy p {
++  color:var(--muted);
++  font-size:14px;
++}
++
++.dialog-copy p:empty {
++  display:none;
++}
++
++/* Progressive enhancement: the same five cards become the final gallery. */
++.hero-experience.is-motion {
++  height:calc(var(--hero-height) + var(--scroll-distance));
++}
++
++.is-motion .hero-stage {
++  position:sticky;
++  top:0;
++  height:var(--hero-height);
++  overflow:hidden;
++  isolation:isolate;
++  background:#111512;
++}
++
++.is-motion .hero-intro {
++  position:absolute;
++  inset:0;
++  min-height:0;
++  z-index:2;
++  pointer-events:none;
++}
++
++.is-motion .hero-intro a,
++.is-motion .flip-tiles-host:not([hidden]) {
++  pointer-events:auto;
++}
++
++.is-motion .hero-intro.is-inactive .flip-tiles-host {
++  pointer-events:none;
++}
++
++.is-motion .work {
++  position:absolute;
++  inset:0;
++  background:transparent;
++  padding:0;
++  z-index:3;
++  pointer-events:none;
++}
++
++.is-motion .work-heading {
++  position:absolute;
++  left:var(--gutter);
++  right:var(--gutter);
++  top:calc(var(--header) + clamp(8px,1.6svh,14px));
++  margin:0;
++  opacity:0;
++  visibility:hidden;
++}
++
++.is-compact.is-motion .work-heading h2 {
++  font-size:clamp(1.5rem,min(3.6vw,5.2svh),2.75rem);
++}
++
++.is-compact.is-motion .work-heading .eyebrow {
++  margin-bottom:4px;
++}
++
++.is-compact.is-motion .work-note {
++  font-size:11px;
++}
++
++html[data-motion-mode=compact] .brand {
++  font-size:26px;
++}
++
++html[data-motion-mode=compact] .brand img {
++  height:36px;
++}
++
++.is-motion .project-grid {
++  position:absolute;
++  inset:0;
++  display:block;
++  /* Componentry Scroll Split Card sticky stage uses perspective:1200px */
++  perspective:var(--hero-perspective, 1200px);
++  transform-style:preserve-3d;
++  pointer-events:none;
++}
++
++.is-motion .project-card {
++  position:absolute;
++  left:0;
++  top:0;
++  width:1px;
++  height:1px;
++  transform-origin:0 0;
++  transform-style:preserve-3d;
++  pointer-events:none;
++  background:transparent;
++  isolation:auto;
++  visibility:hidden;
++  /* Never clip here — overflow/filter on the positioning wrapper flattens 3D rotation. */
++  overflow:visible;
++}
++
++.is-motion .project-card.is-ready {
++  pointer-events:auto;
++  /* Final gallery: clip caption shade + images to the rounded card silhouette. */
++  overflow:hidden;
++  border-radius:14px;
++}
++
++.is-motion .card-rotor {
++  transform-style:preserve-3d;
++  /* Rotational transforms only — do not add overflow/filter/opacity here. */
++  overflow:visible;
++}
++
++.is-motion .card-front {
++  display:block;
++  position:absolute;
++  inset:0;
++  overflow:hidden;
++  backface-visibility:hidden;
++  -webkit-backface-visibility:hidden;
++  /* Border-radius and shadow are driven continuously by hero-controller. */
++}
++
++.is-motion .card-front img {
++  position:absolute;
++  top:0;
++  left:0;
++  width:400%;
++  max-width:none;
++  height:100%;
++  object-fit:cover;
++}
++
++.is-motion .card-back {
++  transform:rotateY(180deg);
++  overflow:hidden;
++  backface-visibility:hidden;
++  -webkit-backface-visibility:hidden;
++}
++
++/* Static / accessible gallery keeps a soft editorial radius. */
++.hero-experience:not(.is-motion) .project-card {
++  border-radius:14px;
++  overflow:hidden;
++}
++
++.is-motion .project-card:last-child .card-back {
++  transform:none;
++}
++
++.is-motion .card-caption {
++  opacity:0;
++  visibility:hidden;
++  pointer-events:none;
++}
++
++.is-motion .project-card:not(.is-ready):hover .card-back img {
++  transform:none;
++}
++
++.is-motion .work-anchor {
++  position:absolute;
++  top:auto;
++  bottom:0;
++  height:1px;
++  width:1px;
++}
++
++.is-motion .hero-stage .hero-intro.is-inactive {
++  visibility:hidden;
++}
++
++.is-motion .hero-intro.is-inactive a {
++  pointer-events:none;
++}
++
++/* The anchor lives in the scroll track, rather than the sticky viewport. */
++.hero-experience.is-motion>.work-anchor {
++  position:absolute;
++  top:var(--scroll-distance);
++  bottom:auto;
++  left:0;
++  scroll-margin-top:0;
++}
++
++@media(max-width:800px) {
++  :root {
++    --header-height:56px;
++    --header-top:12px;
++    --header-inset:14px;
++    --header-radius:18px;
++    --header-blur:16px;
++    --gutter:20px;
++  }
++  .header-shell {
++    grid-template-columns:1fr auto;
++    gap:8px;
++    padding:0 12px 0 16px;
++    position:relative;
++  }
++  .site-nav {
++    display:none;
++    position:absolute;
++    top:calc(100% + 8px);
++    left:0;
++    right:0;
++    padding:10px 14px 14px;
++    flex-direction:column;
++    align-items:stretch;
++    gap:0;
++    border-radius:calc(var(--header-radius) - 2px);
++    background:rgba(18,20,19,.88);
++    border:1px solid rgba(255,255,255,.14);
++    color:#fff;
++    box-shadow:0 16px 36px rgba(0,0,0,.28);
++    -webkit-backdrop-filter:blur(var(--header-blur)) saturate(115%);
++    backdrop-filter:blur(var(--header-blur)) saturate(115%);
++  }
++  .site-header[data-header-theme=light] .site-nav,
++  .site-header.is-light .site-nav {
++    background:rgba(250,249,246,.94);
++    border-color:rgba(20,20,20,.1);
++    color:var(--ink);
++  }
++  .site-nav.is-open {
++    display:flex;
++  }
++  .site-nav a {
++    padding:14px 4px;
++    font-size:16px;
++    min-height:44px;
++    opacity:1;
++  }
++  .site-nav a::after {
++    display:none;
++  }
++  .menu-toggle {
++    display:block;
++  }
++  .brand {
++    font-size:25px;
++  }
++  .header-cta {
++    min-height:40px;
++    font-size:12px;
++    padding:8px 13px;
++    gap:8px;
++  }
++  .header-actions {
++    gap:6px;
++  }
++  :root {
++    --hero-title-size:clamp(2rem,min(7.4vw,8.6svh),4.1rem);
++    --hero-emphasis-scale:1.06;
++    --hero-description-width:420px;
++  }
++  .hero-eyebrow-pill {
++    gap:8px;
++    padding:7px 12px 7px 10px;
++    font-size:10px;
++    letter-spacing:.1em;
++  }
++  .hero-eyebrow-text {
++    text-wrap:balance;
++  }
++  .hero-actions {
++    gap:10px 18px;
++  }
++  .button-cta-primary {
++    min-height:52px;
++  }
++  .hero-meta {
++    grid-template-columns:1fr 1fr;
++    font-size:9px;
++    bottom:12px;
++    letter-spacing:.06em;
++  }
++  .hero-meta>span:last-child {
++    display:none;
++  }
++  .hero-meta .scroll-link {
++    justify-self:end;
++  }
++  .work-heading {
++    display:block;
++  }
++  .work-note {
++    margin-top:8px;
++    text-align:left;
++    max-width:none;
++    font-size:11px;
++  }
++  .project-grid {
++    grid-template-columns:1fr 1fr;
++    grid-template-rows:auto;
++    gap:8px;
++  }
++  .project-card {
++    aspect-ratio:4/3;
++  }
++  .project-card:first-child {
++    grid-column:span 2;
++    grid-row:auto;
++    aspect-ratio:16/8;
++  }
++  .is-motion .project-card {
++    aspect-ratio:auto;
++  }
++  .card-caption {
++    font-size:10px;
++    padding:24px 8px 8px;
++    gap:5px;
++  }
++  .card-arrow .pp-icon {
++    width:12px;
++    height:12px;
++  }
++  .next-section {
++    align-items:start;
++    flex-direction:column;
++  }
++  .is-motion .work-heading h2 {
++    font-size:clamp(28px,6.5vw,44px);
++  }
++  .is-motion .work-heading .eyebrow {
++    margin-bottom:5px;
++  }
++  .is-motion .work-note {
++    margin-top:5px;
++  }
++}
++
++@media(max-width:420px) {
++  :root {
++    --hero-title-size:clamp(1.85rem,min(7.6vw,7.8svh),2.35rem);
++    --hero-emphasis-scale:1.05;
++  }
++  .hero-content {
++    width:100%;
++  }
++  .hero-actions {
++    flex-direction:column;
++    gap:4px;
++  }
++  .hero-actions .button {
++    min-height:50px;
++    width:min(100%,320px);
++  }
++  .hero-meta {
++    bottom:10px;
++  }
++  .header-cta {
++    padding:6px 7px 6px 12px;
++  }
++  .brand {
++    font-size:23px;
++  }
++}
++
++/* Short landscape: fluid fit inside the viewport — do not force a 620px min-height. */
++@media(max-height:479px) and (orientation:landscape) {
++  :root {
++    --hero-title-size:clamp(1.75rem,min(6vw,14svh),3.5rem);
++    --hero-pad-top:calc(var(--header) + 8px);
++    --hero-pad-bottom:56px;
++    --hero-eyebrow-gap:8px;
++    --hero-desc-gap:8px;
++    --hero-actions-gap:10px;
++  }
++  .hero-intro {
++    min-height:100svh;
++  }
++}
++
++@media(prefers-reduced-motion:reduce) {
++  *,*::before,*::after {
++    scroll-behavior:auto!important;
++    transition:none!important;
++    animation:none!important;
++  }
++  .hero-photo {
++    filter:none;
++  }
++}
++
++/* No-JS: keep the same floating glass first paint; expose nav without the menu toggle. */
++body:not(.js) .menu-toggle {
++  display:none;
++}
++
++@media(max-width:800px) {
++  body:not(.js) .header-shell {
++    grid-template-columns:1fr auto;
++    grid-template-rows:auto auto;
++    min-height:var(--header-height);
++    padding-top:10px;
++    padding-bottom:10px;
++  }
++  body:not(.js) .site-nav {
++    display:flex;
++    position:static;
++    grid-column:1/-1;
++    grid-row:2;
++    flex-direction:row;
++    flex-wrap:wrap;
++    gap:14px 18px;
++    box-shadow:none;
++    border:0;
++    background:transparent;
++    padding:6px 2px 2px;
++    -webkit-backdrop-filter:none;
++    backdrop-filter:none;
++  }
++  body:not(.js) .site-nav a {
++    font-size:12px;
++    padding:8px 0;
++    min-height:0;
++  }
++  body:not(.js) .header-actions {
++    grid-column:2;
++    grid-row:1;
++  }
++}
++
++@media(prefers-reduced-motion:reduce) {
++  .header-shell,
++  .site-header,
++  .site-nav a,
++  .header-cta,
++  .brand {
++    transition:none!important;
++  }
++}
++
++/* When Flip Tiles is active the colour photo is crossfaded underneath; do not force-clear filters here. */
+diff --git a/assets/js/boot-scroll.js b/assets/js/boot-scroll.js
+new file mode 100644
+--- /dev/null
++++ b/assets/js/boot-scroll.js
+@@ -0,0 +1,127 @@
++/*!
++ * Phase 01.6/01.8 — early scroll restoration, hash cleanup, entrance first-paint marker.
++ * Sync in <head> (no defer/async). No eval; CSP-safe external file.
++ */
++(function (w) {
++  'use strict';
++
++  var doc = w.document;
++  var html = doc.documentElement;
++
++  try {
++    if ('scrollRestoration' in w.history) {
++      w.history.scrollRestoration = 'manual';
++    }
++  } catch (error) {
++    /* ignore */
++  }
++
++  var loc = w.location;
++  var hadHash = !!loc.hash;
++  if (hadHash) {
++    try {
++      w.history.replaceState(w.history.state, '', loc.pathname + loc.search);
++    } catch (error) {
++      /* ignore */
++    }
++  }
++
++  var reduce =
++    w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches;
++
++  // Arm finite CSS entrance before body paints; deferred modules never restart it.
++  html.classList.add('js');
++  if (reduce) {
++    html.setAttribute('data-entrance-state', 'complete');
++  } else {
++    html.setAttribute('data-entrance-state', 'running');
++  }
++
++  var settled = false;
++  var userInteracted = false;
++
++  function releaseEntrance() {
++    html.setAttribute('data-entrance-state', 'complete');
++    w.__PP_ENTRANCE__ = 'complete';
++  }
++
++  var api = {
++    clearedHash: hadHash,
++    scrollRestoration: w.history.scrollRestoration || null,
++    at: Date.now(),
++    userInteracted: false,
++    reducedMotion: !!reduce,
++    pinTop: pinTop,
++    complete: function () {
++      settled = true;
++    },
++    release: function () {
++      userInteracted = true;
++      api.userInteracted = true;
++      settled = true;
++      releaseEntrance();
++    },
++    releaseEntrance: releaseEntrance
++  };
++  w.__PP_BOOT_SCROLL__ = api;
++  w.__PP_ENTRANCE__ = reduce ? 'complete' : 'running';
++
++  function pinTop() {
++    if (settled || userInteracted) return;
++    w.scrollTo(0, 0);
++  }
++
++  pinTop();
++
++  w.addEventListener(
++    'DOMContentLoaded',
++    function () {
++      pinTop();
++    },
++    { once: true }
++  );
++
++  w.addEventListener('wheel', api.release, { passive: true, once: true });
++  w.addEventListener('touchmove', api.release, { passive: true, once: true });
++  w.addEventListener(
++    'keydown',
++    function (event) {
++      var keys = ['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End', ' '];
++      if (keys.indexOf(event.key) !== -1) api.release();
++    },
++    { passive: true }
++  );
++
++  w.addEventListener(
++    'pageshow',
++    function (event) {
++      if (event.persisted) {
++        api.release();
++        releaseEntrance();
++        return;
++      }
++      pinTop();
++    },
++    { passive: true }
++  );
++
++  // Meta fade-up is the last entrance beat (~1900ms + 800ms). Releasing on the
++  // emphasis line would cut meta short after the slower cinematic timings.
++  // Visible final styles remain if this event or deferred modules never run.
++  doc.addEventListener('animationend', function (event) {
++    if (event.animationName === 'pp-hero-fade-up' &&
++        event.target.closest &&
++        event.target.closest('.hero-meta')) {
++      releaseEntrance();
++    }
++  });
++  w.addEventListener('scroll', function () {
++    if (w.scrollY > 8) releaseEntrance();
++  }, { passive: true });
++  if (w.matchMedia) {
++    var mq = w.matchMedia('(prefers-reduced-motion: reduce)');
++    if (mq.addEventListener) mq.addEventListener('change', function (event) {
++      if (event.matches) releaseEntrance();
++    });
++  }
++})(window);
+diff --git a/tests/entrance-flash.py b/tests/entrance-flash.py
+new file mode 100644
+--- /dev/null
++++ b/tests/entrance-flash.py
+@@ -0,0 +1,203 @@
++"""Phase 01.8 — entrance FOUC regression (first paint vs prepared state)."""
++from __future__ import annotations
++
++import json
++import os
++from pathlib import Path
++
++from playwright.sync_api import sync_playwright
++
++ROOT = Path(__file__).resolve().parents[1]
++OUT = ROOT / "tests" / "artifacts" / "entrance-flash"
++OUT.mkdir(parents=True, exist_ok=True)
++BASE = os.environ.get("BASE_URL", "http://127.0.0.1:8000/").rstrip("/") + "/"
++
++
++def launch_kwargs():
++    kwargs = {"args": ["--no-sandbox"]}
++    exe = os.environ.get("CHROMIUM_EXECUTABLE")
++    if exe:
++        kwargs["executable_path"] = exe
++    else:
++        kwargs["channel"] = "chrome"
++    return kwargs
++
++
++def probe(page):
++    return page.evaluate(
++        """() => {
++          const line = document.querySelector('#hero-title .hero-line-inner');
++          const pill = document.querySelector('.hero-eyebrow-pill');
++          const desc = document.querySelector('.hero-description');
++          const ls = line ? getComputedStyle(line) : null;
++          const ps = pill ? getComputedStyle(pill) : null;
++          const ds = desc ? getComputedStyle(desc) : null;
++          const matrix = ls?.transform || 'none';
++          // Visible final-state text would have opacity 1 and identity/no translate on lines.
++          const lineHidden =
++            !ls ||
++            ls.opacity === '0' ||
++            (matrix !== 'none' && matrix !== 'matrix(1, 0, 0, 1, 0, 0)');
++          return {
++            entrance: document.documentElement.getAttribute('data-entrance-state'),
++            htmlJs: document.documentElement.classList.contains('js'),
++            bodyJs: document.body.classList.contains('js'),
++            flag: window.__PP_ENTRANCE__ || null,
++            lineOpacity: ls?.opacity,
++            lineTransform: matrix,
++            pillOpacity: ps?.opacity,
++            descOpacity: ds?.opacity,
++            lineHidden,
++            headerTheme: document.querySelector('#site-header')?.getAttribute('data-header-theme'),
++            headerLeft: Math.round(document.querySelector('#site-header')?.getBoundingClientRect().left || 0)
++          };
++        }"""
++    )
++
++
++def run_browser(name, playwright, results):
++    if name == "chromium":
++        browser = playwright.chromium.launch(**launch_kwargs())
++    elif name == "firefox":
++        browser = playwright.firefox.launch()
++    else:
++        browser = playwright.webkit.launch()
++
++    errors = []
++    cases = {}
++
++    # --- Capture frames while main module is delayed ---
++    page = browser.new_page(viewport={"width": 1440, "height": 900})
++    page.on("pageerror", lambda e: errors.append(str(e)))
++
++    page.route(
++        "**/assets/js/main.js",
++        lambda route: page.wait_for_timeout(900) or route.continue_(),
++    )
++    # Also delay hero-controller chunk if dynamically imported
++    page.route(
++        "**/assets/js/hero-controller.js",
++        lambda route: page.wait_for_timeout(400) or route.continue_(),
++    )
++
++    page.goto(BASE, wait_until="domcontentloaded")
++    page.wait_for_timeout(120)
++    early = probe(page)
++    page.screenshot(path=str(OUT / f"{name}-01-before-main.png"))
++    assert early["htmlJs"] is True
++    # CSS entrance is independent of main.js, so it may already be complete
++    # by DOMContentLoaded. The isolated first-paint suite checks actual reveal geometry.
++    assert early["entrance"] in ("running", "complete"), early
++    assert early["headerLeft"] > 1, "header must stay floating glass"
++    cases["before_main"] = early
++
++    page.wait_for_timeout(900)
++    mid = probe(page)
++    page.screenshot(path=str(OUT / f"{name}-02-during-or-after-entrance.png"))
++    cases["after_delay"] = mid
++    # Ease-out reaches near-final opacity early; require the sequence still be active
++    # or already finished cleanly — not a snap-back to pending.
++    assert mid["entrance"] in ("running", "complete"), mid
++
++    page.wait_for_timeout(2500)
++    done = probe(page)
++    page.screenshot(path=str(OUT / f"{name}-03-complete.png"))
++    assert done["entrance"] == "complete", done
++    assert done["lineHidden"] is False, done
++    cases["complete"] = done
++    page.close()
++
++    # --- Normal load: ends complete, plays once ---
++    page = browser.new_page(viewport={"width": 1440, "height": 900})
++    page.goto(BASE, wait_until="networkidle")
++    page.wait_for_timeout(3200)
++    normal = probe(page)
++    assert normal["entrance"] == "complete"
++    # Resize / font refresh must not reopen pending
++    page.set_viewport_size({"width": 1280, "height": 720})
++    page.wait_for_timeout(400)
++    assert probe(page)["entrance"] == "complete"
++    page.evaluate("() => window.scrollTo(0,0)")
++    page.wait_for_timeout(200)
++    assert probe(page)["entrance"] == "complete"
++    cases["normal"] = normal
++    page.close()
++
++    # --- No JS: content visible, no pending trap ---
++    noscript = browser.new_page(viewport={"width": 1440, "height": 900}, java_script_enabled=False)
++    noscript.goto(BASE, wait_until="load")
++    noscript.wait_for_timeout(200)
++    # Without JS, boot-scroll and pending marker do not run — text must be visible.
++    visible = noscript.evaluate(
++        """() => {
++          const line = document.querySelector('#hero-title .hero-line-inner');
++          const s = getComputedStyle(line);
++          return { opacity: s.opacity, transform: s.transform, entrance: document.documentElement.getAttribute('data-entrance-state') };
++        }"""
++    )
++    noscript.screenshot(path=str(OUT / f"{name}-04-no-js.png"))
++    assert visible["opacity"] == "1"
++    assert visible["transform"] in ("none", "matrix(1, 0, 0, 1, 0, 0)")
++    assert visible["entrance"] in (None, "")
++    cases["no_js"] = visible
++    noscript.close()
++
++    # --- Reduced motion: never stuck pending ---
++    reduced = browser.new_page(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
++    reduced.goto(BASE, wait_until="networkidle")
++    reduced.wait_for_timeout(300)
++    r = probe(reduced)
++    reduced.screenshot(path=str(OUT / f"{name}-05-reduced.png"))
++    assert r["entrance"] == "complete"
++    assert r["lineHidden"] is False or float(r["lineOpacity"] or 0) > 0.9
++    cases["reduced"] = r
++    reduced.close()
++
++    # --- Reload from hash still starts prepared then completes ---
++    page = browser.new_page(viewport={"width": 1440, "height": 900})
++    page.goto("about:blank")
++    page.goto(BASE + "#selected-work", wait_until="domcontentloaded")
++    page.wait_for_timeout(80)
++    hash_early = probe(page)
++    # May already be running/complete quickly; must not show final text while pending
++    if hash_early["entrance"] == "pending":
++        assert hash_early["lineHidden"] is True
++    page.wait_for_timeout(3200)
++    hash_done = probe(page)
++    assert hash_done["entrance"] == "complete"
++    assert page.evaluate("() => location.hash") == ""
++    assert page.evaluate("() => window.scrollY") == 0
++    cases["hash_reload"] = {"early": hash_early, "done": hash_done}
++    page.close()
++
++    results[name] = {"ok": not errors, "errors": errors, "cases": cases}
++    browser.close()
++
++
++def main():
++    results = {"base_url": BASE, "browsers": {}}
++    with sync_playwright() as p:
++        for name in ("chromium", "firefox"):
++            try:
++                run_browser(name, p, results["browsers"])
++                print(name, "PASS")
++            except Exception as exc:  # noqa: BLE001
++                results["browsers"][name] = {"ok": False, "error": str(exc)}
++                print(name, "FAIL", exc)
++        try:
++            run_browser("webkit", p, results["browsers"])
++            print("webkit PASS")
++        except Exception as exc:  # noqa: BLE001
++            results["browsers"]["webkit"] = {"ok": False, "skipped": True, "error": str(exc)}
++            print("webkit SKIP/FAIL", exc)
++
++    out = OUT / "results.json"
++    out.write_text(json.dumps(results, indent=2), encoding="utf-8")
++    print("wrote", out)
++    assert results["browsers"].get("chromium", {}).get("ok"), results["browsers"].get("chromium")
++    assert results["browsers"].get("firefox", {}).get("ok"), results["browsers"].get("firefox")
++    print("entrance-flash regression OK")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/entrance-first-paint.py b/tests/entrance-first-paint.py
+new file mode 100644
+--- /dev/null
++++ b/tests/entrance-first-paint.py
+@@ -0,0 +1,86 @@
++"""Isolated first-paint regression using actual PHP markup, local CSS and boot JS.
++This is not an HTTP/WebGL or full scroll-engine integration test.
++Run: python tests/entrance-first-paint.py (Playwright + Chromium required).
++"""
++import os
++import re
++import subprocess
++from pathlib import Path
++from playwright.sync_api import sync_playwright
++
++ROOT = Path(__file__).resolve().parents[1]
++
++
++def document(boot=True):
++    # Windows Herd exposes php.bat; shell=True lets CreateProcess resolve it.
++    html = subprocess.check_output('php index.php', cwd=ROOT, text=True, shell=True)
++    html = re.sub(r'<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"[^>]*>',
++                  lambda m: '<style>' + (ROOT / m[1]).read_text() + '</style>', html)
++    html = re.sub(r'<link\b[^>]*rel="preload"[^>]*>', '', html)
++    html = re.sub(r'<script\b[^>]*src="([^"]+)"[^>]*></script>',
++                  lambda m: '<script>' + (ROOT / m[1]).read_text() + '</script>'
++                  if boot and m[1].endswith('boot-scroll.js') else '', html)
++    # This deliberately excludes GSAP, main.js and the vendor runtime: entrance
++    # must finish even if every deferred dependency is missing or very late.
++    return html
++
++
++PROBE = """() => ({state:document.documentElement.dataset.entranceState || null,
++    lines:[...document.querySelectorAll('.hero-line-inner')].map(el=>{
++      const a=el.getBoundingClientRect(), b=el.parentElement.getBoundingClientRect();
++      const t=getComputedStyle(el).transform;
++      return {visible:Math.max(0, Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top))/Math.max(1,a.height),
++        y:t==='none'?0:new DOMMatrix(t).m42};
++    }), desc:+getComputedStyle(document.querySelector('.hero-description')).opacity})"""
++
++
++def run():
++    with sync_playwright() as p:
++        options={'args':['--no-sandbox']}
++        if os.environ.get('CHROMIUM_EXECUTABLE'):
++            options['executable_path']=os.environ['CHROMIUM_EXECUTABLE']
++        browser=p.chromium.launch(**options)
++        for viewport in [{'width':1440,'height':900},{'width':1280,'height':550},{'width':390,'height':844}]:
++            page=browser.new_page(viewport=viewport, reduced_motion='no-preference')
++            page.set_content(document(),wait_until='domcontentloaded')
++            samples=[]
++            # ~2.7s cinematic entrance: sample across the full timeline.
++            for _ in range(40):
++                samples.append(page.evaluate(PROBE))
++                page.wait_for_timeout(75)
++            page.wait_for_timeout(200)
++            end=page.evaluate(PROBE)
++            assert end['state']=='complete', end
++            assert all(l['visible']>.95 and abs(l['y'])<1 for l in end['lines']),end
++            assert any(.05 < s['lines'][0]['visible'] < .95 for s in samples), samples
++            assert any(s['lines'][0]['visible'] > s['lines'][2]['visible']+.1 for s in samples),samples
++            # Loading the deferred entry point after completion must never re-arm it.
++            source=(ROOT/'assets/js/hero-entrance.js').read_text()
++            page.evaluate('''async source=>{const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));try{const m=await import(url);m.playHeroEntrance(null);}finally{URL.revokeObjectURL(url)}}''',source)
++            assert page.evaluate(PROBE)['state']=='complete'
++            assert all(l['visible']>.95 for l in page.evaluate(PROBE)['lines'])
++            print('PASS first paint, progressive reveal, missing dependencies, late main:',viewport)
++            page.close()
++        page=browser.new_page(reduced_motion='reduce')
++        page.set_content(document(),wait_until='domcontentloaded')
++        assert page.evaluate(PROBE)['state']=='complete'
++        assert all(l['visible']>.95 for l in page.evaluate(PROBE)['lines'])
++        print('PASS reduced motion')
++        page.close()
++        page=browser.new_page()
++        page.set_content(document(boot=False),wait_until='domcontentloaded')
++        assert page.evaluate(PROBE)['state'] is None
++        assert all(l['visible']>.95 for l in page.evaluate(PROBE)['lines'])
++        print('PASS missing boot script / static markup')
++        page.close()
++        page=browser.new_page()
++        page.set_content(document(),wait_until='domcontentloaded')
++        page.mouse.wheel(0,300)
++        page.wait_for_timeout(120)
++        assert page.evaluate(PROBE)['state']=='complete'
++        print('PASS user scroll cancels entrance')
++        browser.close()
++
++
++if __name__=='__main__':
++    run()

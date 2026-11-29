@@ -1,0 +1,1374 @@
+diff --git a/assets/js/hero-controller.js b/assets/js/hero-controller.js
+index cf2b176..d2483af 100644
+--- a/assets/js/hero-controller.js
++++ b/assets/js/hero-controller.js
+@@ -1,170 +1,501 @@
+ import { clamp, lerp, smooth, mixRect } from './math.js';
+ import { FlipTiles } from './flip-tiles.js';
+ 
+-const MIN_MOTION_HEIGHT = 620;
+-const MIN_MOTION_WIDTH = 320;
++/** Layout CSS-px thresholds — validated against laptop/zoom viewports. */
++export const FULL_MOTION_HEIGHT = 720;
++export const COMPACT_MOTION_HEIGHT = 480;
++export const MIN_MOTION_WIDTH = 320;
++const MIN_CARD = { desktop: { w: 110, h: 72 }, mobile: { w: 96, h: 64 } };
+ 
+ export class HeroController {
+-  constructor(header){
+-    this.header=header;this.track=document.querySelector('#hero-experience');this.stage=document.querySelector('#hero-stage');
+-    this.intro=document.querySelector('#hero-intro');this.photo=document.querySelector('#hero-photo');this.content=document.querySelector('#hero-content');
+-    this.shade=this.intro.querySelector('.hero-shade');this.meta=this.intro.querySelector('.hero-meta');
+-    this.work=this.track.querySelector('.work');this.heading=document.querySelector('#work-heading');this.anchor=document.querySelector('#selected-work');
+-    this.cards=[...this.track.querySelectorAll('.project-card')];this.tiles=new FlipTiles(this.stage,this.photo,document.querySelector('#tile-canvas'));
+-    this.reduce=matchMedia('(prefers-reduced-motion: reduce)');this.hover=matchMedia('(hover:hover) and (pointer:fine)');
+-    this.minHeight=matchMedia(`(min-height: ${MIN_MOTION_HEIGHT}px)`);this.minWidth=matchMedia(`(min-width: ${MIN_MOTION_WIDTH}px)`);
+-    this.raf=0;this.progress=0;this.motion=false;this.driver='native';this.fallbackReason='pending';
+-    this.refresh=this.refresh.bind(this);this.request=this.request.bind(this);this.render=this.render.bind(this);
+-    this.photo.addEventListener('load',this.request);window.addEventListener('scroll',this.request,{passive:true});window.addEventListener('resize',this.refresh,{passive:true});
+-    this.reduce.addEventListener('change',this.refresh);this.hover.addEventListener('change',this.request);
+-    this.minHeight.addEventListener('change',this.refresh);this.minWidth.addEventListener('change',this.refresh);
+-    // Chrome (especially mobile UI chrome) updates visualViewport more often than window resize.
+-    if(window.visualViewport){
+-      window.visualViewport.addEventListener('resize',this.refresh,{passive:true});
+-      window.visualViewport.addEventListener('scroll',this.request,{passive:true});
+-    }
+-    // Keep native links functional; focus the actual destination after jumping.
+-    document.addEventListener('click',e=>{const a=e.target.closest('a[href="#selected-work"]');if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();this.goToWork();});
++  constructor(header) {
++    this.header = header;
++    this.track = document.querySelector('#hero-experience');
++    this.stage = document.querySelector('#hero-stage');
++    this.intro = document.querySelector('#hero-intro');
++    this.photo = document.querySelector('#hero-photo');
++    this.content = document.querySelector('#hero-content');
++    this.shade = this.intro.querySelector('.hero-shade');
++    this.meta = this.intro.querySelector('.hero-meta');
++    this.work = this.track.querySelector('.work');
++    this.heading = document.querySelector('#work-heading');
++    this.anchor = document.querySelector('#selected-work');
++    this.cards = [...this.track.querySelectorAll('.project-card')];
++    this.tiles = new FlipTiles(this.stage, this.photo, document.querySelector('#tile-canvas'));
++    this.reduce = matchMedia('(prefers-reduced-motion: reduce)');
++    this.hover = matchMedia('(hover:hover) and (pointer:fine)');
++    this.raf = 0;
++    this.refreshRaf = 0;
++    this.progress = 0;
++    this.motion = false;
++    this.mode = 'static';
++    this.driver = 'native';
++    this.fallbackReason = 'pending';
++    this.warnings = [];
++    this.refresh = this.refresh.bind(this);
++    this.scheduleRefresh = this.scheduleRefresh.bind(this);
++    this.request = this.request.bind(this);
++    this.render = this.render.bind(this);
++
++    this.photo.addEventListener('load', this.request);
++    window.addEventListener('scroll', this.request, { passive: true });
++    window.addEventListener('resize', this.scheduleRefresh, { passive: true });
++    this.reduce.addEventListener('change', this.scheduleRefresh);
++    this.hover.addEventListener('change', this.request);
++    if (window.visualViewport) {
++      // visualViewport resize fires for browser chrome; layout mode still uses layout viewport.
++      window.visualViewport.addEventListener('resize', this.scheduleRefresh, { passive: true });
++      window.visualViewport.addEventListener('scroll', this.request, { passive: true });
++    }
++    if (typeof ResizeObserver === 'function') {
++      this.ro = new ResizeObserver(this.scheduleRefresh);
++      this.ro.observe(this.stage);
++      this.ro.observe(document.documentElement);
++    }
++    if (document.fonts?.ready) {
++      document.fonts.ready.then(() => this.scheduleRefresh()).catch(() => {});
++    }
++
++    document.addEventListener('click', (e) => {
++      const a = e.target.closest('a[href="#selected-work"]');
++      if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
++      e.preventDefault();
++      this.goToWork();
++    });
++
+     this.refresh();
+-    // Second pass after style/layout settle — Chrome can report a transient short viewport on first paint.
+-    requestAnimationFrame(()=>requestAnimationFrame(this.refresh));
+-    if(location.hash==='#selected-work')requestAnimationFrame(()=>this.goToWork(false));
+-    window.__PP_HERO__=this;
++    requestAnimationFrame(() => requestAnimationFrame(this.refresh));
++    if (location.hash === '#selected-work') requestAnimationFrame(() => this.goToWork(false));
++    window.__PP_HERO__ = this;
+   }
+-  getDiagnostics(){
++
++  /** CSS layout viewport — tracks page zoom as CSS pixels, not pinch-zoom visualViewport. */
++  layoutViewport() {
++    const doc = document.documentElement;
+     return {
+-      motion:this.motion,
+-      fallbackReason:this.fallbackReason,
+-      progress:this.motion?this.progress:null,
+-      driver:this.driver,
+-      viewport:{width:window.innerWidth,height:window.innerHeight},
+-      visualViewport:window.visualViewport?{width:window.visualViewport.width,height:window.visualViewport.height,scale:window.visualViewport.scale}:null,
+-      reducedMotion:this.reduce.matches,
+-      minHeightOk:this.minHeight.matches,
+-      minWidthOk:this.minWidth.matches
++      width: Math.round(doc.clientWidth || window.innerWidth || 0),
++      height: Math.round(doc.clientHeight || window.innerHeight || 0)
+     };
+   }
+-  motionDecision(){
+-    const width=window.innerWidth;
+-    const height=Math.round(window.innerHeight);
+-    const vv=window.visualViewport;
+-    if(this.reduce.matches){
+-      return {motion:false,reason:`prefers-reduced-motion (viewport ${width}×${height})`};
++
++  scheduleRefresh() {
++    if (this._refreshing || this.refreshRaf) return;
++    this.refreshRaf = requestAnimationFrame(() => {
++      this.refreshRaf = 0;
++      this.refresh();
++    });
++  }
++
++  getDiagnostics() {
++    const layout = this.layoutViewport();
++    const vv = window.visualViewport;
++    const content = this.content?.getBoundingClientRect();
++    const headline = this.content?.querySelector('h1');
++    return {
++      motion: this.motion,
++      mode: this.mode,
++      fallbackReason: this.fallbackReason,
++      progress: this.motion ? this.progress : null,
++      driver: this.driver,
++      layoutViewport: layout,
++      viewport: { width: window.innerWidth, height: window.innerHeight },
++      clientViewport: {
++        width: document.documentElement.clientWidth,
++        height: document.documentElement.clientHeight
++      },
++      visualViewport: vv
++        ? { width: vv.width, height: vv.height, scale: vv.scale, offsetTop: vv.offsetTop }
++        : null,
++      devicePixelRatio: window.devicePixelRatio,
++      reducedMotion: this.reduce.matches,
++      stage: {
++        width: this.stage?.clientWidth || 0,
++        height: this.stage?.clientHeight || 0
++      },
++      heroContent: content
++        ? { width: Math.round(content.width), height: Math.round(content.height) }
++        : null,
++      availableContentHeight: this.stage
++        ? Math.max(0, this.stage.clientHeight - (this.meta?.offsetHeight || 0) - 24)
++        : null,
++      headerHeight: document.querySelector('#site-header')?.offsetHeight || 0,
++      portfolioAvailableHeight: this._portfolioAvailable || null,
++      scrollTrackHeight: this.track?.getBoundingClientRect().height || null,
++      scrollDistance: this.distance || null,
++      headlineFontSize: headline ? getComputedStyle(headline).fontSize : null,
++      breakpoint: this.mobile ? 'mobile' : 'desktop',
++      warnings: this.warnings.slice(),
++      cssBreakpoint: this.activeCssBreakpoint()
++    };
++  }
++
++  activeCssBreakpoint() {
++    const w = this.layoutViewport().width;
++    if (w <= 420) return 'max-420';
++    if (w <= 800) return 'max-800';
++    return 'desktop';
++  }
++
++  motionDecision() {
++    const { width, height } = this.layoutViewport();
++    this.warnings = [];
++
++    if (this.reduce.matches) {
++      return {
++        motion: false,
++        mode: 'static',
++        reason: `prefers-reduced-motion (layout ${width}x${height})`
++      };
++    }
++    if (width < MIN_MOTION_WIDTH) {
++      return {
++        motion: false,
++        mode: 'static',
++        reason: `layout width ${width}px < ${MIN_MOTION_WIDTH}px`
++      };
+     }
+-    if(!this.minWidth.matches || width < MIN_MOTION_WIDTH){
+-      return {motion:false,reason:`viewport width ${width}px < ${MIN_MOTION_WIDTH}px`};
++    if (height < COMPACT_MOTION_HEIGHT) {
++      return {
++        motion: false,
++        mode: 'static',
++        reason: `layout height ${height}px < ${COMPACT_MOTION_HEIGHT}px (too constrained for cinematic composition)`
++      };
+     }
+-    if(!this.minHeight.matches || height < MIN_MOTION_HEIGHT){
+-      const vvNote=vv?`, visualViewport ${Math.round(vv.width)}×${Math.round(vv.height)}`:'';
+-      return {motion:false,reason:`viewport height ${height}px < ${MIN_MOTION_HEIGHT}px${vvNote}. Docked DevTools, browser zoom, or a short window commonly cause this in Chrome.`};
++    if (height >= FULL_MOTION_HEIGHT) {
++      return { motion: true, mode: 'full', reason: 'none' };
+     }
+-    return {motion:true,reason:'none'};
++    return {
++      motion: true,
++      mode: 'compact',
++      reason: `compact motion (layout height ${height}px in ${COMPACT_MOTION_HEIGHT}–${FULL_MOTION_HEIGHT - 1}px)`
++    };
+   }
+-  goToWork(updateHash=true){
+-    if(updateHash&&location.hash!=='#selected-work')history.pushState(null,'','#selected-work');
+-    const y=this.motion?window.scrollY+this.track.getBoundingClientRect().top+this.distance:this.anchor.getBoundingClientRect().top+window.scrollY;
+-    window.scrollTo({top:y,behavior:'auto'});this.render();this.heading.querySelector('h2').focus({preventScroll:true});
++
++  goToWork(updateHash = true) {
++    if (updateHash && location.hash !== '#selected-work') history.pushState(null, '', '#selected-work');
++    const y = this.motion
++      ? window.scrollY + this.track.getBoundingClientRect().top + this.distance
++      : this.anchor.getBoundingClientRect().top + window.scrollY;
++    window.scrollTo({ top: y, behavior: 'auto' });
++    this.render();
++    this.heading.querySelector('h2').focus({ preventScroll: true });
++  }
++
++  applyMode(mode) {
++    this.mode = mode;
++    this.track.dataset.motionMode = mode;
++    document.documentElement.dataset.motionMode = mode;
++    this.track.classList.toggle('is-motion', mode === 'full' || mode === 'compact');
++    this.track.classList.toggle('is-compact', mode === 'compact');
++    this.track.classList.toggle('is-full', mode === 'full');
+   }
+-  refresh(){
+-    const was=this.motion, old=this.progress, near=was&&this.track.getBoundingClientRect().top<=0&&this.track.getBoundingClientRect().bottom>=this.stage.clientHeight-1;
+-    const decision=this.motionDecision();
+-    this.motion=decision.motion;
+-    this.fallbackReason=decision.reason;
+-    this.track.classList.toggle('is-motion',this.motion);
+-    this.track.dataset.fallback=this.motion?'none':this.fallbackReason;
+-    if(this.motion){
+-      if(this.anchor.parentNode!==this.track)this.track.append(this.anchor);
+-      this.w=this.stage.clientWidth;this.h=this.stage.clientHeight;this.mobile=this.w<=800;
+-      // Guard against a transient 0-height sticky stage during Chrome's first styled layout pass.
+-      if(this.h < 100){
+-        this.h=Math.max(this.h, Math.round(window.innerHeight) || MIN_MOTION_HEIGHT);
++
++  refresh() {
++    if (this._refreshing) return;
++    this._refreshing = true;
++    const wasMotion = this.motion;
++    const old = this.progress;
++    const near =
++      wasMotion &&
++      this.track.getBoundingClientRect().top <= 0 &&
++      this.track.getBoundingClientRect().bottom >= this.stage.clientHeight - 1;
++
++    const decision = this.motionDecision();
++    this.motion = decision.motion;
++    this.fallbackReason = decision.reason;
++    const layout = this.layoutViewport();
++    // Unify sticky stage height with the layout viewport used for geometry.
++    if (decision.motion) {
++      this.track.style.setProperty('--hero-height', `${layout.height}px`);
++    } else {
++      this.track.style.removeProperty('--hero-height');
++    }
++
++    this.applyMode(decision.mode);
++    this.track.dataset.fallback =
++      decision.mode === 'static' ? decision.reason : decision.reason === 'none' ? 'none' : decision.reason;
++
++    if (this.motion) {
++      if (this.anchor.parentNode !== this.track) this.track.append(this.anchor);
++      this.w = this.stage.clientWidth || layout.width;
++      this.h = this.stage.clientHeight || layout.height;
++      if (this.h < 100) this.h = layout.height;
++      this.mobile = this.w <= 800;
++      this.compact = this.mode === 'compact';
++
++      const scrollFactor = this.mobile
++        ? this.compact
++          ? 0.95
++          : 1.05
++        : this.compact
++          ? 1.35
++          : 1.75;
++      this.distance = Math.round(this.h * scrollFactor);
++      this.track.style.setProperty('--scroll-distance', `${this.distance}px`);
++
++      this.geometry();
++      this.tiles.resize();
++      if (near && wasMotion && old > 0 && old < 1) {
++        window.scrollTo({
++          top: window.scrollY + this.track.getBoundingClientRect().top + this.distance * old,
++          behavior: 'auto'
++        });
+       }
+-      this.distance=Math.round(this.h*(this.mobile?1.05:1.75));this.track.style.setProperty('--scroll-distance',`${this.distance}px`);
+-      this.geometry();this.tiles.resize();
+-      if(near&&was&&old>0&&old<1)window.scrollTo({top:window.scrollY+this.track.getBoundingClientRect().top+this.distance*old,behavior:'auto'});
+       this.setupDriver();
+-    }else{
+-      this.trigger?.kill();this.trigger=null;this.driver='native';
+-      if(this.anchor.parentNode!==this.work)this.work.append(this.anchor);
+-      this.track.style.removeProperty('--scroll-distance');this.resetStatic();
++      this.checkContentFit();
++    } else {
++      this.trigger?.kill();
++      this.trigger = null;
++      this.driver = 'native';
++      this.distance = 0;
++      if (this.anchor.parentNode !== this.work) this.work.append(this.anchor);
++      this.track.style.removeProperty('--scroll-distance');
++      this.track.style.removeProperty('--hero-height');
++      this.resetStatic();
+     }
+     this.render();
++    this._refreshing = false;
+   }
+-  setupDriver(){
+-    // ScrollTrigger is optional. CSS sticky owns the pin, not the plugin.
+-    // Native rAF path remains fully functional when vendor files are absent.
+-    const g=window.gsap,st=window.ScrollTrigger;
+-    if(!g||!st){this.driver='native';return;}
+-    try{
++
++  checkContentFit() {
++    if (!this.motion || this.progress > 0.05) return;
++    const stage = this.stage.getBoundingClientRect();
++    const content = this.content.getBoundingClientRect();
++    const meta = this.meta.getBoundingClientRect();
++    if (content.bottom > meta.top - 4) {
++      this.warnings.push('Hero content may overlap scroll meta at current typography/spacing');
++    }
++    if (content.top < stage.top + (document.querySelector('#site-header')?.offsetHeight || 0)) {
++      this.warnings.push('Hero content may sit under fixed header');
++    }
++  }
++
++  setupDriver() {
++    const g = window.gsap;
++    const st = window.ScrollTrigger;
++    if (!g || !st) {
++      this.driver = 'native';
++      return;
++    }
++    try {
+       g.registerPlugin(st);
+-      if(!this.trigger)this.trigger=st.create({trigger:this.track,start:'top top',end:()=>`+=${this.distance}`,invalidateOnRefresh:true,onUpdate:this.request,onRefresh:this.request});
+-      else this.trigger.refresh();
+-      this.driver='gsap';
+-    }catch(error){this.trigger?.kill();this.trigger=null;this.driver='native';console.warn('ScrollTrigger unavailable; native scroll remains active.',error);}
++      if (!this.trigger) {
++        this.trigger = st.create({
++          trigger: this.track,
++          start: 'top top',
++          end: () => `+=${this.distance}`,
++          invalidateOnRefresh: true,
++          onUpdate: this.request,
++          onRefresh: this.request
++        });
++      } else {
++        this.trigger.refresh();
++      }
++      this.driver = 'gsap';
++    } catch (error) {
++      this.trigger?.kill();
++      this.trigger = null;
++      this.driver = 'native';
++      console.warn('ScrollTrigger unavailable; native scroll remains active.', error);
++    }
+   }
+-  geometry(){
+-    const {w,h,mobile}=this;
+-    const gutter=parseFloat(getComputedStyle(this.heading).left)||20;
+-    const margin=mobile?12:Math.max(32,w*.045),gap=mobile?7:Math.min(24,w*.018);
+-    const pw=(w-margin*2-gap*3)/4,ph=h*pw/(w/4);
+-    this.start=this.cards.map((_,i)=>[i*w/4,0,w/4,h]);
+-    this.split=this.cards.map((_,i)=>[margin+i*(pw+gap),(h-ph)/2,pw,ph]);
+-    const header=parseFloat(getComputedStyle(document.querySelector('#site-header')).height)||76;
+-    const headH=this.heading.offsetHeight;
+-    const top=header+14+headH+16, bottom=mobile?18:30;
+-    const gh=Math.max(90,h-top-bottom),gw=w-gutter*2,g=mobile?8:12;
+-    if(mobile){
+-      const featureH=Math.round(gh*.39),cw=(gw-g)/2,ch=(gh-featureH-2*g)/2;
+-      this.final=[[gutter,top,gw,featureH],[gutter,top+featureH+g,cw,ch],[gutter+cw+g,top+featureH+g,cw,ch],[gutter,top+featureH+g+ch+g,cw,ch],[gutter+cw+g,top+featureH+g+ch+g,cw,ch]];
+-    }else{
+-      const featureW=Math.round((gw-2*g)*.50),cw=(gw-featureW-2*g)/2,ch=(gh-g)/2;
+-      const x=gutter+featureW+g;
+-      this.final=[[gutter,top,featureW,gh],[x,top,cw,ch],[x+cw+g,top,cw,ch],[x,top+ch+g,cw,ch],[x+cw+g,top+ch+g,cw,ch]];
++
++  geometry() {
++    const { w, h, mobile, compact } = this;
++    const gutter =
++      parseFloat(getComputedStyle(this.heading).left) ||
++      parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gutter')) ||
++      (mobile ? 20 : 32);
++    const margin = mobile ? (compact ? 10 : 12) : compact ? Math.max(20, w * 0.03) : Math.max(32, w * 0.045);
++    const gap = mobile ? (compact ? 6 : 7) : compact ? Math.min(14, w * 0.012) : Math.min(24, w * 0.018);
++
++    const splitScale = compact ? 0.78 : 1;
++    const pw = (w - margin * 2 - gap * 3) / 4;
++    const ph = Math.min(h * 0.92, (h * pw) / (w / 4)) * splitScale;
++    this.start = this.cards.map((_, i) => [i * (w / 4), 0, w / 4, h]);
++    this.split = this.cards.map((_, i) => [margin + i * (pw + gap), (h - ph) / 2, pw, ph]);
++
++    const headerEl = document.querySelector('#site-header');
++    const header = headerEl?.offsetHeight || (mobile ? 64 : compact ? 64 : 76);
++    const prevVis = this.heading.style.visibility;
++    const prevOp = this.heading.style.opacity;
++    this.heading.style.visibility = 'hidden';
++    this.heading.style.opacity = '1';
++    const headH = Math.max(this.heading.offsetHeight, compact ? 44 : 64);
++    this.heading.style.visibility = prevVis;
++    this.heading.style.opacity = prevOp;
++
++    const topGap = compact ? 8 : 14;
++    const headGap = compact ? 8 : 16;
++    const bottom = mobile ? (compact ? 10 : 18) : compact ? 14 : 30;
++    let top = header + topGap + headH + headGap;
++    const gw = Math.max(120, w - gutter * 2);
++    const g = mobile ? (compact ? 6 : 8) : compact ? 8 : 12;
++    const mins = mobile ? MIN_CARD.mobile : MIN_CARD.desktop;
++
++    // Ensure the portfolio band fits inside the stage; shrink heading budget if needed.
++    const minBand = mobile ? mins.h * 3 + g * 2 : mins.h * 2 + g;
++    if (h - top - bottom < minBand) {
++      top = Math.max(header + 4, h - bottom - minBand);
++      this.warnings.push('Compressed portfolio heading band to fit stage height');
++    }
++    let gh = Math.max(minBand, h - top - bottom);
++    this._portfolioAvailable = Math.round(gh);
++
++    if (mobile) {
++      let featureH = Math.round(gh * (compact ? 0.34 : 0.39));
++      let ch = (gh - featureH - 2 * g) / 2;
++      const cw = (gw - g) / 2;
++      if (ch < mins.h || featureH < mins.h) {
++        featureH = Math.max(mins.h, Math.round((gh - 2 * g) * 0.36));
++        ch = Math.max(mins.h, (gh - featureH - 2 * g) / 2);
++      }
++      // Final clamp so row bottoms stay on-stage.
++      const total = featureH + ch * 2 + g * 2;
++      if (total > gh) {
++        const scale = gh / total;
++        featureH *= scale;
++        ch *= scale;
++      }
++      this.final = [
++        [gutter, top, gw, featureH],
++        [gutter, top + featureH + g, cw, ch],
++        [gutter + cw + g, top + featureH + g, cw, ch],
++        [gutter, top + featureH + g + ch + g, cw, ch],
++        [gutter + cw + g, top + featureH + g + ch + g, cw, ch]
++      ];
++    } else {
++      const featureW = Math.round((gw - 2 * g) * (compact ? 0.46 : 0.5));
++      const cw = (gw - featureW - 2 * g) / 2;
++      let ch = (gh - g) / 2;
++      if (ch < mins.h) {
++        gh = mins.h * 2 + g;
++        top = Math.max(header + 4, h - bottom - gh);
++        ch = (gh - g) / 2;
++        this._portfolioAvailable = Math.round(gh);
++      }
++      const x = gutter + featureW + g;
++      this.final = [
++        [gutter, top, featureW, gh],
++        [x, top, cw, ch],
++        [x + cw + g, top, cw, ch],
++        [x, top + ch + g, cw, ch],
++        [x + cw + g, top + ch + g, cw, ch]
++      ];
+     }
++
++    for (const rect of this.final) {
++      rect[0] = Math.max(0, rect[0]);
++      rect[1] = Math.max(0, rect[1]);
++      rect[2] = Math.max(1, rect[2]);
++      rect[3] = Math.max(1, Math.min(rect[3], h - rect[1] - 4));
++      if (rect[0] + rect[2] > w - 4) rect[2] = Math.max(1, w - 4 - rect[0]);
++    }
++  }
++
++  resetStatic() {
++    this.tiles.setEnabled(false);
++    this.intro.classList.remove('is-inactive');
++    this.intro.inert = false;
++    this.intro.removeAttribute('aria-hidden');
++    for (const node of [this.intro, this.photo, this.content, this.meta, this.shade, this.stage, this.heading]) {
++      node.removeAttribute('style');
++    }
++    this.photo.style.objectPosition = this.photo.dataset.focal;
++    this.cards.forEach((card) => {
++      card.classList.remove('is-ready');
++      card.inert = false;
++      card.removeAttribute('aria-hidden');
++      for (const n of [card, card.querySelector('.card-rotor'), card.querySelector('.card-front img'), card.querySelector('.card-caption')]) {
++        n?.removeAttribute('style');
++      }
++      const front = card.querySelector('.card-front img');
++      if (front) front.style.objectPosition = this.photo.dataset.focal;
++    });
+   }
+-  resetStatic(){
+-    this.tiles.setEnabled(false);this.intro.classList.remove('is-inactive');this.intro.inert=false;this.intro.removeAttribute('aria-hidden');
+-    for(const node of [this.intro,this.photo,this.content,this.meta,this.shade,this.stage,this.heading])node.removeAttribute('style');
+-    this.photo.style.objectPosition=this.photo.dataset.focal;
+-    this.cards.forEach(card=>{card.classList.remove('is-ready');card.inert=false;card.removeAttribute('aria-hidden');for(const n of [card,card.querySelector('.card-rotor'),card.querySelector('.card-front img'),card.querySelector('.card-caption')])n?.removeAttribute('style');const front=card.querySelector('.card-front img');if(front)front.style.objectPosition=this.photo.dataset.focal;});
++
++  request() {
++    if (!this.raf) this.raf = requestAnimationFrame(this.render);
+   }
+-  request(){if(!this.raf)this.raf=requestAnimationFrame(this.render);}
+-  render(){
+-    if(this.raf)cancelAnimationFrame(this.raf);this.raf=0;
+-    if(!this.motion){const b=this.intro.getBoundingClientRect();this.header.setLight(b.bottom<document.querySelector('#site-header').offsetHeight);return;}
+-    const p=clamp(-this.track.getBoundingClientRect().top/Math.max(1,this.distance));this.progress=p;
+-    this.track.dataset.progress=p.toFixed(3);this.track.dataset.driver=this.driver;
+-    const colour=smooth(0,.115,p),textFade=1-smooth(.025,.12,p),split=smooth(.13,.35,p),morph=smooth(.70,1,p),paper=smooth(.68,.83,p);
+-    // Pause hover before the panel takeover; colour and dark overlay resolve first.
+-    if(p<.003)this.tiles.setEnabled(this.hover.matches&&!this.reduce.matches);
+-    else if(p<.115)this.tiles.suspend(1-colour);
++
++  render() {
++    if (this.raf) cancelAnimationFrame(this.raf);
++    this.raf = 0;
++    if (!this.motion) {
++      const b = this.intro.getBoundingClientRect();
++      this.header.setLight(b.bottom < document.querySelector('#site-header').offsetHeight);
++      return;
++    }
++    const p = clamp(-this.track.getBoundingClientRect().top / Math.max(1, this.distance));
++    this.progress = p;
++    this.track.dataset.progress = p.toFixed(3);
++    this.track.dataset.driver = this.driver;
++    this.track.dataset.motionMode = this.mode;
++
++    const colour = smooth(0, 0.115, p);
++    const textFade = 1 - smooth(0.025, 0.12, p);
++    const split = smooth(0.13, 0.35, p);
++    const morph = smooth(0.7, 1, p);
++    const paper = smooth(0.68, 0.83, p);
++    const lift = this.compact ? 10 : 18;
++
++    if (p < 0.003) this.tiles.setEnabled(this.hover.matches && !this.reduce.matches);
++    else if (p < 0.115) this.tiles.suspend(1 - colour);
+     else this.tiles.setEnabled(false);
+-    this.photo.style.filter=`grayscale(${.93*(1-colour)})`;
+-    this.content.style.opacity=textFade;this.content.style.transform=`translateY(${-18*(1-textFade)}px)`;
+-    this.meta.style.opacity=textFade;this.shade.style.opacity=1-smooth(.035,.13,p);
+-    this.intro.style.opacity=1-smooth(.13,.16,p);
+-    const inactive=p>=.12;
+-    this.intro.inert=inactive;this.intro.classList.toggle('is-inactive',p>=.16);this.intro.setAttribute('aria-hidden',inactive?'true':'false');
+-    this.stage.style.backgroundColor=`rgb(${Math.round(lerp(17,243,paper))},${Math.round(lerp(21,241,paper))},${Math.round(lerp(18,235,paper))})`;
+-    this.header.setLight(p>=.77);
+-    const head=smooth(.73,.94,p);this.heading.style.opacity=head;this.heading.style.visibility=head>0?'visible':'hidden';this.heading.style.transform=`translateY(${12*(1-head)}px)`;
+-    const ready=p>=.999;
+-    this.cards.forEach((card,i)=>{
+-      const rotor=card.querySelector('.card-rotor'),front=card.querySelector('.card-front img'),caption=card.querySelector('.card-caption');
+-      let rect,angle=0,visible,opacity=1;
+-      if(i<4){
+-        rect=mixRect(mixRect(this.start[i],this.split[i],split),this.final[i],morph);
+-        angle=180*smooth(.35+i*.035,.585+i*.035,p);visible=p>=.13;
+-        front.style.left=`${-i*100}%`;
+-      }else{
+-        const appear=smooth(.77,1,p);rect=this.final[i].slice();rect[1]+=30*(1-appear);visible=appear>0;opacity=appear;
+-        card.style.clipPath=`inset(${100*(1-appear)}% 0 0 0)`;
++
++    this.photo.style.filter = `grayscale(${0.93 * (1 - colour)})`;
++    this.content.style.opacity = textFade;
++    this.content.style.transform = `translateY(${-lift * (1 - textFade)}px)`;
++    this.meta.style.opacity = textFade;
++    this.shade.style.opacity = 1 - smooth(0.035, 0.13, p);
++    this.intro.style.opacity = 1 - smooth(0.13, 0.16, p);
++
++    const inactive = p >= 0.12;
++    this.intro.inert = inactive;
++    this.intro.classList.toggle('is-inactive', p >= 0.16);
++    this.intro.setAttribute('aria-hidden', inactive ? 'true' : 'false');
++    this.stage.style.backgroundColor = `rgb(${Math.round(lerp(17, 243, paper))},${Math.round(lerp(21, 241, paper))},${Math.round(lerp(18, 235, paper))})`;
++    this.header.setLight(p >= 0.77);
++
++    const head = smooth(0.73, 0.94, p);
++    this.heading.style.opacity = head;
++    this.heading.style.visibility = head > 0 ? 'visible' : 'hidden';
++    this.heading.style.transform = `translateY(${(this.compact ? 8 : 12) * (1 - head)}px)`;
++
++    const ready = p >= 0.999;
++    this.cards.forEach((card, i) => {
++      const rotor = card.querySelector('.card-rotor');
++      const front = card.querySelector('.card-front img');
++      const caption = card.querySelector('.card-caption');
++      let rect;
++      let angle = 0;
++      let visible;
++      let opacity = 1;
++      if (i < 4) {
++        rect = mixRect(mixRect(this.start[i], this.split[i], split), this.final[i], morph);
++        angle = 180 * smooth(0.35 + i * 0.035, 0.585 + i * 0.035, p);
++        visible = p >= 0.13;
++        if (front) front.style.left = `${-i * 100}%`;
++      } else {
++        const appear = smooth(0.77, 1, p);
++        rect = this.final[i].slice();
++        rect[1] += (this.compact ? 18 : 30) * (1 - appear);
++        visible = appear > 0;
++        opacity = appear;
++        card.style.clipPath = `inset(${100 * (1 - appear)}% 0 0 0)`;
+       }
+-      card.style.visibility=visible?'visible':'hidden';card.style.opacity=opacity;
+-      card.style.width=`${Math.max(1,rect[2])}px`;card.style.height=`${Math.max(1,rect[3])}px`;card.style.transform=`translate3d(${rect[0]}px,${rect[1]}px,0)`;
+-      rotor.style.transform=`rotateY(${angle}deg)`;
+-      const label=smooth(.89,1,p);caption.style.opacity=label;caption.style.visibility=label>0?'visible':'hidden';
+-      card.inert=!ready;card.setAttribute('aria-hidden',ready?'false':'true');card.classList.toggle('is-ready',ready);
++      card.style.visibility = visible ? 'visible' : 'hidden';
++      card.style.opacity = opacity;
++      card.style.width = `${Math.max(1, rect[2])}px`;
++      card.style.height = `${Math.max(1, rect[3])}px`;
++      card.style.transform = `translate3d(${rect[0]}px,${rect[1]}px,0)`;
++      rotor.style.transform = `rotateY(${angle}deg)`;
++      const label = smooth(0.89, 1, p);
++      caption.style.opacity = label;
++      caption.style.visibility = label > 0 ? 'visible' : 'hidden';
++      card.inert = !ready;
++      card.setAttribute('aria-hidden', ready ? 'false' : 'true');
++      card.classList.toggle('is-ready', ready);
+     });
+   }
+ }
+diff --git a/assets/css/main.css b/assets/css/main.css
+index 30bb21c..1c2b786 100644
+--- a/assets/css/main.css
++++ b/assets/css/main.css
+@@ -6,10 +6,32 @@
+   --gutter:clamp(20px,4.2vw,72px);
+   --header:76px;
+   --hero-height:100svh;
++  --hero-pad-top:calc(var(--header) + clamp(16px,4svh,28px));
++  --hero-pad-bottom:clamp(72px,12svh,100px);
++  --hero-title-size:clamp(2.25rem,min(7.15vw,10.5svh),7rem);
++  --hero-title-leading:.96;
++  --hero-eyebrow-gap:clamp(12px,2.8svh,22px);
++  --hero-desc-gap:clamp(14px,3.2svh,26px);
++  --hero-actions-gap:clamp(14px,3.4svh,28px);
+   --font:Arial,Helvetica,sans-serif;
+   --scroll-distance:180vh;
+ }
+ 
++html[data-motion-mode=compact] {
++  --header:64px;
++  --hero-pad-top:calc(var(--header) + clamp(10px,2.4svh,18px));
++  --hero-pad-bottom:clamp(56px,10svh,78px);
++  --hero-title-size:clamp(2rem,min(6.2vw,9svh),4.75rem);
++  --hero-title-leading:.94;
++  --hero-eyebrow-gap:clamp(8px,1.8svh,14px);
++  --hero-desc-gap:clamp(10px,2.2svh,16px);
++  --hero-actions-gap:clamp(10px,2.4svh,18px);
++}
++
++html[data-motion-mode=static] {
++  --hero-title-size:clamp(2.1rem,min(7.15vw,9.5svh),6.5rem);
++}
++
+ *,*::before,*::after {
+   box-sizing:border-box;
+ }
+@@ -286,7 +308,7 @@ h1,h2,p {
+   place-items:center;
+   isolation:isolate;
+   overflow:hidden;
+-  padding:calc(var(--header) + 28px) var(--gutter) 100px;
++  padding:var(--hero-pad-top) var(--gutter) var(--hero-pad-bottom);
+   color:white;
+   background:#202322;
+ }
+@@ -327,12 +349,12 @@ h1,h2,p {
+ 
+ .hero-eyebrow {
+   color:#f1f0e9;
+-  margin-bottom:22px;
++  margin-bottom:var(--hero-eyebrow-gap);
+ }
+ 
+ .hero-content h1 {
+-  font-size:clamp(42px,7.15vw,112px);
+-  line-height:.96;
++  font-size:var(--hero-title-size);
++  line-height:var(--hero-title-leading);
+   letter-spacing:-.075em;
+   font-weight:700;
+   text-wrap:balance;
+@@ -343,20 +365,20 @@ h1,h2,p {
+ }
+ 
+ .hero-description {
+-  max-width:600px;
+-  margin:26px auto 0;
+-  font-size:clamp(14px,1.35vw,18px);
++  max-width:min(37.5rem,100%);
++  margin:var(--hero-desc-gap) auto 0;
++  font-size:clamp(.875rem,min(1.35vw,2.2svh),1.125rem);
+   line-height:1.55;
+   color:#fff;
+   text-wrap:balance;
+ }
+ 
+ .hero-actions {
+-  margin-top:28px;
++  margin-top:var(--hero-actions-gap);
+   display:flex;
+   justify-content:center;
+   align-items:center;
+-  gap:24px;
++  gap:clamp(12px,2vw,24px);
+   flex-wrap:wrap;
+ }
+ 
+@@ -370,7 +392,7 @@ h1,h2,p {
+ 
+ .hero-meta {
+   position:absolute;
+-  bottom:24px;
++  bottom:clamp(10px,2.8svh,24px);
+   left:var(--gutter);
+   right:var(--gutter);
+   display:grid;
+@@ -636,12 +658,31 @@ h1,h2,p {
+   position:absolute;
+   left:var(--gutter);
+   right:var(--gutter);
+-  top:calc(var(--header) + 14px);
++  top:calc(var(--header) + clamp(8px,1.6svh,14px));
+   margin:0;
+   opacity:0;
+   visibility:hidden;
+ }
+ 
++.is-compact.is-motion .work-heading h2 {
++  font-size:clamp(1.5rem,min(3.6vw,5.2svh),2.75rem);
++}
++
++.is-compact.is-motion .work-heading .eyebrow {
++  margin-bottom:4px;
++}
++
++.is-compact.is-motion .work-note {
++  font-size:11px;
++}
++
++html[data-motion-mode=compact] .site-header {
++  height:var(--header);
++}
++
++html[data-motion-mode=compact] .brand {
++  font-size:26px;
++}
+ 
+ .is-motion .project-grid {
+   position:absolute;
+@@ -776,19 +817,16 @@ h1,h2,p {
+     gap:5px;
+   }
+   .hero-content h1 {
+-    font-size:clamp(36px,8.1vw,68px);
++    font-size:clamp(2rem,min(8.1vw,9svh),4.25rem);
+     letter-spacing:-.065em;
+   }
+   .hero-eyebrow {
+     font-size:9px;
+-    margin-bottom:18px;
+   }
+   .hero-description {
+-    margin-top:20px;
+     max-width:420px;
+   }
+   .hero-actions {
+-    margin-top:23px;
+     gap:8px 18px;
+   }
+   .hero-meta {
+@@ -853,7 +891,7 @@ h1,h2,p {
+ 
+ @media(max-width:420px) {
+   .hero-content h1 {
+-    font-size:clamp(31px,8.05vw,38px);
++    font-size:clamp(1.85rem,min(8.05vw,8.2svh),2.4rem);
+   }
+   .hero-content {
+     width:100%;
+@@ -865,9 +903,6 @@ h1,h2,p {
+   .hero-actions .button {
+     min-height:50px;
+   }
+-  .hero-intro {
+-    padding-bottom:84px;
+-  }
+   .hero-meta {
+     bottom:10px;
+   }
+@@ -879,12 +914,18 @@ h1,h2,p {
+   }
+ }
+ 
+-@media(max-height:600px) and (orientation:landscape) {
+-  .hero-intro {
+-    min-height:620px;
++/* Short landscape: fluid fit inside the viewport — do not force a 620px min-height. */
++@media(max-height:479px) and (orientation:landscape) {
++  :root {
++    --hero-title-size:clamp(1.75rem,min(6vw,14svh),3.5rem);
++    --hero-pad-top:calc(var(--header) + 8px);
++    --hero-pad-bottom:56px;
++    --hero-eyebrow-gap:8px;
++    --hero-desc-gap:8px;
++    --hero-actions-gap:10px;
+   }
+-  .hero-content h1 {
+-    font-size:clamp(34px,6vw,64px);
++  .hero-intro {
++    min-height:100svh;
+   }
+ }
+ 
+diff --git a/assets/js/flip-tiles.js b/assets/js/flip-tiles.js
+index ddb24e9..77ad5c6 100644
+--- a/assets/js/flip-tiles.js
++++ b/assets/js/flip-tiles.js
+@@ -17,7 +17,10 @@ export class FlipTiles {
+     if(!w||!h||!this.ctx) return;
+     const dpr=Math.min(window.devicePixelRatio||1,2,Math.sqrt(5000000/(w*h)));
+     if(w===this.w&&h===this.h&&dpr===this.dpr)return;
+-    this.w=w;this.h=h;this.dpr=dpr;this.size=clamp(w/25,42,64);this.reach=clamp(w*.13,120,220);
++    this.w=w;this.h=h;this.dpr=dpr;
++    const compact=document.documentElement.dataset.motionMode==='compact';
++    this.size=clamp(w/(compact?28:25),compact?36:42,compact?56:64);
++    this.reach=clamp(w*(compact?.11:.13),compact?96:120,compact?180:220);
+     this.canvas.width=Math.round(w*dpr);this.canvas.height=Math.round(h*dpr);
+     this.ctx.setTransform(this.canvas.width/w,0,0,this.canvas.height/h,0,0);
+     this.reset();
+diff --git a/assets/js/debug-overlay.js b/assets/js/debug-overlay.js
+index a3350fc..69e3841 100644
+--- a/assets/js/debug-overlay.js
++++ b/assets/js/debug-overlay.js
+@@ -44,12 +44,6 @@ export function initDebugOverlay(hero) {
+     };
+   }
+ 
+-  performance.getEntriesByType?.('resource')?.forEach((entry) => {
+-    if (entry.name.includes('/assets/') && entry.transferSize === 0 && entry.decodedBodySize === 0) {
+-      // Keep informational only; browsers often report 0 for cache hits.
+-    }
+-  });
+-
+   const root = document.createElement('aside');
+   root.id = 'pp-debug-overlay';
+   root.setAttribute('data-pp-debug', '1');
+@@ -86,14 +80,31 @@ export function initDebugOverlay(hero) {
+     };
+     return {
+       browser: navigator.userAgent,
++      layoutViewport: status.layoutViewport || {
++        width: document.documentElement.clientWidth,
++        height: document.documentElement.clientHeight
++      },
+       viewport: { width: window.innerWidth, height: window.innerHeight },
+-      visualViewport: vv ? { width: vv.width, height: vv.height, scale: vv.scale, offsetTop: vv.offsetTop } : null,
++      visualViewport: vv
++        ? { width: vv.width, height: vv.height, scale: vv.scale, offsetTop: vv.offsetTop }
++        : null,
+       devicePixelRatio: window.devicePixelRatio,
+       reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+       jsInit: document.body.classList.contains('js'),
+       heroInit: Boolean(hero),
++      motionMode: status.mode || document.documentElement.dataset.motionMode || 'unknown',
+       motionEnabled: Boolean(status.motion),
+       fallbackReason: status.fallbackReason || 'none',
++      stage: status.stage || null,
++      heroContent: status.heroContent || null,
++      availableContentHeight: status.availableContentHeight ?? null,
++      headerHeight: status.headerHeight ?? null,
++      portfolioAvailableHeight: status.portfolioAvailableHeight ?? null,
++      scrollTrackHeight: status.scrollTrackHeight ?? null,
++      scrollDistance: status.scrollDistance ?? null,
++      headlineFontSize: status.headlineFontSize || null,
++      cssBreakpoint: status.cssBreakpoint || null,
++      warnings: status.warnings || [],
+       gsap: loaded.gsap,
+       scrollTrigger: loaded.ScrollTrigger,
+       canvas: Boolean(document.createElement('canvas').getContext('2d')),
+@@ -101,7 +112,7 @@ export function initDebugOverlay(hero) {
+       sticky: supportSticky(),
+       scrollY: window.scrollY,
+       progress: status.progress ?? null,
+-      stage: stageFromProgress(status.progress),
++      animationStage: stageFromProgress(status.progress),
+       driver: status.driver || null,
+       dependencies: loaded,
+       failedResources: store.failed.slice(-10),
+@@ -117,14 +128,27 @@ export function initDebugOverlay(hero) {
+     const data = snapshot();
+     body.textContent = [
+       `UA: ${data.browser}`,
+-      `Viewport: ${data.viewport.width}×${data.viewport.height}`,
+-      `VisualViewport: ${data.visualViewport ? `${Math.round(data.visualViewport.width)}×${Math.round(data.visualViewport.height)} @${data.visualViewport.scale}` : 'n/a'}`,
++      `Layout viewport: ${data.layoutViewport.width}x${data.layoutViewport.height}`,
++      `Inner viewport: ${data.viewport.width}x${data.viewport.height}`,
++      `VisualViewport: ${data.visualViewport ? `${Math.round(data.visualViewport.width)}x${Math.round(data.visualViewport.height)} @${data.visualViewport.scale}` : 'n/a'}`,
++      `Stage: ${data.stage ? `${data.stage.width}x${data.stage.height}` : 'n/a'}`,
++      `Hero content: ${data.heroContent ? `${data.heroContent.width}x${data.heroContent.height}` : 'n/a'}`,
++      `Available content H: ${data.availableContentHeight ?? 'n/a'}`,
++      `Header H: ${data.headerHeight ?? 'n/a'}`,
++      `Portfolio available H: ${data.portfolioAvailableHeight ?? 'n/a'}`,
++      `Track H: ${data.scrollTrackHeight != null ? Math.round(data.scrollTrackHeight) : 'n/a'}`,
++      `Scroll distance: ${data.scrollDistance ?? 'n/a'}`,
++      `Headline size: ${data.headlineFontSize ?? 'n/a'}`,
++      `CSS breakpoint: ${data.cssBreakpoint ?? 'n/a'}`,
+       `DPR: ${data.devicePixelRatio}`,
+       `Reduced motion: ${data.reducedMotion}`,
+       `JS init (body.js): ${data.jsInit}`,
+       `Hero controller: ${data.heroInit}`,
++      `Motion mode: ${data.motionMode}`,
+       `Motion enabled: ${data.motionEnabled}`,
+       `Fallback reason: ${data.fallbackReason}`,
++      `Warnings: ${data.warnings.length}`,
++      ...data.warnings.map((w) => `  - ${w}`),
+       `GSAP: ${data.gsap}`,
+       `ScrollTrigger: ${data.scrollTrigger}`,
+       `Canvas 2D: ${data.canvas}`,
+@@ -132,7 +156,7 @@ export function initDebugOverlay(hero) {
+       `Sticky: ${data.sticky}`,
+       `ScrollY: ${Math.round(data.scrollY)}`,
+       `Progress: ${data.progress ?? 'n/a'}`,
+-      `Stage: ${data.stage}`,
++      `Stage: ${data.animationStage}`,
+       `Driver: ${data.driver ?? 'n/a'}`,
+       `Errors: ${data.runtimeErrors.length}`,
+       ...data.runtimeErrors.map((e) => `  - ${e.message}`),
+@@ -150,10 +174,14 @@ export function initDebugOverlay(hero) {
+     try {
+       await navigator.clipboard.writeText(report);
+       copyBtn.textContent = 'Copied';
+-      setTimeout(() => { copyBtn.textContent = 'Copy report'; }, 1200);
++      setTimeout(() => {
++        copyBtn.textContent = 'Copy report';
++      }, 1200);
+     } catch {
+       copyBtn.textContent = 'Copy failed';
+-      setTimeout(() => { copyBtn.textContent = 'Copy report'; }, 1200);
++      setTimeout(() => {
++        copyBtn.textContent = 'Copy report';
++      }, 1200);
+     }
+   });
+ 
+diff --git a/tests/chrome-compat.py b/tests/chrome-compat.py
+index 89b0bc9..a187812 100644
+--- a/tests/chrome-compat.py
++++ b/tests/chrome-compat.py
+@@ -28,7 +28,8 @@ PROGRESS = [0.0, 0.12, 0.35, 0.50, 0.70, 0.85, 1.0]
+ 
+ 
+ def expect_motion(w: int, h: int, reduced: bool = False) -> bool:
+-    return (not reduced) and h >= 620 and w >= 320
++    # Phase 01.2: compact motion from 480px height; static below that.
++    return (not reduced) and h >= 480 and w >= 320
+ 
+ 
+ def collect(page):
+diff --git a/.gitignore b/.gitignore
+index 33c77f8..06691a2 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -4,3 +4,4 @@ assets/vendor/*.js
+ tests/artifacts/
+ tests/chrome-compat-results.json
+ tests/chrome-probe-results.json
++tests/responsive-motion-results.json
+diff --git a/tests/responsive-motion.py b/tests/responsive-motion.py
+index e69de29..d60101f 100644
+--- /dev/null
++++ b/tests/responsive-motion.py
+@@ -0,0 +1,242 @@
++"""Phase 01.2 responsive motion regression — PHP-served."""
++from __future__ import annotations
++
++import json
++import os
++import re
++from pathlib import Path
++
++from playwright.sync_api import sync_playwright
++
++ROOT = Path(__file__).resolve().parents[1]
++URL = os.environ.get("BASE_URL", "http://127.0.0.1:8000/")
++OUT = ROOT / "tests" / "artifacts"
++OUT.mkdir(parents=True, exist_ok=True)
++RESULTS = ROOT / "tests" / "responsive-motion-results.json"
++
++VIEWPORTS = [
++    (1920, 1080),
++    (1440, 900),
++    (1366, 768),
++    (1366, 650),
++    (1366, 600),
++    (1280, 550),
++    (1280, 480),
++    (1024, 600),
++    (768, 1024),
++    (390, 844),
++    (360, 640),
++    (320, 640),
++]
++PROGRESS = [0.0, 0.12, 0.35, 0.50, 0.70, 0.85, 1.0]
++
++
++def expected_mode(w: int, h: int, reduced: bool = False) -> str:
++    if reduced or w < 320 or h < 480:
++        return "static"
++    if h >= 720:
++        return "full"
++    return "compact"
++
++
++def collect(page):
++    return page.evaluate(
++        """() => {
++      const d = window.__PP_HERO__?.getDiagnostics?.() || {};
++      const track = document.querySelector('#hero-experience');
++      return {
++        bodyJs: document.body.classList.contains('js'),
++        mode: track?.dataset.motionMode || document.documentElement.dataset.motionMode,
++        className: track?.className || '',
++        progress: track?.dataset.progress || null,
++        driver: track?.dataset.driver || null,
++        fallback: track?.dataset.fallback || null,
++        layout: d.layoutViewport || {w: document.documentElement.clientWidth, h: document.documentElement.clientHeight},
++        stage: d.stage,
++        headline: d.headlineFontSize,
++        warnings: d.warnings || [],
++        gsap: typeof window.gsap,
++        cardsReady: document.querySelectorAll('.project-card.is-ready').length,
++        overflowX: document.documentElement.scrollWidth - innerWidth
++      };
++    }"""
++    )
++
++
++def scroll_trace(page, prefix=None):
++    distance = page.evaluate(
++        """() => parseFloat(document.querySelector('#hero-experience').style.getPropertyValue('--scroll-distance')) || 0"""
++    )
++    rows = []
++    for t in PROGRESS:
++        page.evaluate("(y) => scrollTo(0, y)", round(distance * t))
++        page.wait_for_timeout(130)
++        row = {
++            "target": t,
++            "progress": page.evaluate(
++                "() => document.querySelector('#hero-experience')?.dataset.progress || null"
++            ),
++            "ready": page.evaluate("() => document.querySelectorAll('.project-card.is-ready').length"),
++            "firstBottom": page.evaluate(
++                "() => document.querySelector('.project-card')?.getBoundingClientRect().bottom || 0"
++            ),
++            "stageH": page.evaluate("() => document.querySelector('#hero-stage')?.clientHeight || 0"),
++        }
++        if prefix and t in (0.0, 0.35, 1.0):
++            page.screenshot(path=str(OUT / f"{prefix}-{int(t*100):03d}.png"))
++        rows.append(row)
++    page.evaluate("scrollTo(0,0)")
++    page.wait_for_timeout(80)
++    return rows
++
++
++def run_engine(p, label, launcher, kwargs=None, reduced="no-preference"):
++    kwargs = kwargs or {}
++    browser = launcher.launch(headless=True, **kwargs)
++    report = {"browser": label, "reduced": reduced, "viewports": [], "zoom_note": "Playwright viewport CSS pixels only — not real browser page zoom"}
++    for w, h in VIEWPORTS:
++        page = browser.new_page(viewport={"width": w, "height": h}, reduced_motion=reduced)
++        errors = []
++        page.on("pageerror", lambda e: errors.append(str(e)))
++        page.goto(URL, wait_until="networkidle")
++        page.wait_for_timeout(350)
++        state = collect(page)
++        want = expected_mode(w, h, reduced == "reduce")
++        got = state["mode"]
++        entry = {
++            "viewport": [w, h],
++            "want": want,
++            "got": got,
++            "state": state,
++            "errors": errors,
++            "trace": [],
++            "pass": want == got and not errors and state["overflowX"] <= 1,
++            "notes": [],
++        }
++        if want != got:
++            entry["notes"].append(f"mode mismatch want={want} got={got}")
++        if want != "static":
++            prefix = f"{label}-{w}x{h}" if (w, h) in ((1440, 900), (1366, 600), (1280, 480)) else None
++            entry["trace"] = scroll_trace(page, prefix)
++            if entry["trace"][-1]["ready"] != 5:
++                entry["pass"] = False
++                entry["notes"].append("final ready != 5")
++            # cards should stay within stage near end
++            last = entry["trace"][-1]
++            if last["firstBottom"] > last["stageH"] + 2:
++                entry["pass"] = False
++                entry["notes"].append("card extends past stage")
++            # reverse
++            page.evaluate(
++                "(y)=>scrollTo(0,y)",
++                round(
++                    float(
++                        page.evaluate(
++                            "() => parseFloat(document.querySelector('#hero-experience').style.getPropertyValue('--scroll-distance'))||0"
++                        )
++                    )
++                    * 0.6
++                ),
++            )
++            page.wait_for_timeout(80)
++            page.evaluate("scrollTo(0,0)")
++            page.wait_for_timeout(120)
++            back = float(
++                page.evaluate("() => document.querySelector('#hero-experience')?.dataset.progress || '1'")
++            )
++            if back > 0.02:
++                entry["pass"] = False
++                entry["notes"].append(f"reverse failed {back}")
++            if w >= 1024 and h >= 560 and reduced != "reduce":
++                page.mouse.move(160, 360)
++                page.wait_for_timeout(450)
++                entry["tile_alpha"] = page.evaluate(
++                    """() => {
++                      const c=document.querySelector('#tile-canvas');
++                      const ctx=c.getContext('2d');
++                      return ctx.getImageData(Math.min(160,c.width-1), Math.min(360,c.height-1),1,1).data[3];
++                    }"""
++                )
++        report["viewports"].append(entry)
++        page.close()
++
++    # no gsap
++    page = browser.new_page(viewport={"width": 1366, "height": 600})
++    page.route(re.compile(r"assets/vendor/"), lambda route: route.abort())
++    page.goto(URL, wait_until="networkidle")
++    page.wait_for_timeout(300)
++    state = collect(page)
++    report["no_gsap"] = {
++        "mode": state["mode"],
++        "pass": state["mode"] == "compact" and "is-motion" in state["className"],
++    }
++    if report["no_gsap"]["pass"]:
++        tr = scroll_trace(page)
++        report["no_gsap"]["ready"] = tr[-1]["ready"]
++        if tr[-1]["ready"] != 5:
++            report["no_gsap"]["pass"] = False
++    page.close()
++
++    # debug overlay
++    page = browser.new_page(viewport={"width": 1280, "height": 550})
++    page.goto(URL + "?debug=1", wait_until="networkidle")
++    page.wait_for_timeout(400)
++    report["debug"] = page.evaluate(
++        """() => ({
++      overlay: !!document.querySelector('#pp-debug-overlay'),
++      text: document.querySelector('#pp-debug-overlay .pp-debug-body')?.textContent || '',
++      mode: document.documentElement.dataset.motionMode
++    })"""
++    )
++    report["debug"]["pass"] = (
++        report["debug"]["overlay"]
++        and "Motion mode: compact" in report["debug"]["text"]
++        and report["debug"]["mode"] == "compact"
++    )
++    page.close()
++    browser.close()
++    return report
++
++
++def main():
++    results = []
++    with sync_playwright() as p:
++        for name, launcher, kwargs in [
++            ("chromium", p.chromium, {}),
++            ("chrome", p.chromium, {"channel": "chrome"}),
++            ("firefox", p.firefox, {}),
++            ("webkit", p.webkit, {}),
++        ]:
++            try:
++                results.append(run_engine(p, name, launcher, kwargs))
++            except Exception as exc:
++                results.append({"browser": name, "error": str(exc)[:400]})
++        try:
++            results.append(run_engine(p, "chromium-reduced", p.chromium, {}, reduced="reduce"))
++        except Exception as exc:
++            results.append({"browser": "chromium-reduced", "error": str(exc)[:400]})
++
++    RESULTS.write_text(json.dumps(results, indent=2), encoding="utf-8")
++    for block in results:
++        print("==", block.get("browser"), "==")
++        if "error" in block:
++            print(" ERROR", block["error"])
++            continue
++        fails = [v for v in block.get("viewports", []) if not v.get("pass")]
++        print(
++            " fail",
++            len(fails),
++            "/",
++            len(block.get("viewports", [])),
++            "no_gsap",
++            block.get("no_gsap", {}).get("pass"),
++            "debug",
++            block.get("debug", {}).get("pass"),
++        )
++        for v in fails[:6]:
++            print(" ", v["viewport"], v["notes"], "got", v.get("got"))
++
++
++if __name__ == "__main__":
++    main()
++    print("Wrote", RESULTS)
+diff --git a/RESPONSIVE-MOTION-REPORT.md b/RESPONSIVE-MOTION-REPORT.md
+index e69de29..570858c 100644
+--- /dev/null
++++ b/RESPONSIVE-MOTION-REPORT.md
+@@ -0,0 +1,128 @@
++# Responsive Motion Report — Phase 01.2
++
++## Confirmed root cause
++
++Phase 01.1 correctly identified that Chrome (and Firefox at higher zoom) fell into the **static** layout when the CSS layout viewport height dropped below **620px**. Browser zoom reduces CSS pixels, so a laptop window that works at 80–90% zoom can cross that gate at 100%.
++
++That was an architectural height cliff, not a CSP or animation-engine failure. Phase 01.1 diagnostics and CSP findings remain valid and are preserved.
++
++## Existing restrictions (before 01.2)
++
++| Location | Restriction |
++|---|---|
++| `hero-controller.js` | `motion` only when `innerHeight >= 620` and `width >= 320` |
++| `main.css` `.hero-content h1` | `clamp(42px, 7.15vw, 112px)` — width-led, weak height awareness |
++| `main.css` `@media (max-height:600px) landscape` | Forced `min-height:620px` on `.hero-intro` (taller than short viewports) |
++| Sticky stage | `--hero-height: 100svh` not always equal to JS geometry viewport |
++| Portfolio `geometry()` | `Math.max(90, …)` band could fight short stages |
++
++## New responsive architecture
++
++Shared source of truth:
++
++- `document.documentElement.dataset.motionMode` / `#hero-experience[data-motion-mode]`
++- Values: `full` | `compact` | `static`
++- `.is-motion` remains on for **full** and **compact**
++- Layout decisions use **`document.documentElement.clientWidth/clientHeight`** (CSS layout viewport under page zoom). `visualViewport` is observed for chrome changes and diagnostics only — not treated as desktop page zoom.
++
++| Mode | Layout height | Behaviour |
++|---|---|---|
++| **full** | ≥ 720px | Full cinematic composition, scroll factor 1.75 (desktop) / 1.05 (mobile) |
++| **compact** | 480–719px | Same animation sequence with tighter type, header, spacing, panel scale, scroll factor 1.35 / 0.95 |
++| **static** | &lt; 480px, width &lt; 320, reduced-motion, or JS unavailable | Accessible sequential layout |
++
++JS sets `--hero-height` on the track to the measured layout height while motion is active so sticky stage and geometry share one measurement. `ResizeObserver` + rAF-debounced refresh preserve scroll progress when possible.
++
++Typography uses height-aware CSS variables (`min(vw, svh)` / rem clamps). Compact mode overrides spacing tokens via `html[data-motion-mode=compact]`. The landscape `min-height:620px` force was removed; short landscape uses fluid tokens instead.
++
++## Final breakpoint / content-fit logic
++
++1. Reduced motion → `static`
++2. Width &lt; 320 → `static`
++3. Height &lt; 480 → `static`
++4. Height ≥ 720 → `full`
++5. Else → `compact`
++6. `geometry()` measures header + portfolio heading, compresses the portfolio band if needed, and clamps every final card rect inside the stage (no negative sizes, no off-stage fifth card)
++
++Thresholds were validated against the Phase 01.2 viewport matrix (including 1366×600, 1280×480, 1024×600).
++
++## Modified files
++
++| File | Change |
++|---|---|
++| `assets/js/hero-controller.js` | Three-mode decision, layout viewport, RO refresh, unified stage height, compact geometry |
++| `assets/css/main.css` | Height-aware type/spacing tokens, compact mode rules, remove 620px landscape force |
++| `assets/js/flip-tiles.js` | Slightly smaller tiles/radius in compact |
++| `assets/js/debug-overlay.js` | Mode, stage, content, portfolio band, warnings, headline size |
++| `tests/responsive-motion.py` | New multi-browser matrix |
++| `tests/chrome-compat.py` | Motion expectation updated to ≥480 |
++| `.gitignore` | Ignore new results JSON |
++| `RESPONSIVE-MOTION-REPORT.md` | This report |
++| `production-partners-phase01.2-responsive-motion.patch` | Hotfix patch |
++
++## Before / after
++
++| Situation | Before (01.1) | After (01.2) |
++|---|---|---|
++| 1366×768 @ ~100% CSS px | full motion if h≥620 | **full** |
++| 1366×600 (zoom / short laptop) | **static** | **compact** motion |
++| 1280×480 | **static** | **compact** motion |
++| 1280×450 | static | static (intentional) |
++| Reduced motion | static | static |
++| Headline at short height | Width-only clamp / abrupt | Fluid `min(vw, svh)` + compact tokens |
++
++## Browser / viewport testing
++
++PHP server: `http://127.0.0.1:8000/`
++
++`tests/responsive-motion.py` — **executed**:
++
++| Engine | Viewports | Result |
++|---|---|---|
++| Chromium | 12/12 | pass |
++| Chrome | 12/12 | pass |
++| Firefox | 12/12 | pass |
++| WebKit | 12/12 | pass |
++| Chromium reduced-motion | 12/12 static | pass |
++| No-GSAP @ 1366×600 | compact + 5 ready cards | pass |
++| Debug overlay @ 1280×550 | shows `Motion mode: compact` | pass |
++
++Also re-ran `tests/browser-smoke.py` (BASE_URL) and `npm run check` — pass.
++
++Screenshot samples written under `tests/artifacts/` for selected sizes (gitignored): progress 0% / 35% / 100% at 1440×900, 1366×600, 1280×480.
++
++## Zoom testing note
++
++**Actual Chrome/Firefox UI zoom (Ctrl+/−) was not driven by automation** in this environment.
++
++What was tested instead:
++
++1. **CSS viewport matrix** matching real laptop heights under zoom.
++2. **Zoom-equivalent CSS viewports** derived from a 1440×900 baseline:
++
++| Approx zoom | CSS viewport | Mode |
++|---|---|---|
++| 80% | 1800×1125 | full |
++| 90% | 1600×1000 | full |
++| 100% | 1440×900 | full |
++| 110% | 1309×818 | full |
++| 125% | 1152×720 | full |
++| 150% | 960×600 | compact |
++| 200% | 720×450 | static |
++
++These emulate page-zoom CSS-pixel shrinkage; they are not identical to DevTools deviceScaleFactor or mobile pinch-zoom.
++
++## Remaining limitations
++
++- Below 480px height, cinematic motion remains disabled by design.
++- Extreme text zoom / OS scaling beyond tested CSS sizes may still compress the intro; debug overlay surfaces overflow warnings.
++- Gallery “release to document flow” was evaluated; final cards are clamped into the stage instead, which kept the editorial grid intact across the tested compact range.
++- Physical device Safari not available; WebKit automation used.
++
++## Diagnostic overlay
++
++```text
++http://localhost:8000/?debug=1
++```
++
++Loopback only. Shows layout/visual viewports, stage and content sizes, active mode, fallback reason, headline size, portfolio band, scroll distance/progress, and warnings. Use **Copy report** for JSON.

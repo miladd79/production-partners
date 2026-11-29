@@ -1,0 +1,12 @@
+{
+  "name": "production-partners-hero",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/install-vendor.mjs",
+    "postinstall": "node scripts/install-vendor.mjs",
+    "check": "node --test tests/math.test.mjs"
+  },
+  "dependencies": {"gsap": "3.13.0"}
+}

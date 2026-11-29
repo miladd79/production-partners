@@ -1,0 +1,140 @@
+/* Shared content rail: the sticky gallery heading is also the JS geometry reference. */
+.work,.bd { padding-inline:var(--section-inset); }
+.bd-shell { max-width:none; }
+.is-motion .work { padding:0; }
+.is-motion .work-heading { left:var(--section-inset);right:var(--section-inset); }
+.work-heading { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px 24px;align-items:end; }
+.work-heading .section-eyebrow { grid-column:1/-1; display:flex;align-items:center;justify-content:space-between;gap:12px; padding-bottom:10px;border-bottom:1px solid var(--color-border); }
+.section-eyebrow .eyebrow,.work-heading .eyebrow { margin:0;color:var(--ink); }
+.section-eyebrow .eyebrow::before {content:"";display:inline-block;width:7px;height:7px;margin-inline-end:10px;border-radius:50%;background:var(--color-accent);vertical-align:1px;}
+.section-eyebrow-note {font:600 11px/1.45 var(--font-body);text-transform:uppercase;letter-spacing:.1em;color:var(--muted);text-align:right;}
+.work-heading h2 {font-size:var(--type-section);}
+.project-grid {gap:var(--gallery-gap);}
+.card-caption {border-radius:calc(var(--gallery-radius) - 2px);}
+.hero-experience:not(.is-motion) .project-card,.is-motion .project-card.is-ready {border-radius:var(--gallery-radius);}
+.next-section,.site-footer {padding-inline:var(--section-inset);border-color:var(--color-border);}
+.next-section {padding-block:var(--section-space);}
+.next-section h2 {font-size:var(--type-section);}
+.site-footer {align-items:center;flex-wrap:wrap;gap:12px 24px;}
+.motion-preference {font:600 12px/1.4 var(--font-body);color:var(--muted);background:none;border:0;padding:8px 0;min-height:44px;cursor:pointer;text-decoration:underline;text-underline-offset:4px;}
+.motion-preference[disabled] {display:none;}
+.button-dark,.site-header[data-header-theme=light] .header-cta,.site-header.is-light .header-cta {background:var(--ink);color:var(--color-on-primary);border-color:var(--ink);}
+.button-dark .button-icon,.site-header[data-header-theme=light] .header-cta .button-icon,.site-header.is-light .header-cta .button-icon {background:color-mix(in srgb,var(--color-on-primary) 12%,transparent);color:var(--color-on-primary);}
+.button-dark:hover,.site-header[data-header-theme=light] .header-cta:hover,.site-header.is-light .header-cta:hover {background:var(--color-primary-hover);color:var(--color-on-primary);border-color:var(--color-primary-hover);}
+.button-dark:hover .button-icon,.site-header[data-header-theme=light] .header-cta:hover .button-icon,.site-header.is-light .header-cta:hover .button-icon {background:var(--color-on-primary);color:var(--ink);}
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible {outline-color:var(--color-focus);}
+.hero-intro :focus-visible,.site-header:not([data-header-theme=light]) :focus-visible {outline-color:#fff;}
+.bd-partner :focus-visible {outline-color:var(--color-accent-light);}
+.project-dialog {border:1px solid var(--color-border);border-radius:var(--partner-radius);}
+.dialog-close {background:var(--color-ui-surface);color:var(--ink);}
+/* Keep the header's scroll-dependent surface separate from the user's theme. */
+.theme-toggle {width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;position:relative;isolation:isolate;border:1px solid rgba(255,255,255,.27);border-radius:50%;background:rgba(255,255,255,.09);color:inherit;cursor:pointer;padding:0;transition:background var(--ui-motion),border-color var(--ui-motion),color var(--ui-motion);}
+.theme-toggle:disabled {cursor:default;}
+.theme-toggle svg {width:24px;height:24px;overflow:visible;}
+.theme-toggle .theme-orbit {transform-origin:12px 12px;transition:transform .55s cubic-bezier(.22,1,.36,1);}
+.theme-toggle .theme-sun,.theme-toggle .theme-moon,.theme-toggle .theme-star {transform-origin:12px 12px;transition:transform .42s cubic-bezier(.22,1,.36,1),opacity .3s ease;}
+.theme-toggle .theme-moon,.theme-toggle .theme-star {opacity:0;transform:rotate(-65deg) scale(.45);}
+:root[data-theme=dark] .theme-toggle .theme-sun {opacity:0;transform:rotate(65deg) scale(.45);}
+:root[data-theme=dark] .theme-toggle .theme-moon,:root[data-theme=dark] .theme-toggle .theme-star {opacity:1;transform:none;}
+:root[data-theme=dark] .theme-toggle .theme-orbit {transform:rotate(110deg);}
+.theme-toggle:hover {background:rgba(255,255,255,.18);border-color:currentColor;}
+.theme-toggle:hover .theme-orbit {transform:rotate(25deg);}
+:root[data-theme=dark] .theme-toggle:hover .theme-orbit {transform:rotate(145deg);}
+.site-header[data-header-theme=light] .theme-toggle {background:var(--color-ui-surface);border-color:var(--color-ui-border);}
+.site-header[data-header-theme=light] .theme-toggle:hover {border-color:var(--color-accent-text);color:var(--color-accent-text);}
+:root[data-theme=dark] .site-header[data-header-theme=light] .brand img {filter:brightness(0) invert(1);}
+:root[data-theme=dark] .site-header[data-header-theme=light] .header-shell {box-shadow:0 8px 24px #0005;}
+:root[data-theme=dark] .site-header[data-header-theme=light] .menu-toggle {background:#ffffff09;border-color:var(--color-ui-border);}
+@media(max-width:1024px) {
+ .work-heading {grid-template-columns:minmax(0,1fr);gap:8px;}
+ .work-heading .section-eyebrow {padding-bottom:6px;}
+ .section-eyebrow-note {display:none;}
+ .work-note {margin-top:0;}
+ .site-header[data-header-theme=light] .site-nav {background:var(--color-ui-surface);border-color:var(--color-ui-border);}
+ .header-actions {gap:6px;}
+ .header-cta {min-height:44px;}
+}
+@media(max-width:380px) { .header-shell {padding-inline:10px;gap:6px;} .header-cta {padding-inline:10px;gap:4px;} .header-cta .button-icon {display:none;} .header-actions {gap:4px;} .brand {font-size:22px;} }
+@media(min-width:801px) { .header-cta {min-height:44px;} }
+@media(max-height:719.98px) and (min-height:480px) { .is-motion .work-heading {row-gap:6px;} .is-motion .work-heading .section-eyebrow {padding-bottom:5px;} }
+/* Preferences affect only decorative motion; existing hero video pause stays independent. */
+:root[data-motion=off] .bd-reflection {animation-play-state:paused!important;}
+:root[data-motion=off] .theme-toggle * {transition:none!important;}
+@media(forced-colors:active) {.theme-toggle {border:1px solid ButtonText;} }
+/* Theme colours change atomically; the custom icon still rotates/morphs. */
+:root[data-theme-changing] .site-header,
+:root[data-theme-changing] .header-shell,
+:root[data-theme-changing] .brand,
+:root[data-theme-changing] .site-nav a,
+:root[data-theme-changing] .header-cta,
+:root[data-theme-changing] .header-cta .button-icon,
+:root[data-theme-changing] .menu-toggle,
+:root[data-theme-changing] .theme-toggle {transition:none!important;}
+.motion-skip {display:none;}
+:root[data-motion-control] .motion-skip {display:block;}
+.motion-skip:not(:focus) {clip-path:inset(50%);}
+.motion-skip:focus {top:60px;}
+
+/* Phase 02.9 — spacious editorial gallery; four-card split is independent. */
+:root { --gallery-top-gap:28px; }
+.is-motion .work-heading { top:calc(var(--header) + var(--gallery-top-gap)); }
+.hero-experience:not(.is-motion) .work { padding-top:calc(var(--header) + var(--gallery-top-gap)); }
+@media(min-width:801px) {
+  .hero-experience:not(.is-motion) .project-grid {grid-template-rows:repeat(2,clamp(150px,17vw,274px));}
+  .work-heading h2 {font-size:clamp(32px,3.65vw,58px);}
+  .is-compact.is-motion .work-heading h2 {font-size:clamp(24px, min(3.6vw,5.2svh),44px);}
+}
+@media(max-width:800px) { :root { --gallery-top-gap:20px; } }
+@media(max-height:719.98px) { :root { --gallery-top-gap:16px; } }
+/* Inset glass caption over the photo; keep colour treatment off the image itself. */
+.project-card .card-caption {
+  padding-top:10px;
+  background:rgba(12,16,14,.38);
+}
+.project-card .card-arrow {transition:transform var(--ui-motion) ease;}
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  .project-card:hover .card-arrow,.project-card:focus-visible .card-arrow {transform:translate(2px,-2px);}
+}
+@media(prefers-reduced-motion:reduce) { .project-card .card-arrow {transition:none;} }
+
+/* Phase 03.0 — native sticky stack, no new scroll handler or timeline stop.
+ * The added track height and negative following margin cancel exactly.
+ * Keep the fixed header above both layers; the next section is opaque. */
+.hero-experience.is-motion {
+  height:calc(var(--hero-height) + var(--scroll-distance) + var(--gallery-overlap, 0px));
+  isolation:isolate;
+}
+.hero-experience.is-motion + .bd {
+  position:relative;
+  z-index:1;
+  margin-block-start:calc(-1 * var(--gallery-overlap, 0px));
+  isolation:isolate;
+  background:var(--paper);
+}
+
+/* Phase 03.1 — Balanced depth on the settled gallery only. The stage and
+ * covering paper stay opaque, so neither theme exposes the old hero/video.
+ * No filter on the 3D card wrappers, no backdrop-filter, no CSS transition lag. */
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off]) .hero-experience.is-motion[data-stack-depth] .work {
+    --stack-blur-max:8px;
+    filter:blur(calc(var(--stack-blur-max) * var(--stack-depth)));
+    opacity:calc(1 - .65 * var(--stack-depth));
+    transform:scale(calc(1 - .015 * var(--stack-depth)));
+    transform-origin:50% 50%;
+  }
+  :root:not([data-motion=off]) .hero-experience.is-motion + .bd[data-stack-entering] .bd-shell:not(:focus-within) {
+    --stack-entry-blur:8px;
+    --stack-entry-lift:48px;
+    opacity:var(--stack-clarity, 1);
+    filter:blur(calc(var(--stack-entry-blur) * (1 - var(--stack-clarity, 1))));
+    transform:translateY(calc(var(--stack-entry-lift) * (1 - var(--stack-clarity, 1))));
+  }
+  @media (max-width:800px) {
+    :root:not([data-motion=off]) .hero-experience.is-motion[data-stack-depth] .work { --stack-blur-max:4px; }
+    :root:not([data-motion=off]) .hero-experience.is-motion + .bd[data-stack-entering] .bd-shell:not(:focus-within) {
+      --stack-entry-blur:3px;
+      --stack-entry-lift:24px;
+    }
+  }
+}

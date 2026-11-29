@@ -1,0 +1,1011 @@
+diff --git a/.gitignore b/.gitignore
+index 3df180b..33c77f8 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1,3 +1,6 @@
+ node_modules/
+ assets/vendor/*.js
+ .DS_Store
++tests/artifacts/
++tests/chrome-compat-results.json
++tests/chrome-probe-results.json
+diff --git a/CHROME-COMPATIBILITY-REPORT.md b/CHROME-COMPATIBILITY-REPORT.md
+new file mode 100644
+index 0000000..5217b52
+--- /dev/null
++++ b/CHROME-COMPATIBILITY-REPORT.md
+@@ -0,0 +1,138 @@
++# Chrome Compatibility Report — Phase 01.1
++
++## Confirmed root cause
++
++Chrome was not failing to parse or execute the animation engine under normal desktop viewports. Automated Chromium, installed Google Chrome, Firefox, and WebKit all initialize `HeroController`, apply `.is-motion`, and advance scroll progress when:
++
++- `prefers-reduced-motion` is **not** reduce
++- `window.innerHeight >= 620`
++- `window.innerWidth >= 320`
++- JavaScript modules load successfully
++
++The static “sequential page” layout is the intentional no-motion fallback in `assets/js/hero-controller.js`. In practice, Chrome sessions that look “broken” almost always hit that gate because:
++
++1. **Docked Chrome DevTools** shrinks `innerHeight` below 620px (very common while inspecting the reported CSP issue).
++2. **Browser zoom** or a short window reduces CSS viewport height below the same threshold.
++3. **OS / Chrome reduced-motion** (`prefers-reduced-motion: reduce`) disables motion while Firefox may still appear animated if that preference is not active there.
++4. Less commonly: a Chrome extension that blocks scripts (then `body.js` never appears). That was **not** reproduced on a clean Chrome profile.
++
++Evidence from this environment:
++
++| Viewport | Motion expected | Observed in Chrome |
++|---|---|---|
++| 1920×1080 | yes | `.is-motion`, progress updates |
++| 1440×900 | yes | `.is-motion`, driver `gsap` or `native` |
++| 1280×600 | no (`h < 620`) | static fallback |
++| 1440×560 (DevTools-like) | no | static fallback + explicit reason string |
++
++With PHP served at `http://127.0.0.1:8000/`, Chrome produced `body.js`, `hero-experience is-motion`, scroll `data-progress` from `0.000` → `1.000`, five `.is-ready` cards, and working flip-tiles hover.
++
++## Why Firefox could work while Chrome looked static
++
++Same codebase, different chrome around the page:
++
++- Investigating only in Chrome DevTools docks the inspector and drops height under 620px → static fallback.
++- Firefox DevTools often undocked / different docking → height stays eligible for motion.
++- Windows “Animation effects” / Chrome reduced-motion emulation can differ per browser.
++
++This matches the observed “Firefox fine, Chrome static” report without requiring a Chrome-only JS syntax failure.
++
++## CSP investigation results
++
++| Check | Result |
++|---|---|
++| CSP `<meta>` in `index.php` | None |
++| CSP HTTP headers from PHP built-in server | None on `/`, JS, CSS |
++| Project source `eval` / `new Function` / string timers | None in app JS |
++| `assets/vendor/gsap.min.js` / `ScrollTrigger.min.js` | No `eval(` / `new Function` / `Function(` literals |
++| App-induced CSP violations in Playwright Chrome | None observed |
++| `unsafe-eval` added as workaround | **Not added** |
++
++Conclusion: the DevTools CSP “Blocked / script-src / avoid eval” issue is **not the root cause** of the static hero. It is consistent with an extension, DevTools/issues noise, or another browsing context—not with this application’s scripts. Native scroll motion does not depend on GSAP eval.
++
++## JavaScript initialization lifecycle
++
++1. Optional classic deferred: `gsap.min.js` → `ScrollTrigger.min.js`
++2. ES module: `main.js` → `header.js`, `hero-controller.js`, `flip-tiles.js`, `math.js`
++3. `document.body.classList.add('js')`
++4. `new HeroController` → `refresh()` → motion decision → `.is-motion` + geometry + optional ScrollTrigger notify driver
++5. Double `requestAnimationFrame` refresh (hardening) for late Chrome layout
++6. Scroll/rAF `render()` drives stages; Flip Tiles is independent Canvas
++
++MIME types from PHP server: `application/javascript` for modules and vendor files. No module/CORS/MIME failures observed.
++
++## Modifications
++
++| File | Change |
++|---|---|
++| `index.php` | Local-only `?debug=1` enables debug boot script + CSS; sets `data-debug="1"` |
++| `assets/js/hero-controller.js` | Explicit motion decision + `fallbackReason`; `matchMedia` min size; `visualViewport` listeners; double-rAF refresh; stage height guard; `scrollTo` `behavior:'auto'`; `getDiagnostics()` / `window.__PP_HERO__`; `data-fallback` |
++| `assets/js/main.js` | Isolate optional GSAP entrance in `try/catch`; lazy-load debug overlay when `data-debug="1"` |
++| `assets/js/debug-boot.js` | **New** early error / rejection / CSP violation capture |
++| `assets/js/debug-overlay.js` | **New** on-page diagnostics + copy report |
++| `assets/css/debug.css` | **New** overlay styles (pointer-safe, non-blocking layout) |
++| `tests/chrome-compat.py` | **New** multi-browser / viewport / reduced-motion / no-GSAP suite |
++| `tests/browser-smoke.py` | Skip PHP CLI render when `BASE_URL` set; Chrome channel fallback; ignore debug tags in inline mode |
++| `.gitignore` | Ignore test artifacts / result JSON |
++| `CHROME-COMPATIBILITY-REPORT.md` | This report |
++| `production-partners-phase01.1-hotfix.patch` | Git-compatible hotfix diff |
++
++## Before / after behaviour
++
++**Before**
++
++- Motion off had no on-page explanation.
++- Short Chrome viewports (DevTools, zoom) silently looked like a “Chrome bug”.
++- Optional GSAP entrance errors were uncaught.
++- `scrollTo({ behavior: 'instant' })` used a newer enum alias.
++
++**After**
++
++- Same motion thresholds preserved (accessibility + short-viewport safety).
++- Chrome/Firefox/WebKit animate when eligible.
++- Fallback reason is exposed on `data-fallback`, diagnostics API, and `?debug=1` overlay.
++- Native path still works when GSAP/ScrollTrigger are blocked or absent.
++- No CSP weakening.
++
++## Browser testing results
++
++Executed against PHP built-in server `http://127.0.0.1:8000/`:
++
++| Engine | Result |
++|---|---|
++| Playwright Chromium | 8/8 viewports pass; debug overlay yes; no-GSAP motion yes |
++| Google Chrome channel | 8/8 viewports pass; debug overlay yes; no-GSAP motion yes |
++| Firefox | 8/8 viewports pass |
++| WebKit | 8/8 viewports pass |
++| Chromium + reduced motion | Motion correctly disabled on all sizes |
++| Existing `tests/browser-smoke.py` with `BASE_URL` | Passed (desktop tiles, mobile nav, scroll stages, dialog, reduced, short, no-JS) |
++| `npm run check` | Passed |
++| `php -l` on entry PHP | Passed |
++
++Screenshot progress captures for Chrome 1440×900 were generated during `tests/chrome-compat.py` (0–100% steps). Artifact directories are gitignored.
++
++Cursor’s embedded browser could not reach loopback (`chrome-error://`); verification used Playwright + system Chrome instead.
++
++## Remaining limitations
++
++- Motion remains disabled below 620×320 or when reduced-motion is active by design.
++- Docked DevTools can still force the static fallback; use the debug overlay to confirm.
++- CSP warnings from browser extensions are outside app control; the app does not set CSP.
++- Physical Safari / iOS devices were not available here; WebKit was used as the closest automated stand-in.
++- GSAP remains optional; pinning continues to use CSS `position: sticky`.
++
++## Diagnostic overlay instructions
++
++Only on local loopback hosts (`localhost`, `127.0.0.1`, `::1`, `*.localhost`):
++
++```text
++http://localhost:8000/?debug=1
++```
++
++or
++
++```text
++http://127.0.0.1:8000/?debug=1
++```
++
++The overlay shows viewport, reduced-motion, hero/motion status, exact fallback reason, GSAP/ScrollTrigger, canvas/3D/sticky support, scroll progress/stage, runtime errors, promise rejections, and observable CSP violations. Use **Copy report** to export JSON. It is off by default and is not emitted for non-local hosts even if `?debug=1` is present.
+diff --git a/assets/css/debug.css b/assets/css/debug.css
+new file mode 100644
+index 0000000..c2aee73
+--- /dev/null
++++ b/assets/css/debug.css
+@@ -0,0 +1,60 @@
++#pp-debug-overlay {
++  position: fixed;
++  right: 12px;
++  bottom: 12px;
++  z-index: 99999;
++  width: min(420px, calc(100vw - 24px));
++  max-height: min(48vh, 420px);
++  overflow: auto;
++  background: #111814f2;
++  color: #f4f1ea;
++  border: 1px solid #ffffff2e;
++  border-radius: 10px;
++  font: 11px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
++  box-shadow: 0 10px 30px #0008;
++  pointer-events: auto;
++  isolation: isolate;
++}
++
++#pp-debug-overlay.is-collapsed {
++  max-height: none;
++  overflow: hidden;
++}
++
++#pp-debug-overlay.is-collapsed .pp-debug-body {
++  display: none;
++}
++
++#pp-debug-overlay .pp-debug-head {
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  padding: 8px 10px;
++  position: sticky;
++  top: 0;
++  background: #111814;
++  border-bottom: 1px solid #ffffff1a;
++}
++
++#pp-debug-overlay .pp-debug-head strong {
++  margin-right: auto;
++  font-size: 12px;
++}
++
++#pp-debug-overlay button {
++  appearance: none;
++  border: 1px solid #ffffff33;
++  background: #1d2620;
++  color: inherit;
++  border-radius: 6px;
++  padding: 4px 8px;
++  font: inherit;
++  cursor: pointer;
++}
++
++#pp-debug-overlay .pp-debug-body {
++  margin: 0;
++  padding: 10px;
++  white-space: pre-wrap;
++  word-break: break-word;
++}
+diff --git a/assets/js/debug-boot.js b/assets/js/debug-boot.js
+new file mode 100644
+index 0000000..132de48
+--- /dev/null
++++ b/assets/js/debug-boot.js
+@@ -0,0 +1,66 @@
++/*! Development diagnostics boot — only loaded when ?debug=1 on localhost. */
++(function (global) {
++  var store = global.__PP_DEBUG__ || (global.__PP_DEBUG__ = {
++    boot: Date.now(),
++    errors: [],
++    rejections: [],
++    csp: [],
++    failed: [],
++    notes: []
++  });
++
++  function push(list, item, limit) {
++    list.push(item);
++    if (list.length > (limit || 40)) list.shift();
++  }
++
++  global.addEventListener('error', function (event) {
++    push(store.errors, {
++      type: 'error',
++      message: event.message || String(event.error || 'error'),
++      source: event.filename || '',
++      line: event.lineno || 0,
++      col: event.colno || 0,
++      at: Date.now()
++    });
++  });
++
++  global.addEventListener('unhandledrejection', function (event) {
++    var reason = event.reason;
++    push(store.rejections, {
++      message: reason && reason.message ? reason.message : String(reason),
++      at: Date.now()
++    });
++  });
++
++  if (global.ReportingObserver) {
++    try {
++      var observer = new ReportingObserver(function (reports) {
++        reports.forEach(function (report) {
++          if (report.type === 'csp-violation') {
++            push(store.csp, {
++              body: report.body || {},
++              at: Date.now()
++            });
++          }
++        });
++      }, { buffered: true });
++      observer.observe();
++    } catch (error) {
++      store.notes.push('ReportingObserver unavailable: ' + error);
++    }
++  }
++
++  document.addEventListener('securitypolicyviolation', function (event) {
++    push(store.csp, {
++      effectiveDirective: event.effectiveDirective,
++      violatedDirective: event.violatedDirective,
++      blockedURI: event.blockedURI,
++      originalPolicy: event.originalPolicy,
++      sourceFile: event.sourceFile,
++      lineNumber: event.lineNumber,
++      disposition: event.disposition,
++      at: Date.now()
++    });
++  });
++})(window);
+diff --git a/assets/js/debug-overlay.js b/assets/js/debug-overlay.js
+new file mode 100644
+index 0000000..a3350fc
+--- /dev/null
++++ b/assets/js/debug-overlay.js
+@@ -0,0 +1,176 @@
++/** Development-only overlay. Activated via ?debug=1 on loopback hosts. */
++
++function isLoopbackHost(hostname) {
++  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]';
++}
++
++function stageFromProgress(p) {
++  if (p == null || Number.isNaN(p)) return 'n/a';
++  if (p < 0.003) return '0 idle / tiles';
++  if (p < 0.13) return '1 colour reveal';
++  if (p < 0.35) return '2 panel split';
++  if (p < 0.70) return '3 panel rotate';
++  if (p < 0.999) return '4 portfolio morph';
++  return '5 final grid';
++}
++
++function supportSticky() {
++  return CSS.supports('position', 'sticky') || CSS.supports('position', '-webkit-sticky');
++}
++
++export function initDebugOverlay(hero) {
++  const params = new URLSearchParams(location.search);
++  if (params.get('debug') !== '1' || !isLoopbackHost(location.hostname)) return null;
++
++  const store = window.__PP_DEBUG__ || (window.__PP_DEBUG__ = {
++    boot: Date.now(),
++    errors: [],
++    rejections: [],
++    csp: [],
++    failed: [],
++    notes: []
++  });
++
++  const originalFetch = window.fetch;
++  if (originalFetch && !store._patchedFetch) {
++    store._patchedFetch = true;
++    window.fetch = function patchedFetch() {
++      return originalFetch.apply(this, arguments).then((response) => {
++        if (!response.ok) {
++          store.failed.push({ url: String(arguments[0]), status: response.status, at: Date.now() });
++        }
++        return response;
++      });
++    };
++  }
++
++  performance.getEntriesByType?.('resource')?.forEach((entry) => {
++    if (entry.name.includes('/assets/') && entry.transferSize === 0 && entry.decodedBodySize === 0) {
++      // Keep informational only; browsers often report 0 for cache hits.
++    }
++  });
++
++  const root = document.createElement('aside');
++  root.id = 'pp-debug-overlay';
++  root.setAttribute('data-pp-debug', '1');
++  root.innerHTML = `
++    <div class="pp-debug-head">
++      <strong>PP Debug</strong>
++      <button type="button" class="pp-debug-copy">Copy report</button>
++      <button type="button" class="pp-debug-toggle" aria-expanded="true">Minimise</button>
++    </div>
++    <pre class="pp-debug-body"></pre>
++  `;
++  document.body.append(root);
++
++  const body = root.querySelector('.pp-debug-body');
++  const copyBtn = root.querySelector('.pp-debug-copy');
++  const toggleBtn = root.querySelector('.pp-debug-toggle');
++  let collapsed = false;
++
++  toggleBtn.addEventListener('click', () => {
++    collapsed = !collapsed;
++    root.classList.toggle('is-collapsed', collapsed);
++    toggleBtn.textContent = collapsed ? 'Expand' : 'Minimise';
++    toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
++  });
++
++  function snapshot() {
++    const vv = window.visualViewport;
++    const status = hero?.getDiagnostics?.() || {};
++    const loaded = {
++      gsap: typeof window.gsap,
++      ScrollTrigger: typeof window.ScrollTrigger,
++      module: true,
++      hero: Boolean(hero)
++    };
++    return {
++      browser: navigator.userAgent,
++      viewport: { width: window.innerWidth, height: window.innerHeight },
++      visualViewport: vv ? { width: vv.width, height: vv.height, scale: vv.scale, offsetTop: vv.offsetTop } : null,
++      devicePixelRatio: window.devicePixelRatio,
++      reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
++      jsInit: document.body.classList.contains('js'),
++      heroInit: Boolean(hero),
++      motionEnabled: Boolean(status.motion),
++      fallbackReason: status.fallbackReason || 'none',
++      gsap: loaded.gsap,
++      scrollTrigger: loaded.ScrollTrigger,
++      canvas: Boolean(document.createElement('canvas').getContext('2d')),
++      css3d: CSS.supports('transform-style', 'preserve-3d'),
++      sticky: supportSticky(),
++      scrollY: window.scrollY,
++      progress: status.progress ?? null,
++      stage: stageFromProgress(status.progress),
++      driver: status.driver || null,
++      dependencies: loaded,
++      failedResources: store.failed.slice(-10),
++      runtimeErrors: store.errors.slice(-10),
++      promiseRejections: store.rejections.slice(-10),
++      cspViolations: store.csp.slice(-10),
++      notes: store.notes.slice(-10)
++    };
++  }
++
++  function render() {
++    if (collapsed) return;
++    const data = snapshot();
++    body.textContent = [
++      `UA: ${data.browser}`,
++      `Viewport: ${data.viewport.width}×${data.viewport.height}`,
++      `VisualViewport: ${data.visualViewport ? `${Math.round(data.visualViewport.width)}×${Math.round(data.visualViewport.height)} @${data.visualViewport.scale}` : 'n/a'}`,
++      `DPR: ${data.devicePixelRatio}`,
++      `Reduced motion: ${data.reducedMotion}`,
++      `JS init (body.js): ${data.jsInit}`,
++      `Hero controller: ${data.heroInit}`,
++      `Motion enabled: ${data.motionEnabled}`,
++      `Fallback reason: ${data.fallbackReason}`,
++      `GSAP: ${data.gsap}`,
++      `ScrollTrigger: ${data.scrollTrigger}`,
++      `Canvas 2D: ${data.canvas}`,
++      `CSS 3D: ${data.css3d}`,
++      `Sticky: ${data.sticky}`,
++      `ScrollY: ${Math.round(data.scrollY)}`,
++      `Progress: ${data.progress ?? 'n/a'}`,
++      `Stage: ${data.stage}`,
++      `Driver: ${data.driver ?? 'n/a'}`,
++      `Errors: ${data.runtimeErrors.length}`,
++      ...data.runtimeErrors.map((e) => `  - ${e.message}`),
++      `Rejections: ${data.promiseRejections.length}`,
++      ...data.promiseRejections.map((e) => `  - ${e.message}`),
++      `CSP violations: ${data.cspViolations.length}`,
++      ...data.cspViolations.map((e) => `  - ${e.effectiveDirective || e.violatedDirective || 'csp'}: ${e.blockedURI || ''}`),
++      `Failed resources: ${data.failedResources.length}`,
++      ...data.failedResources.map((e) => `  - ${e.status} ${e.url}`)
++    ].join('\n');
++  }
++
++  copyBtn.addEventListener('click', async () => {
++    const report = JSON.stringify(snapshot(), null, 2);
++    try {
++      await navigator.clipboard.writeText(report);
++      copyBtn.textContent = 'Copied';
++      setTimeout(() => { copyBtn.textContent = 'Copy report'; }, 1200);
++    } catch {
++      copyBtn.textContent = 'Copy failed';
++      setTimeout(() => { copyBtn.textContent = 'Copy report'; }, 1200);
++    }
++  });
++
++  const onScroll = () => render();
++  window.addEventListener('scroll', onScroll, { passive: true });
++  window.addEventListener('resize', onScroll, { passive: true });
++  window.visualViewport?.addEventListener('resize', onScroll);
++  window.visualViewport?.addEventListener('scroll', onScroll);
++  const timer = setInterval(render, 250);
++  render();
++
++  return {
++    destroy() {
++      clearInterval(timer);
++      window.removeEventListener('scroll', onScroll);
++      window.removeEventListener('resize', onScroll);
++      root.remove();
++    }
++  };
++}
+diff --git a/assets/js/hero-controller.js b/assets/js/hero-controller.js
+index 95dfca3..cf2b176 100644
+--- a/assets/js/hero-controller.js
++++ b/assets/js/hero-controller.js
+@@ -1,6 +1,9 @@
+ import { clamp, lerp, smooth, mixRect } from './math.js';
+ import { FlipTiles } from './flip-tiles.js';
+ 
++const MIN_MOTION_HEIGHT = 620;
++const MIN_MOTION_WIDTH = 320;
++
+ export class HeroController {
+   constructor(header){
+     this.header=header;this.track=document.querySelector('#hero-experience');this.stage=document.querySelector('#hero-stage');
+@@ -9,31 +12,76 @@ export class HeroController {
+     this.work=this.track.querySelector('.work');this.heading=document.querySelector('#work-heading');this.anchor=document.querySelector('#selected-work');
+     this.cards=[...this.track.querySelectorAll('.project-card')];this.tiles=new FlipTiles(this.stage,this.photo,document.querySelector('#tile-canvas'));
+     this.reduce=matchMedia('(prefers-reduced-motion: reduce)');this.hover=matchMedia('(hover:hover) and (pointer:fine)');
+-    this.raf=0;this.progress=0;this.motion=false;this.driver='native';
++    this.minHeight=matchMedia(`(min-height: ${MIN_MOTION_HEIGHT}px)`);this.minWidth=matchMedia(`(min-width: ${MIN_MOTION_WIDTH}px)`);
++    this.raf=0;this.progress=0;this.motion=false;this.driver='native';this.fallbackReason='pending';
+     this.refresh=this.refresh.bind(this);this.request=this.request.bind(this);this.render=this.render.bind(this);
+     this.photo.addEventListener('load',this.request);window.addEventListener('scroll',this.request,{passive:true});window.addEventListener('resize',this.refresh,{passive:true});
+     this.reduce.addEventListener('change',this.refresh);this.hover.addEventListener('change',this.request);
++    this.minHeight.addEventListener('change',this.refresh);this.minWidth.addEventListener('change',this.refresh);
++    // Chrome (especially mobile UI chrome) updates visualViewport more often than window resize.
++    if(window.visualViewport){
++      window.visualViewport.addEventListener('resize',this.refresh,{passive:true});
++      window.visualViewport.addEventListener('scroll',this.request,{passive:true});
++    }
+     // Keep native links functional; focus the actual destination after jumping.
+     document.addEventListener('click',e=>{const a=e.target.closest('a[href="#selected-work"]');if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();this.goToWork();});
+     this.refresh();
++    // Second pass after style/layout settle — Chrome can report a transient short viewport on first paint.
++    requestAnimationFrame(()=>requestAnimationFrame(this.refresh));
+     if(location.hash==='#selected-work')requestAnimationFrame(()=>this.goToWork(false));
++    window.__PP_HERO__=this;
++  }
++  getDiagnostics(){
++    return {
++      motion:this.motion,
++      fallbackReason:this.fallbackReason,
++      progress:this.motion?this.progress:null,
++      driver:this.driver,
++      viewport:{width:window.innerWidth,height:window.innerHeight},
++      visualViewport:window.visualViewport?{width:window.visualViewport.width,height:window.visualViewport.height,scale:window.visualViewport.scale}:null,
++      reducedMotion:this.reduce.matches,
++      minHeightOk:this.minHeight.matches,
++      minWidthOk:this.minWidth.matches
++    };
++  }
++  motionDecision(){
++    const width=window.innerWidth;
++    const height=Math.round(window.innerHeight);
++    const vv=window.visualViewport;
++    if(this.reduce.matches){
++      return {motion:false,reason:`prefers-reduced-motion (viewport ${width}×${height})`};
++    }
++    if(!this.minWidth.matches || width < MIN_MOTION_WIDTH){
++      return {motion:false,reason:`viewport width ${width}px < ${MIN_MOTION_WIDTH}px`};
++    }
++    if(!this.minHeight.matches || height < MIN_MOTION_HEIGHT){
++      const vvNote=vv?`, visualViewport ${Math.round(vv.width)}×${Math.round(vv.height)}`:'';
++      return {motion:false,reason:`viewport height ${height}px < ${MIN_MOTION_HEIGHT}px${vvNote}. Docked DevTools, browser zoom, or a short window commonly cause this in Chrome.`};
++    }
++    return {motion:true,reason:'none'};
+   }
+   goToWork(updateHash=true){
+     if(updateHash&&location.hash!=='#selected-work')history.pushState(null,'','#selected-work');
+     const y=this.motion?window.scrollY+this.track.getBoundingClientRect().top+this.distance:this.anchor.getBoundingClientRect().top+window.scrollY;
+-    window.scrollTo({top:y,behavior:'instant'});this.render();this.heading.querySelector('h2').focus({preventScroll:true});
++    window.scrollTo({top:y,behavior:'auto'});this.render();this.heading.querySelector('h2').focus({preventScroll:true});
+   }
+   refresh(){
+     const was=this.motion, old=this.progress, near=was&&this.track.getBoundingClientRect().top<=0&&this.track.getBoundingClientRect().bottom>=this.stage.clientHeight-1;
+-    const vh=window.innerHeight,w=window.innerWidth;
+-    this.motion=!this.reduce.matches&&vh>=620&&w>=320;
++    const decision=this.motionDecision();
++    this.motion=decision.motion;
++    this.fallbackReason=decision.reason;
+     this.track.classList.toggle('is-motion',this.motion);
++    this.track.dataset.fallback=this.motion?'none':this.fallbackReason;
+     if(this.motion){
+       if(this.anchor.parentNode!==this.track)this.track.append(this.anchor);
+       this.w=this.stage.clientWidth;this.h=this.stage.clientHeight;this.mobile=this.w<=800;
++      // Guard against a transient 0-height sticky stage during Chrome's first styled layout pass.
++      if(this.h < 100){
++        this.h=Math.max(this.h, Math.round(window.innerHeight) || MIN_MOTION_HEIGHT);
++      }
+       this.distance=Math.round(this.h*(this.mobile?1.05:1.75));this.track.style.setProperty('--scroll-distance',`${this.distance}px`);
+       this.geometry();this.tiles.resize();
+-      if(near&&was&&old>0&&old<1)window.scrollTo({top:window.scrollY+this.track.getBoundingClientRect().top+this.distance*old,behavior:'instant'});
++      if(near&&was&&old>0&&old<1)window.scrollTo({top:window.scrollY+this.track.getBoundingClientRect().top+this.distance*old,behavior:'auto'});
+       this.setupDriver();
+     }else{
+       this.trigger?.kill();this.trigger=null;this.driver='native';
+@@ -46,7 +94,7 @@ export class HeroController {
+     // ScrollTrigger is optional. CSS sticky owns the pin, not the plugin.
+     // Native rAF path remains fully functional when vendor files are absent.
+     const g=window.gsap,st=window.ScrollTrigger;
+-    if(!g||!st)return;
++    if(!g||!st){this.driver='native';return;}
+     try{
+       g.registerPlugin(st);
+       if(!this.trigger)this.trigger=st.create({trigger:this.track,start:'top top',end:()=>`+=${this.distance}`,invalidateOnRefresh:true,onUpdate:this.request,onRefresh:this.request});
+diff --git a/assets/js/main.js b/assets/js/main.js
+index 2c20883..d5d6b7a 100644
+--- a/assets/js/main.js
++++ b/assets/js/main.js
+@@ -1,22 +1,57 @@
+ import { initHeader } from './header.js';
+ import { HeroController } from './hero-controller.js';
+-const header=initHeader();document.body.classList.add('js');
+-const hero=new HeroController(header);
+-const dialog=document.querySelector('#project-dialog');let previous=null;
+-for(const card of document.querySelectorAll('.project-card')){
+-  card.addEventListener('click',e=>{
+-    if(!dialog.showModal||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+-    e.preventDefault();previous=card;const img=card.querySelector('.card-back img');
+-    dialog.querySelector('#dialog-image').src=img.currentSrc||img.src;dialog.querySelector('#dialog-image').alt=img.alt;
+-    dialog.querySelector('#dialog-title').textContent=card.dataset.title;
+-    dialog.querySelector('#dialog-note').textContent=card.dataset.demo==='true'?'Illustrative placeholder — replace with the client’s approved project photograph.':'';
+-    dialog.showModal();dialog.querySelector('.dialog-close').focus();
++
++const header = initHeader();
++document.body.classList.add('js');
++const hero = new HeroController(header);
++
++const dialog = document.querySelector('#project-dialog');
++let previous = null;
++for (const card of document.querySelectorAll('.project-card')) {
++  card.addEventListener('click', (e) => {
++    if (!dialog.showModal || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
++    e.preventDefault();
++    previous = card;
++    const img = card.querySelector('.card-back img');
++    dialog.querySelector('#dialog-image').src = img.currentSrc || img.src;
++    dialog.querySelector('#dialog-image').alt = img.alt;
++    dialog.querySelector('#dialog-title').textContent = card.dataset.title;
++    dialog.querySelector('#dialog-note').textContent =
++      card.dataset.demo === 'true'
++        ? 'Illustrative placeholder — replace with the client’s approved project photograph.'
++        : '';
++    dialog.showModal();
++    dialog.querySelector('.dialog-close').focus();
+   });
+ }
+-dialog.querySelector('.dialog-close').addEventListener('click',()=>dialog.close());
+-dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
+-dialog.addEventListener('close',()=>previous?.focus({preventScroll:true}));
++dialog.querySelector('.dialog-close').addEventListener('click', () => dialog.close());
++dialog.addEventListener('click', (e) => {
++  if (e.target === dialog) {
++    const r = dialog.getBoundingClientRect();
++    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
++  }
++});
++dialog.addEventListener('close', () => previous?.focus({ preventScroll: true }));
++
+ // Optional entrance; all content is readable before any animation begins.
+-if(!hero.reduce.matches&&window.gsap&&window.scrollY<5){
+-  window.gsap.from('#hero-title span',{y:16,opacity:.65,duration:.6,stagger:.07,ease:'power2.out',clearProps:'transform,opacity'});
++// Keep this isolated so an optional GSAP failure cannot break the hero controller.
++if (!hero.reduce.matches && window.gsap && window.scrollY < 5) {
++  try {
++    window.gsap.from('#hero-title span', {
++      y: 16,
++      opacity: 0.65,
++      duration: 0.6,
++      stagger: 0.07,
++      ease: 'power2.out',
++      clearProps: 'transform,opacity'
++    });
++  } catch (error) {
++    console.warn('Optional GSAP entrance skipped.', error);
++  }
++}
++
++if (document.documentElement.dataset.debug === '1') {
++  import('./debug-overlay.js')
++    .then((mod) => mod.initDebugOverlay(hero))
++    .catch((error) => console.warn('Debug overlay failed to load.', error));
+ }
+diff --git a/index.php b/index.php
+index 7acb55c..b44381a 100644
+--- a/index.php
++++ b/index.php
+@@ -10,8 +10,13 @@ function demo(array $image): bool { return str_ends_with($image['url'], '-demo.s
+ $hero = $media['hero'];
+ $projects = $media['projects'];
+ $hasDemo = demo($hero) || count(array_filter($projects, 'demo')) > 0;
++$host = $_SERVER['HTTP_HOST'] ?? '';
++$hostname = preg_replace('/:\\d+$/', '', strtolower($host));
++$isLocalHost = in_array($hostname, ['localhost', '127.0.0.1', '::1'], true)
++    || str_ends_with($hostname, '.localhost');
++$debug = $isLocalHost && isset($_GET['debug']) && $_GET['debug'] === '1';
+ ?><!doctype html>
+-<html lang="en-CA">
++<html lang="en-CA"<?= $debug ? ' data-debug="1"' : '' ?>>
+ <head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+@@ -19,7 +24,9 @@ $hasDemo = demo($hero) || count(array_filter($projects, 'demo')) > 0;
+ <meta name="description" content="White-label print production, custom fabrication and professional installation for interior design firms and creative agencies in Toronto.">
+ <?php if ($hasDemo): ?><meta name="robots" content="noindex,nofollow"><?php endif; ?>
+ <link rel="stylesheet" href="assets/css/main.css">
++<?php if ($debug): ?><link rel="stylesheet" href="assets/css/debug.css"><?php endif; ?>
+ <link rel="preload" as="image" href="<?= e($hero['url']) ?>">
++<?php if ($debug): ?><script src="assets/js/debug-boot.js"></script><?php endif; ?>
+ <?php if (is_file(__DIR__.'/assets/vendor/gsap.min.js') && is_file(__DIR__.'/assets/vendor/ScrollTrigger.min.js')): ?>
+ <script defer src="assets/vendor/gsap.min.js"></script>
+ <script defer src="assets/vendor/ScrollTrigger.min.js"></script>
+diff --git a/tests/browser-smoke.py b/tests/browser-smoke.py
+index b3ec206..818558f 100644
+--- a/tests/browser-smoke.py
++++ b/tests/browser-smoke.py
+@@ -1,15 +1,21 @@
+ from playwright.sync_api import sync_playwright
+ from pathlib import Path
+-import subprocess,re,base64,os
++import subprocess,re,base64,os,shutil
+ root=Path(__file__).resolve().parents[1]
+ base_url=os.environ.get('BASE_URL')
+-html=subprocess.check_output(['php','index.php'],cwd=root,text=True)
+-html=html.replace('<link rel="stylesheet" href="assets/css/main.css">','<style>'+ (root/'assets/css/main.css').read_text()+'</style>')
+-html=re.sub(r'<link rel="preload"[^>]+>','',html)
+-html=re.sub(r'<script type="module"[^>]+></script>','',html)
+-for f in (root/'assets/images').glob('*.svg'):
+-    html=html.replace('assets/images/'+f.name,'data:image/svg+xml;base64,'+base64.b64encode(f.read_bytes()).decode())
+-js='\n'.join(re.sub(r'^import .*?;\s*','', (root/'assets/js'/f).read_text(),flags=re.M).replace('export ','') for f in ['math.js','flip-tiles.js','header.js','hero-controller.js','main.js'])
++html=None
++js=None
++if not base_url:
++  php=shutil.which('php') or 'php'
++  html=subprocess.check_output([php,'index.php'],cwd=root,text=True)
++  html=html.replace('<link rel="stylesheet" href="assets/css/main.css">','<style>'+ (root/'assets/css/main.css').read_text()+'</style>')
++  html=re.sub(r'<link rel="preload"[^>]+>','',html)
++  html=re.sub(r'<script type="module"[^>]+></script>','',html)
++  html=re.sub(r'<script src="assets/js/debug-boot.js"></script>','',html)
++  html=re.sub(r'<link rel="stylesheet" href="assets/css/debug.css">','',html)
++  for f in (root/'assets/images').glob('*.svg'):
++      html=html.replace('assets/images/'+f.name,'data:image/svg+xml;base64,'+base64.b64encode(f.read_bytes()).decode())
++  js='\n'.join(re.sub(r'^import .*?;\s*','', (root/'assets/js'/f).read_text(),flags=re.M).replace('export ','') for f in ['math.js','flip-tiles.js','header.js','hero-controller.js','main.js'])
+ def load(page, script=True):
+     if base_url:
+         page.goto(base_url,wait_until='networkidle');return
+@@ -17,7 +23,11 @@ def load(page, script=True):
+     if script:page.add_script_tag(content=js)
+ 
+ with sync_playwright() as p:
+-  browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_EXECUTABLE'),args=['--no-sandbox'])
++  launch_kwargs={'args':['--no-sandbox']}
++  exe=os.environ.get('CHROMIUM_EXECUTABLE')
++  if exe: launch_kwargs['executable_path']=exe
++  else: launch_kwargs['channel']='chrome'
++  browser=p.chromium.launch(**launch_kwargs)
+   errors=[]
+   for name,w,h,mobile,reduced in [('desktop',1440,900,False,'no-preference'),('mobile',390,844,True,'no-preference'),('reduced',1440,900,False,'reduce'),('short',844,390,True,'no-preference')]:
+     page=browser.new_page(viewport={'width':w,'height':h},is_mobile=mobile,has_touch=mobile,reduced_motion=reduced)
+diff --git a/tests/chrome-compat.py b/tests/chrome-compat.py
+new file mode 100644
+index 0000000..89b0bc9
+--- /dev/null
++++ b/tests/chrome-compat.py
+@@ -0,0 +1,271 @@
++"""Chrome compatibility regression suite for Phase 01.1."""
++from __future__ import annotations
++
++import json
++import os
++import re
++from pathlib import Path
++
++from playwright.sync_api import sync_playwright
++
++ROOT = Path(__file__).resolve().parents[1]
++URL = os.environ.get("BASE_URL", "http://127.0.0.1:8000/")
++OUT_DIR = ROOT / "tests" / "artifacts"
++OUT_DIR.mkdir(parents=True, exist_ok=True)
++RESULTS = ROOT / "tests" / "chrome-compat-results.json"
++
++VIEWPORTS = [
++    (1920, 1080),
++    (1440, 900),
++    (1366, 768),
++    (1280, 600),
++    (1024, 768),
++    (768, 1024),
++    (390, 844),
++    (360, 640),
++]
++PROGRESS = [0.0, 0.12, 0.35, 0.50, 0.70, 0.85, 1.0]
++
++
++def expect_motion(w: int, h: int, reduced: bool = False) -> bool:
++    return (not reduced) and h >= 620 and w >= 320
++
++
++def collect(page):
++    return page.evaluate(
++        """() => ({
++      bodyJs: document.body.classList.contains('js'),
++      heroClass: document.querySelector('#hero-experience')?.className || '',
++      progress: document.querySelector('#hero-experience')?.dataset.progress || null,
++      driver: document.querySelector('#hero-experience')?.dataset.driver || null,
++      fallback: document.querySelector('#hero-experience')?.dataset.fallback || null,
++      gsap: typeof window.gsap,
++      ST: typeof window.ScrollTrigger,
++      w: innerWidth,
++      h: innerHeight,
++      diagnostics: window.__PP_HERO__?.getDiagnostics?.() || null
++    })"""
++    )
++
++
++def scroll_trace(page, screenshot_prefix=None):
++    distance = page.evaluate(
++        """() => {
++      const track = document.querySelector('#hero-experience');
++      return parseFloat(track.style.getPropertyValue('--scroll-distance')) || 0;
++        }"""
++    )
++    rows = []
++    for t in PROGRESS:
++        page.evaluate("(y) => scrollTo(0, y)", round(distance * t))
++        page.wait_for_timeout(140)
++        row = {
++            "target": t,
++            "progress": page.evaluate(
++                "() => document.querySelector('#hero-experience')?.dataset.progress || null"
++            ),
++            "ready": page.evaluate("() => document.querySelectorAll('.project-card.is-ready').length"),
++            "firstTransform": page.evaluate(
++                "() => getComputedStyle(document.querySelector('.project-card')).transform"
++            ),
++        }
++        if screenshot_prefix is not None:
++            page.screenshot(path=str(OUT_DIR / f"{screenshot_prefix}-{int(t*100):03d}.png"))
++        rows.append(row)
++    page.evaluate("scrollTo(0, 0)")
++    page.wait_for_timeout(100)
++    return rows
++
++
++def run_engine(p, label, launcher, launch_kwargs=None, reduced="no-preference"):
++    launch_kwargs = launch_kwargs or {}
++    browser = launcher.launch(headless=True, **launch_kwargs)
++    report = {"browser": label, "reduced_motion": reduced, "viewports": [], "errors": []}
++    for w, h in VIEWPORTS:
++        page = browser.new_page(viewport={"width": w, "height": h}, reduced_motion=reduced)
++        page_errors, console, failed, csp_headers = [], [], [], []
++        page.on("pageerror", lambda e: page_errors.append(str(e)))
++        page.on("console", lambda m: console.append({"type": m.type, "text": m.text}))
++        page.on(
++            "requestfailed",
++            lambda r: failed.append(
++                {"url": r.url, "error": r.failure.error_text if r.failure else None}
++            ),
++        )
++
++        def on_response(resp):
++            headers = {k.lower(): v for k, v in resp.headers.items()}
++            if "content-security-policy" in headers:
++                csp_headers.append({"url": resp.url, "csp": headers["content-security-policy"]})
++
++        page.on("response", on_response)
++        page.goto(URL, wait_until="networkidle")
++        page.wait_for_timeout(350)
++        state = collect(page)
++        want = expect_motion(w, h, reduced == "reduce")
++        has_motion = "is-motion" in state["heroClass"]
++        entry = {
++            "viewport": [w, h],
++            "want_motion": want,
++            "has_motion": has_motion,
++            "state": state,
++            "page_errors": page_errors,
++            "console": [c for c in console if c["type"] in ("error", "warning")],
++            "failed": failed,
++            "csp_headers": csp_headers,
++            "trace": [],
++            "pass": True,
++            "notes": [],
++        }
++        if want != has_motion:
++            entry["pass"] = False
++            entry["notes"].append(f"motion mismatch want={want} got={has_motion}")
++        if page_errors:
++            entry["pass"] = False
++            entry["notes"].append("page errors present")
++        if failed:
++            entry["notes"].append("request failures present")
++        if csp_headers:
++            entry["notes"].append("CSP response headers present")
++        if has_motion:
++            shoot = label.replace(" ", "_") + f"-{w}x{h}" if (w, h) == (1440, 900) else None
++            entry["trace"] = scroll_trace(page, shoot)
++            progresses = [float(t["progress"]) for t in entry["trace"] if t["progress"] is not None]
++            if len(progresses) >= 2 and not (progresses[-1] >= 0.95 and progresses[0] <= 0.05):
++                entry["pass"] = False
++                entry["notes"].append("progress did not span start→end")
++            if entry["trace"] and entry["trace"][-1]["ready"] != 5:
++                entry["pass"] = False
++                entry["notes"].append("final ready cards != 5")
++            # reverse
++            page.evaluate(
++                "(y) => scrollTo(0, y)",
++                round(
++                    float(
++                        page.evaluate(
++                            "() => parseFloat(document.querySelector('#hero-experience').style.getPropertyValue('--scroll-distance'))||0"
++                        )
++                    )
++                    * 0.5
++                ),
++            )
++            page.wait_for_timeout(100)
++            page.evaluate("scrollTo(0, 0)")
++            page.wait_for_timeout(120)
++            back = page.evaluate(
++                "() => document.querySelector('#hero-experience')?.dataset.progress || null"
++            )
++            if back not in ("0.000", "0.00", "0"):
++                # allow tiny float residue
++                if back is None or float(back) > 0.02:
++                    entry["pass"] = False
++                    entry["notes"].append(f"reverse scroll failed ({back})")
++            # tiles on desktop hover
++            if w >= 1024 and h >= 700 and reduced != "reduce":
++                page.mouse.move(180, 420)
++                page.wait_for_timeout(500)
++                alpha = page.evaluate(
++                    """() => {
++                      const c = document.querySelector('#tile-canvas');
++                      const ctx = c.getContext('2d');
++                      return ctx.getImageData(Math.min(180, c.width-1), Math.min(420, c.height-1), 1, 1).data[3];
++                    }"""
++                )
++                entry["tile_alpha"] = alpha
++            # nav / modal
++            page.locator(".hero-actions .text-link").click()
++            page.wait_for_timeout(150)
++            page.locator(".project-card").first.click()
++            entry["dialog"] = page.locator("#project-dialog").is_visible()
++            page.keyboard.press("Escape")
++        report["viewports"].append(entry)
++        page.close()
++
++    # debug overlay localhost check
++    page = browser.new_page(viewport={"width": 1440, "height": 900})
++    page.goto(URL + "?debug=1", wait_until="networkidle")
++    page.wait_for_timeout(400)
++    overlay = page.locator("#pp-debug-overlay")
++    report["debug_overlay"] = overlay.count() == 1
++    if overlay.count():
++        page.locator(".pp-debug-copy").click()
++        page.wait_for_timeout(200)
++    page.close()
++
++    # no GSAP branch: block vendor scripts
++    page = browser.new_page(viewport={"width": 1440, "height": 900})
++    page.route(
++        re.compile(r"assets/vendor/.*"),
++        lambda route: route.abort(),
++    )
++    page.goto(URL, wait_until="networkidle")
++    page.wait_for_timeout(350)
++    state = collect(page)
++    report["no_gsap"] = {
++        "has_motion": "is-motion" in state["heroClass"],
++        "driver": state["driver"],
++        "gsap": state["gsap"],
++        "pass": "is-motion" in state["heroClass"] and state["driver"] in (None, "native"),
++    }
++    if report["no_gsap"]["has_motion"]:
++        report["no_gsap"]["trace"] = scroll_trace(page)
++        if report["no_gsap"]["trace"][-1]["ready"] != 5:
++            report["no_gsap"]["pass"] = False
++    page.close()
++    browser.close()
++    return report
++
++
++def main():
++    results = []
++    with sync_playwright() as p:
++        engines = [
++            ("chromium", p.chromium, {}),
++            ("chrome", p.chromium, {"channel": "chrome"}),
++        ]
++        try:
++            engines.append(("firefox", p.firefox, {}))
++        except Exception:
++            pass
++        try:
++            engines.append(("webkit", p.webkit, {}))
++        except Exception:
++            pass
++
++        for name, launcher, kwargs in engines:
++            try:
++                results.append(run_engine(p, name, launcher, kwargs))
++            except Exception as exc:
++                results.append({"browser": name, "error": str(exc)[:400]})
++            if name == "chromium":
++                try:
++                    results.append(
++                        run_engine(p, "chromium-reduced", launcher, kwargs, reduced="reduce")
++                    )
++                except Exception as exc:
++                    results.append({"browser": "chromium-reduced", "error": str(exc)[:400]})
++
++    RESULTS.write_text(json.dumps(results, indent=2), encoding="utf-8")
++    for block in results:
++        print("==", block.get("browser"), "==")
++        if "error" in block:
++            print(" ERROR", block["error"])
++            continue
++        fails = [v for v in block.get("viewports", []) if not v.get("pass", True)]
++        print(
++            " viewports_fail",
++            len(fails),
++            "/",
++            len(block.get("viewports", [])),
++            "debug",
++            block.get("debug_overlay"),
++            "no_gsap",
++            block.get("no_gsap", {}).get("pass"),
++        )
++        for v in fails[:5]:
++            print("  FAIL", v["viewport"], v["notes"], v.get("page_errors"))
++    print("Wrote", RESULTS)
++
++
++if __name__ == "__main__":
++    main()

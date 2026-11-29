@@ -1,0 +1,106 @@
+<?php
+$media = require __DIR__ . '/config/media.php';
+$site = require __DIR__ . '/config/site.php';
+function e($v): string { return htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+function focal(array $image): string {
+    $f = $image['focal'] ?? [50, 50];
+    return max(0,min(100,(float)($f[0] ?? 50))) . '% ' . max(0,min(100,(float)($f[1] ?? 50))) . '%';
+}
+function demo(array $image): bool { return str_ends_with($image['url'], '-demo.svg'); }
+$hero = $media['hero'];
+require_once __DIR__ . '/components/portfolio-images.php';
+$projects = pp_portfolio_projects($media['projects'], __DIR__ . '/assets/media/capabilities');
+$heroMode = ($hero['mode'] ?? 'image') === 'video' ? 'video' : 'image';
+$heroVideo = is_array($hero['video'] ?? null) ? $hero['video'] : [];
+$heroImage = is_array($hero['image'] ?? null) ? $hero['image'] : [];
+// Active LCP/fallback still lives on hero.url; video mode uses approved posters there.
+if ($heroMode === 'image' && !empty($heroImage['url'])) {
+    $hero['url'] = $heroImage['url'];
+    if (array_key_exists('monochrome_url', $heroImage)) {
+        $hero['monochrome_url'] = $heroImage['monochrome_url'];
+    }
+}
+if ($heroMode === 'video') {
+    $hero['url'] = $heroVideo['desktop_poster'] ?? $hero['url'];
+    $hero['monochrome_url'] = null;
+}
+$heroMediaConfig = [
+    'mode' => $heroMode,
+    'url' => $hero['url'],
+    'alt' => $hero['alt'] ?? '',
+    'focal' => $hero['focal'] ?? [50, 50],
+    'image' => [
+        'url' => $heroImage['url'] ?? $hero['url'],
+        'monochrome_url' => $heroImage['monochrome_url'] ?? ($hero['monochrome_url'] ?? null),
+    ],
+    'video' => $heroMode === 'video' ? [
+        'desktop' => $heroVideo['desktop'] ?? '',
+        'mobile' => $heroVideo['mobile'] ?? '',
+        'mobile_lite' => $heroVideo['mobile_lite'] ?? '',
+        'desktop_poster' => $heroVideo['desktop_poster'] ?? $hero['url'],
+        'mobile_poster' => $heroVideo['mobile_poster'] ?? ($heroVideo['desktop_poster'] ?? $hero['url']),
+        'mobile_quality' => $heroVideo['mobile_quality'] ?? 'lite',
+        'autoplay' => ($heroVideo['autoplay'] ?? true) ? true : false,
+        'loop' => ($heroVideo['loop'] ?? true) ? true : false,
+        'muted' => ($heroVideo['muted'] ?? true) ? true : false,
+        'playsinline' => ($heroVideo['playsinline'] ?? true) ? true : false,
+        'mobile_max_width' => isset($heroVideo['mobile_max_width']) ? (int)$heroVideo['mobile_max_width'] : 800,
+    ] : null,
+];
+$hasDemo = demo($hero) || count(array_filter($projects, static fn($p) => $p['placeholder'] || demo($p))) > 0;
+$host = $_SERVER['HTTP_HOST'] ?? '';
+$hostname = preg_replace('/:\\d+$/', '', strtolower($host));
+$isLocalHost = in_array($hostname, ['localhost', '127.0.0.1', '::1'], true)
+    || str_ends_with($hostname, '.localhost');
+$debug = $isLocalHost && isset($_GET['debug']) && $_GET['debug'] === '1';
+require __DIR__ . '/components/icons.php';
+?><!doctype html>
+<html lang="en-CA" data-hero-mode="<?= e($heroMode) ?>"<?= $debug ? ' data-debug="1"' : '' ?>>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script><?php readfile(__DIR__ . "/assets/js/theme-boot.js"); ?></script>
+<?php if ($heroMode === 'video'): ?><style>html[data-hero-mode="video"]{background:#202322}</style><?php endif; ?>
+<title>Production &amp; Installation Partners in Toronto | <?= e($site['name']) ?></title>
+<link rel="icon" href="data:,">
+<meta name="description" content="White-label print production, custom fabrication and professional installation for interior design firms and creative agencies in Toronto.">
+<?php if ($hasDemo): ?><meta name="robots" content="noindex,nofollow"><?php endif; ?>
+<link rel="preload" as="font" type="font/woff2" href="assets/fonts/SpaceGrotesk-Variable.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="assets/fonts/Manrope-Variable.woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/fonts.css">
+<link rel="stylesheet" href="assets/css/main.css">
+<link rel="stylesheet" href="assets/css/beyond-design.css">
+<link rel="stylesheet" href="assets/css/kinetic-text.css">
+<link rel="stylesheet" href="assets/css/design-tokens.css">
+<link rel="stylesheet" href="assets/css/layout-system.css">
+<link rel="stylesheet" href="assets/css/why-partner.css">
+<link rel="stylesheet" href="assets/css/portfolio.css">
+<?php if ($debug): ?><link rel="stylesheet" href="assets/css/debug.css"><?php endif; ?>
+<link rel="preload" as="image" href="<?= e($hero['url']) ?>"<?= $heroMode === 'video' ? ' media="not all and (max-width: ' . max(1, (int)$heroMediaConfig['video']['mobile_max_width']) . 'px)"' : '' ?>>
+<?php if ($heroMode === 'video' && !empty($heroVideo['mobile_poster'])): ?>
+<link rel="preload" as="image" href="<?= e($heroVideo['mobile_poster']) ?>" media="(max-width: <?= max(1, (int)$heroMediaConfig['video']['mobile_max_width']) ?>px)">
+<?php endif; ?>
+<?php /* Sync boot: hash cleanup + manual scroll restoration before body/deferred modules. */ ?>
+<script id="boot-scroll"><?php readfile(__DIR__ . '/assets/js/boot-scroll.js'); ?></script>
+<?php if ($debug): ?><script src="assets/js/debug-boot.js"></script><?php endif; ?>
+<script type="module" src="assets/js/theme.js"></script>
+<script type="module" src="assets/js/main.js"></script>
+<script type="module" src="assets/js/beyond-design.js"></script>
+<script type="module" src="assets/js/why-partner.js"></script>
+</head>
+<body data-hero-mode="<?= e($heroMode) ?>">
+<a class="skip-link" href="#main">Skip to content</a>
+<a class="skip-link motion-skip" href="#motion-preference">Skip to motion preferences</a>
+<?php require __DIR__.'/components/header.php'; ?>
+<main id="main" tabindex="-1">
+<?php require __DIR__.'/components/hero.php'; ?>
+<?php require __DIR__.'/components/beyond-design.php'; ?>
+<?php require __DIR__.'/components/why-partner.php'; ?>
+<section class="next-section" aria-label="Next steps">
+  <div><span class="eyebrow">YOUR CLIENT. YOUR BRAND. OUR EXECUTION.</span><h2>Let's build something together.</h2></div>
+  <a class="button button-dark" href="<?= e($site['contact']) ?>"><span class="button-label">Discuss Your Project</span><span class="button-icon" aria-hidden="true"><?= pp_icon('arrow-diagonal', ['size' => '18', 'decorative' => true]) ?></span></a>
+</section>
+</main>
+<footer class="site-footer"><a href="<?= e($site['home']) ?>"><?= e($site['name']) ?></a><span><?= e($site['location']) ?></span><button type="button" class="motion-preference" id="motion-preference" aria-label="Pause decorative motion" aria-pressed="false" disabled>Pause decorative motion</button></footer>
+<?php require __DIR__.'/components/portfolio-dialog.php'; ?>
+</body></html>

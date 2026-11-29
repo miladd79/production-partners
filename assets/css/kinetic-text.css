@@ -1,0 +1,16 @@
+/* Original text stays in flow and in the accessibility tree. Visual copies exist
+   only during a reveal. Never hide content before enhancement is initialized. */
+.kt-pending, .kt-active { position: relative; }
+.kt-pending > .kt-source, .kt-active > .kt-source { opacity: 0; }
+.kt-pending[data-kinetic='simple'] { opacity: 0; }
+.kt-overlay { position: absolute; inset: 0; pointer-events: none; user-select: none; }
+.kt-unit { position: absolute; inset: 0; pointer-events: none; }
+.kt-copy { display: block; position: absolute; inset: 0; margin: 0; padding: 0; }
+@media(prefers-reduced-motion: reduce) {
+  .kt-pending > .kt-source, .kt-active > .kt-source, .kt-pending[data-kinetic='simple'] { opacity: 1 !important; }
+  .kt-overlay { display: none !important; }
+}
+/* Moving edge segments must not create a horizontal scrollbar. */
+.bd { overflow: clip; }
+
+/* Do not allow animated visual copies to create an internal scroll container. */

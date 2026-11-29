@@ -1,0 +1,1019 @@
+{
+  "base": "http://127.0.0.1:8765",
+  "cases": [
+    {
+      "name": "desktop-live-panels-reverse",
+      "ready": {
+        "mode": "video",
+        "entrance": "running",
+        "render": "live-panels",
+        "photoOpacity": "1",
+        "photoFilter": "grayscale(0.93)",
+        "hostOpacity": "1",
+        "hostStatus": "running",
+        "videoSrc": "http://127.0.0.1:8765/assets/media/hero/hero-desktop-v2.mp4",
+        "videoReadyState": 4,
+        "videoPaused": false,
+        "videoTime": 1.305,
+        "media": {
+          "mode": "video",
+          "video": {
+            "mode": "video",
+            "sourceKey": "desktop",
+            "sourceUrl": "assets/media/hero/hero-desktop-v2.mp4",
+            "quality": "desktop",
+            "resolution": "1920x1080",
+            "currentTime": 1.305,
+            "duration": 42,
+            "paused": false,
+            "readyState": 4,
+            "networkState": 1,
+            "autoplayRejected": false,
+            "frameReady": true,
+            "status": "playing",
+            "userPaused": false,
+            "capturedTimestamp": null,
+            "fallbackReason": null
+          },
+          "handoffState": "live",
+          "capturedTimestamp": null,
+          "posterVisible": true,
+          "webglVisible": true,
+          "videoRenderingMode": "live-panels",
+          "grayscale": 0.93,
+          "overlay": {
+            "strength": "1",
+            "base": "0.16",
+            "top": "0.5",
+            "center": "0.38",
+            "bottom": "0.45"
+          },
+          "livePanels": {
+            "enabled": true,
+            "mode": "mounted",
+            "running": false,
+            "suspendReason": "init",
+            "visibleFrontFaces": 4,
+            "angles": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "activeCanvases": 4,
+            "activeVideoElements": 1,
+            "lastFrameTime": -1,
+            "stageSize": {
+              "width": 1440,
+              "height": 900
+            },
+            "mediaSize": {
+              "width": 1920,
+              "height": 1080
+            },
+            "panelUVs": [
+              {
+                "sx": 0,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              },
+              {
+                "sx": 360,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              },
+              {
+                "sx": 720,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              },
+              {
+                "sx": 1080,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              }
+            ]
+          },
+          "visibleVideoFaces": 1,
+          "cardAngles": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "suspendReason": null,
+          "userPaused": false
+        },
+        "flip": {
+          "status": "running",
+          "handoff": "interactive",
+          "interactionEnabled": true,
+          "fallbackReason": "",
+          "version": "0.1.0-prototype.2",
+          "engine": "webgl2",
+          "coverage": 0,
+          "modeDiagnostics": {
+            "renderer": "three-instanced-tiles",
+            "tiles": 322,
+            "grid": [
+              23,
+              14
+            ],
+            "flipping": 0,
+            "queued": 0,
+            "settled": 0,
+            "contextLost": false,
+            "resources": {
+              "geometries": 1,
+              "materials": 1,
+              "textures": 1
+            },
+            "perspective": 45,
+            "drawCalls": 1,
+            "videoTexture": true,
+            "grayscale": 0.93
+          },
+          "imagesReady": true,
+          "surfaceReady": true,
+          "webglLost": false,
+          "error": null,
+          "mediaMode": "video",
+          "videoTexture": true,
+          "tileCount": 322
+        },
+        "progress": 0,
+        "blackFlash": false
+      },
+      "mid": {
+        "mode": "video",
+        "entrance": "complete",
+        "render": "live-panels",
+        "photoOpacity": "1",
+        "photoFilter": "none",
+        "hostOpacity": "0",
+        "hostStatus": "running",
+        "videoSrc": "http://127.0.0.1:8765/assets/media/hero/hero-desktop-v2.mp4",
+        "videoReadyState": 4,
+        "videoPaused": false,
+        "videoTime": 3.642,
+        "media": {
+          "mode": "video",
+          "video": {
+            "mode": "video",
+            "sourceKey": "desktop",
+            "sourceUrl": "assets/media/hero/hero-desktop-v2.mp4",
+            "quality": "desktop",
+            "resolution": "1920x1080",
+            "currentTime": 3.642,
+            "duration": 42,
+            "paused": false,
+            "readyState": 4,
+            "networkState": 1,
+            "autoplayRejected": false,
+            "frameReady": true,
+            "status": "playing",
+            "userPaused": false,
+            "capturedTimestamp": null,
+            "fallbackReason": null
+          },
+          "handoffState": "live-panels",
+          "capturedTimestamp": null,
+          "posterVisible": true,
+          "webglVisible": false,
+          "videoRenderingMode": "live-panels",
+          "grayscale": 0.93,
+          "overlay": {
+            "strength": "0",
+            "base": "0.08800000000000001",
+            "top": "0.14",
+            "center": "0",
+            "bottom": "0.099"
+          },
+          "livePanels": {
+            "enabled": true,
+            "mode": "live",
+            "running": true,
+            "suspendReason": null,
+            "visibleFrontFaces": 4,
+            "angles": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "activeCanvases": 4,
+            "activeVideoElements": 1,
+            "lastFrameTime": 3.6072,
+            "stageSize": {
+              "width": 1440,
+              "height": 900
+            },
+            "mediaSize": {
+              "width": 1920,
+              "height": 1080
+            },
+            "panelUVs": [
+              {
+                "sx": 0,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              },
+              {
+                "sx": 360,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              },
+              {
+                "sx": 720,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              },
+              {
+                "sx": 1080,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              }
+            ]
+          },
+          "visibleVideoFaces": 4,
+          "cardAngles": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "suspendReason": null,
+          "userPaused": false
+        },
+        "flip": {
+          "status": "running",
+          "handoff": "suspended",
+          "interactionEnabled": false,
+          "fallbackReason": "",
+          "version": "0.1.0-prototype.2",
+          "engine": "webgl2",
+          "coverage": 0.15527950310559005,
+          "modeDiagnostics": {
+            "renderer": "three-instanced-tiles",
+            "tiles": 322,
+            "grid": [
+              23,
+              14
+            ],
+            "flipping": 65,
+            "queued": 0,
+            "settled": 50,
+            "contextLost": false,
+            "resources": {
+              "geometries": 1,
+              "materials": 1,
+              "textures": 1
+            },
+            "perspective": 45,
+            "drawCalls": 1,
+            "videoTexture": true,
+            "grayscale": 0.93
+          },
+          "imagesReady": true,
+          "surfaceReady": true,
+          "webglLost": false,
+          "error": null,
+          "mediaMode": "video",
+          "videoTexture": true,
+          "tileCount": 322
+        },
+        "progress": 0.21968253968253967,
+        "blackFlash": false
+      },
+      "rot": {
+        "mode": "video",
+        "entrance": "complete",
+        "render": "live-panels",
+        "photoOpacity": "1",
+        "photoFilter": "none",
+        "hostOpacity": "0",
+        "hostStatus": "running",
+        "videoSrc": "http://127.0.0.1:8765/assets/media/hero/hero-desktop-v2.mp4",
+        "videoReadyState": 4,
+        "videoPaused": false,
+        "videoTime": 4.956,
+        "media": {
+          "mode": "video",
+          "video": {
+            "mode": "video",
+            "sourceKey": "desktop",
+            "sourceUrl": "assets/media/hero/hero-desktop-v2.mp4",
+            "quality": "desktop",
+            "resolution": "1920x1080",
+            "currentTime": 4.956,
+            "duration": 42,
+            "paused": false,
+            "readyState": 4,
+            "networkState": 1,
+            "autoplayRejected": false,
+            "frameReady": true,
+            "status": "playing",
+            "userPaused": false,
+            "capturedTimestamp": null,
+            "fallbackReason": null
+          },
+          "handoffState": "live-panels",
+          "capturedTimestamp": null,
+          "posterVisible": true,
+          "webglVisible": false,
+          "videoRenderingMode": "live-panels",
+          "grayscale": 0.93,
+          "overlay": {
+            "strength": "0",
+            "base": "0.08800000000000001",
+            "top": "0.14",
+            "center": "0",
+            "bottom": "0.099"
+          },
+          "livePanels": {
+            "enabled": true,
+            "mode": "live",
+            "running": true,
+            "suspendReason": null,
+            "visibleFrontFaces": 4,
+            "angles": [
+              60.19047619047616,
+              52.99047619047616,
+              45.79047619047615,
+              38.59047619047614
+            ],
+            "activeCanvases": 4,
+            "activeVideoElements": 1,
+            "lastFrameTime": 4.9281,
+            "stageSize": {
+              "width": 1440,
+              "height": 900
+            },
+            "mediaSize": {
+              "width": 1920,
+              "height": 1080
+            },
+            "panelUVs": [
+              {
+                "sx": 0,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              },
+              {
+                "sx": 360,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              },
+              {
+                "sx": 720,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              },
+              {
+                "sx": 1080,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              }
+            ]
+          },
+          "visibleVideoFaces": 4,
+          "cardAngles": [
+            60.19047619047616,
+            52.99047619047616,
+            45.79047619047615,
+            38.59047619047614
+          ],
+          "suspendReason": null,
+          "userPaused": false
+        },
+        "flip": {
+          "status": "running",
+          "handoff": "suspended",
+          "interactionEnabled": false,
+          "fallbackReason": "",
+          "version": "0.1.0-prototype.2",
+          "engine": "webgl2",
+          "coverage": 0.35714285714285715,
+          "modeDiagnostics": {
+            "renderer": "three-instanced-tiles",
+            "tiles": 322,
+            "grid": [
+              23,
+              14
+            ],
+            "flipping": 0,
+            "queued": 0,
+            "settled": 115,
+            "contextLost": false,
+            "resources": {
+              "geometries": 1,
+              "materials": 1,
+              "textures": 1
+            },
+            "perspective": 45,
+            "drawCalls": 1,
+            "videoTexture": true,
+            "grayscale": 0.93
+          },
+          "imagesReady": true,
+          "surfaceReady": true,
+          "webglLost": false,
+          "error": null,
+          "mediaMode": "video",
+          "videoTexture": true,
+          "tileCount": 322
+        },
+        "progress": 0.5003174603174603,
+        "blackFlash": false
+      },
+      "late": {
+        "mode": "video",
+        "entrance": "complete",
+        "render": "webgl-video",
+        "photoOpacity": "1",
+        "photoFilter": "none",
+        "hostOpacity": "0",
+        "hostStatus": "running",
+        "videoSrc": "http://127.0.0.1:8765/assets/media/hero/hero-desktop-v2.mp4",
+        "videoReadyState": 4,
+        "videoPaused": true,
+        "videoTime": 5.098,
+        "media": {
+          "mode": "video",
+          "video": {
+            "mode": "video",
+            "sourceKey": "desktop",
+            "sourceUrl": "assets/media/hero/hero-desktop-v2.mp4",
+            "quality": "desktop",
+            "resolution": "1920x1080",
+            "currentTime": 5.098,
+            "duration": 42,
+            "paused": true,
+            "readyState": 4,
+            "networkState": 1,
+            "autoplayRejected": false,
+            "frameReady": true,
+            "status": "suspended",
+            "userPaused": false,
+            "capturedTimestamp": null,
+            "fallbackReason": null
+          },
+          "handoffState": "suspended",
+          "capturedTimestamp": null,
+          "posterVisible": true,
+          "webglVisible": false,
+          "videoRenderingMode": "webgl-video",
+          "grayscale": 0.93,
+          "overlay": {
+            "strength": "0",
+            "base": "0.08800000000000001",
+            "top": "0.14",
+            "center": "0",
+            "bottom": "0.099"
+          },
+          "livePanels": {
+            "enabled": true,
+            "mode": "suspended",
+            "running": false,
+            "suspendReason": "fronts-hidden",
+            "visibleFrontFaces": 0,
+            "angles": [
+              180,
+              180,
+              180,
+              180
+            ],
+            "activeCanvases": 4,
+            "activeVideoElements": 1,
+            "lastFrameTime": 5.0746,
+            "stageSize": {
+              "width": 1440,
+              "height": 900
+            },
+            "mediaSize": {
+              "width": 1920,
+              "height": 1080
+            },
+            "panelUVs": [
+              {
+                "sx": 0,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              },
+              {
+                "sx": 360,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              },
+              {
+                "sx": 720,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              },
+              {
+                "sx": 1080,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              }
+            ]
+          },
+          "visibleVideoFaces": 0,
+          "cardAngles": [
+            180,
+            180,
+            180,
+            180
+          ],
+          "suspendReason": "no-visible-fronts",
+          "userPaused": false
+        },
+        "flip": {
+          "status": "running",
+          "handoff": "suspended",
+          "interactionEnabled": false,
+          "fallbackReason": "",
+          "version": "0.1.0-prototype.2",
+          "engine": "webgl2",
+          "coverage": 0.35714285714285715,
+          "modeDiagnostics": {
+            "renderer": "three-instanced-tiles",
+            "tiles": 322,
+            "grid": [
+              23,
+              14
+            ],
+            "flipping": 0,
+            "queued": 0,
+            "settled": 115,
+            "contextLost": false,
+            "resources": {
+              "geometries": 1,
+              "materials": 1,
+              "textures": 1
+            },
+            "perspective": 45,
+            "drawCalls": 1,
+            "videoTexture": true,
+            "grayscale": 0.93
+          },
+          "imagesReady": true,
+          "surfaceReady": true,
+          "webglLost": false,
+          "error": null,
+          "mediaMode": "video",
+          "videoTexture": true,
+          "tileCount": 322
+        },
+        "progress": 0.8501587301587301,
+        "blackFlash": false
+      },
+      "back": {
+        "mode": "video",
+        "entrance": "complete",
+        "render": "live-panels",
+        "photoOpacity": "1",
+        "photoFilter": "grayscale(0.93)",
+        "hostOpacity": "1",
+        "hostStatus": "running",
+        "videoSrc": "http://127.0.0.1:8765/assets/media/hero/hero-desktop-v2.mp4",
+        "videoReadyState": 4,
+        "videoPaused": false,
+        "videoTime": 5.922,
+        "media": {
+          "mode": "video",
+          "video": {
+            "mode": "video",
+            "sourceKey": "desktop",
+            "sourceUrl": "assets/media/hero/hero-desktop-v2.mp4",
+            "quality": "desktop",
+            "resolution": "1920x1080",
+            "currentTime": 5.922,
+            "duration": 42,
+            "paused": false,
+            "readyState": 4,
+            "networkState": 1,
+            "autoplayRejected": false,
+            "frameReady": true,
+            "status": "playing",
+            "userPaused": false,
+            "capturedTimestamp": null,
+            "fallbackReason": null
+          },
+          "handoffState": "live",
+          "capturedTimestamp": null,
+          "posterVisible": true,
+          "webglVisible": true,
+          "videoRenderingMode": "live-panels",
+          "grayscale": 0.93,
+          "overlay": {
+            "strength": "1",
+            "base": "0.16",
+            "top": "0.5",
+            "center": "0.38",
+            "bottom": "0.45"
+          },
+          "livePanels": {
+            "enabled": true,
+            "mode": "suspended",
+            "running": false,
+            "suspendReason": "fronts-hidden",
+            "visibleFrontFaces": 4,
+            "angles": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "activeCanvases": 4,
+            "activeVideoElements": 1,
+            "lastFrameTime": 5.0746,
+            "stageSize": {
+              "width": 1440,
+              "height": 900
+            },
+            "mediaSize": {
+              "width": 1920,
+              "height": 1080
+            },
+            "panelUVs": [
+              {
+                "sx": 0,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              },
+              {
+                "sx": 360,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              },
+              {
+                "sx": 720,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              },
+              {
+                "sx": 1080,
+                "sy": 0,
+                "sw": 360,
+                "sh": 900
+              }
+            ]
+          },
+          "visibleVideoFaces": 1,
+          "cardAngles": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "suspendReason": null,
+          "userPaused": false
+        },
+        "flip": {
+          "status": "running",
+          "handoff": "interactive",
+          "interactionEnabled": true,
+          "fallbackReason": "",
+          "version": "0.1.0-prototype.2",
+          "engine": "webgl2",
+          "coverage": 0.35714285714285715,
+          "modeDiagnostics": {
+            "renderer": "three-instanced-tiles",
+            "tiles": 322,
+            "grid": [
+              23,
+              14
+            ],
+            "flipping": 0,
+            "queued": 0,
+            "settled": 115,
+            "contextLost": false,
+            "resources": {
+              "geometries": 1,
+              "materials": 1,
+              "textures": 1
+            },
+            "perspective": 45,
+            "drawCalls": 1,
+            "videoTexture": true,
+            "grayscale": 0.93
+          },
+          "imagesReady": true,
+          "surfaceReady": true,
+          "webglLost": false,
+          "error": null,
+          "mediaMode": "video",
+          "videoTexture": true,
+          "tileCount": 322
+        },
+        "progress": 0,
+        "blackFlash": false
+      }
+    },
+    {
+      "name": "mobile-lite",
+      "probe": {
+        "mode": "video",
+        "entrance": "running",
+        "render": "live-panels",
+        "photoOpacity": "1",
+        "photoFilter": "grayscale(0.93)",
+        "hostOpacity": "0",
+        "hostStatus": null,
+        "videoSrc": "http://127.0.0.1:8765/assets/media/hero/hero-mobile-v2-lite.mp4",
+        "videoReadyState": 4,
+        "videoPaused": false,
+        "videoTime": 1.892,
+        "media": {
+          "mode": "video",
+          "video": {
+            "mode": "video",
+            "sourceKey": "mobile_lite",
+            "sourceUrl": "assets/media/hero/hero-mobile-v2-lite.mp4",
+            "quality": "lite",
+            "resolution": "720x1280",
+            "currentTime": 1.892,
+            "duration": 42,
+            "paused": false,
+            "readyState": 4,
+            "networkState": 1,
+            "autoplayRejected": false,
+            "frameReady": true,
+            "status": "playing",
+            "userPaused": false,
+            "capturedTimestamp": null,
+            "fallbackReason": null
+          },
+          "handoffState": "live",
+          "capturedTimestamp": null,
+          "posterVisible": true,
+          "webglVisible": false,
+          "videoRenderingMode": "live-panels",
+          "grayscale": 0.93,
+          "overlay": {
+            "strength": "1",
+            "base": "0.16",
+            "top": "0.5",
+            "center": "0.38",
+            "bottom": "0.45"
+          },
+          "livePanels": {
+            "enabled": true,
+            "mode": "mounted",
+            "running": false,
+            "suspendReason": "init",
+            "visibleFrontFaces": 4,
+            "angles": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "activeCanvases": 4,
+            "activeVideoElements": 1,
+            "lastFrameTime": -1,
+            "stageSize": {
+              "width": 390,
+              "height": 844
+            },
+            "mediaSize": {
+              "width": 720,
+              "height": 1280
+            },
+            "panelUVs": [
+              {
+                "sx": 0,
+                "sy": 0,
+                "sw": 97.5,
+                "sh": 844
+              },
+              {
+                "sx": 97.5,
+                "sy": 0,
+                "sw": 97.5,
+                "sh": 844
+              },
+              {
+                "sx": 195,
+                "sy": 0,
+                "sw": 97.5,
+                "sh": 844
+              },
+              {
+                "sx": 292.5,
+                "sy": 0,
+                "sw": 97.5,
+                "sh": 844
+              }
+            ]
+          },
+          "visibleVideoFaces": 1,
+          "cardAngles": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "suspendReason": null,
+          "userPaused": false
+        },
+        "flip": {
+          "status": "skipped",
+          "handoff": "idle",
+          "interactionEnabled": false,
+          "fallbackReason": "tiles-disabled",
+          "version": "0.1.0-prototype.2",
+          "engine": null,
+          "coverage": 0,
+          "modeDiagnostics": null,
+          "imagesReady": false,
+          "surfaceReady": false,
+          "webglLost": false,
+          "error": "tiles-disabled",
+          "mediaMode": "video",
+          "videoTexture": false,
+          "tileCount": null
+        },
+        "progress": 0,
+        "blackFlash": false
+      }
+    },
+    {
+      "name": "reduced-motion",
+      "probe": {
+        "mode": "video",
+        "entrance": "complete",
+        "render": "poster",
+        "photoOpacity": "1",
+        "photoFilter": "none",
+        "hostOpacity": "0",
+        "hostStatus": null,
+        "videoSrc": "",
+        "videoReadyState": 0,
+        "videoPaused": true,
+        "videoTime": 0,
+        "media": {
+          "mode": "video",
+          "video": {
+            "mode": "video",
+            "sourceKey": null,
+            "sourceUrl": null,
+            "quality": null,
+            "resolution": null,
+            "currentTime": 0,
+            "duration": null,
+            "paused": true,
+            "readyState": 0,
+            "networkState": 0,
+            "autoplayRejected": false,
+            "frameReady": false,
+            "status": "skipped",
+            "userPaused": false,
+            "capturedTimestamp": null,
+            "fallbackReason": "prefers-reduced-motion"
+          },
+          "handoffState": "live",
+          "capturedTimestamp": null,
+          "posterVisible": true,
+          "webglVisible": false,
+          "videoRenderingMode": "poster",
+          "grayscale": 0.93,
+          "overlay": {
+            "strength": "1",
+            "base": "0.16",
+            "top": "0.5",
+            "center": "0.38",
+            "bottom": "0.45"
+          },
+          "livePanels": null,
+          "visibleVideoFaces": 0,
+          "cardAngles": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "suspendReason": null,
+          "userPaused": false
+        },
+        "flip": {
+          "status": "skipped",
+          "handoff": "idle",
+          "interactionEnabled": false,
+          "fallbackReason": "prefers-reduced-motion",
+          "version": "0.1.0-prototype.2",
+          "engine": null,
+          "coverage": 0,
+          "modeDiagnostics": null,
+          "imagesReady": false,
+          "surfaceReady": false,
+          "webglLost": false,
+          "error": "prefers-reduced-motion",
+          "mediaMode": "video",
+          "videoTexture": false,
+          "tileCount": null
+        },
+        "progress": null,
+        "blackFlash": false
+      }
+    },
+    {
+      "name": "early-scroll",
+      "probe": {
+        "mode": "video",
+        "entrance": "complete",
+        "render": "poster",
+        "photoOpacity": "1",
+        "photoFilter": "none",
+        "hostOpacity": "0",
+        "hostStatus": null,
+        "videoSrc": "http://127.0.0.1:8765/assets/media/hero/hero-desktop-v2.mp4",
+        "videoReadyState": 0,
+        "videoPaused": true,
+        "videoTime": 0,
+        "media": {
+          "mode": "video",
+          "video": {
+            "mode": "video",
+            "sourceKey": "desktop",
+            "sourceUrl": "assets/media/hero/hero-desktop-v2.mp4",
+            "quality": "desktop",
+            "resolution": null,
+            "currentTime": 0,
+            "duration": null,
+            "paused": true,
+            "readyState": 0,
+            "networkState": 2,
+            "autoplayRejected": false,
+            "frameReady": false,
+            "status": "idle",
+            "userPaused": false,
+            "capturedTimestamp": null,
+            "fallbackReason": null
+          },
+          "handoffState": "suspended",
+          "capturedTimestamp": null,
+          "posterVisible": true,
+          "webglVisible": false,
+          "videoRenderingMode": "poster",
+          "grayscale": 0.93,
+          "overlay": {
+            "strength": "0",
+            "base": "0.08800000000000001",
+            "top": "0.14",
+            "center": "0",
+            "bottom": "0.099"
+          },
+          "livePanels": null,
+          "visibleVideoFaces": 0,
+          "cardAngles": [
+            180,
+            180,
+            180,
+            180
+          ],
+          "suspendReason": null,
+          "userPaused": false
+        },
+        "flip": {
+          "status": "idle",
+          "handoff": "idle",
+          "interactionEnabled": false,
+          "fallbackReason": "",
+          "version": "0.1.0-prototype.2",
+          "engine": null,
+          "coverage": 0,
+          "modeDiagnostics": null,
+          "imagesReady": false,
+          "surfaceReady": false,
+          "webglLost": false,
+          "error": null,
+          "mediaMode": "video",
+          "videoTexture": false,
+          "tileCount": null
+        },
+        "progress": 0.7619047619047619,
+        "blackFlash": false
+      }
+    }
+  ]
+}

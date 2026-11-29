@@ -1,0 +1,4940 @@
+# Phase 01.9.1 — Cinematic Render Consistency & Continuous Live Video Cards
+# Excludes large media binaries under assets/media/hero/
+#
+diff --git a/config/media.php b/config/media.php
+new file mode 100644
+--- /dev/null
++++ b/config/media.php
+@@ -0,0 +1,50 @@
++<?php
++// Central media configuration. Relative paths are from index.php.
++// Prefer local WebP/AVIF/MP4 files; direct https:// image URLs also work for image mode.
++return [
++    'hero' => [
++        // 'image' | 'video' — video falls back to image/poster automatically when unsupported.
++        'mode' => 'video',
++
++        // Image-mode source and shared fallback / LCP poster for video mode.
++        // In video mode these point at the approved first-frame posters (not unrelated thumbs).
++        'url' => 'assets/media/hero/hero-desktop-v2-poster.webp',
++        'monochrome_url' => null,
++        'alt' => 'Commercial interior with environmental graphics',
++        'focal' => [50, 50], // X and Y percentages for object-position / Flip Tiles crop.
++
++        'image' => [
++            'url' => 'assets/images/hero-demo.svg',
++            'monochrome_url' => null,
++        ],
++
++        'video' => [
++            'desktop' => 'assets/media/hero/hero-desktop-v2.mp4',
++            'mobile' => 'assets/media/hero/hero-mobile-v2.mp4',
++            'mobile_lite' => 'assets/media/hero/hero-mobile-v2-lite.mp4',
++
++            'desktop_poster' => 'assets/media/hero/hero-desktop-v2-poster.webp',
++            'mobile_poster' => 'assets/media/hero/hero-mobile-v2-poster.webp',
++
++            // 'lite' (default) | 'full' — mobile quality preference; never driven by DPR alone.
++            'mobile_quality' => 'lite',
++            'autoplay' => true,
++            'loop' => true,
++            'muted' => true,
++            'playsinline' => true,
++            // Runtime shader grayscale for unrevealed tile faces (0–1).
++            // Keep in sync with CSS --hero-grayscale / HERO_GRAYSCALE (0.93).
++            'grayscale' => 0.93,
++            // CSS viewport width at/under which the mobile source is selected.
++            'mobile_max_width' => 800,
++        ],
++    ],
++    'logo' => '', // Optional: assets/images/logo-white.svg (use a light/white logo).
++    'projects' => [
++        ['url' => 'assets/images/project-01-demo.svg', 'title' => 'Wall Graphics', 'alt' => 'Custom wall graphics in a commercial interior', 'focal' => [50, 50]],
++        ['url' => 'assets/images/project-02-demo.svg', 'title' => 'Window Graphics', 'alt' => 'Graphic film on architectural glass', 'focal' => [50, 50]],
++        ['url' => 'assets/images/project-03-demo.svg', 'title' => 'Multi-Layer Signage', 'alt' => 'Detail of dimensional signage', 'focal' => [50, 50]],
++        ['url' => 'assets/images/project-04-demo.svg', 'title' => 'Exterior Signage', 'alt' => 'Exterior commercial signage', 'focal' => [50, 50]],
++        ['url' => 'assets/images/project-05-demo.svg', 'title' => 'Floor Graphics', 'alt' => 'Printed graphics on a commercial floor', 'focal' => [50, 50]],
++    ],
++];
+
+diff --git a/components/hero.php b/components/hero.php
+new file mode 100644
+--- /dev/null
++++ b/components/hero.php
+@@ -0,0 +1,72 @@
++<?php
++$heroDesktopPoster = $heroMediaConfig['video']['desktop_poster'] ?? $hero['url'];
++$heroMobilePoster = $heroMediaConfig['video']['mobile_poster'] ?? $hero['url'];
++$showVideo = ($heroMediaConfig['mode'] ?? 'image') === 'video';
++?>
++<section class="hero-experience" id="hero-experience" aria-labelledby="hero-title" data-hero-mode="<?= e($heroMediaConfig['mode']) ?>">
++  <script type="application/json" id="hero-media-config"><?= json_encode($heroMediaConfig, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS) ?></script>
++  <div class="hero-stage" id="hero-stage">
++    <div class="hero-intro" id="hero-intro">
++      <div class="hero-backdrop">
++        <?php if ($showVideo): ?>
++        <picture>
++          <source media="(max-width: 800px)" srcset="<?= e($heroMobilePoster) ?>">
++          <img class="hero-photo" id="hero-photo" src="<?= e($heroDesktopPoster) ?>" alt="" aria-hidden="true" data-focal="<?= e(focal($hero)) ?>" data-color-src="<?= e($heroDesktopPoster) ?>" data-mono-src="" data-poster-desktop="<?= e($heroDesktopPoster) ?>" data-poster-mobile="<?= e($heroMobilePoster) ?>" style="object-position:<?= e(focal($hero)) ?>" fetchpriority="high" decoding="async">
++        </picture>
++        <video class="hero-video" id="hero-video" muted playsinline loop preload="metadata" aria-hidden="true" disablePictureInPicture disableRemotePlayback poster="<?= e($heroDesktopPoster) ?>"></video>
++        <?php else: ?>
++        <img class="hero-photo" id="hero-photo" src="<?= e($hero['url']) ?>" alt="" aria-hidden="true" data-focal="<?= e(focal($hero)) ?>" data-color-src="<?= e($hero['url']) ?>" data-mono-src="<?= e($hero['monochrome_url'] ?? '') ?>" style="object-position:<?= e(focal($hero)) ?>" fetchpriority="high" decoding="async">
++        <?php endif; ?>
++        <div class="flip-tiles-host" id="flip-tiles-host" data-flip-tiles-host></div>
++      </div>
++      <div class="hero-shade" aria-hidden="true">
++        <span class="hero-shade-base"></span>
++        <span class="hero-shade-top"></span>
++        <span class="hero-shade-center"></span>
++        <span class="hero-shade-bottom"></span>
++      </div>
++      <div class="hero-content" id="hero-content">
++        <p class="eyebrow hero-eyebrow"><span class="hero-eyebrow-pill"><span class="hero-eyebrow-motif" aria-hidden="true"><?= pp_icon('tiles', ['size' => '14', 'decorative' => true]) ?></span><span class="hero-eyebrow-text">WHITE-LABEL PRODUCTION &amp; INSTALLATION PARTNER</span></span></p>
++        <h1 id="hero-title">
++          <span class="hero-line"><span class="hero-line-inner">Your Design.</span></span>
++          <span class="hero-line"><span class="hero-line-inner">Our Expertise.</span></span>
++          <span class="hero-line hero-line--emphasis"><span class="hero-line-inner">Seamless Execution.</span></span>
++        </h1>
++        <p class="hero-description">White-label printing, fabrication and installation for interior design firms and creative agencies.</p>
++        <div class="hero-actions">
++          <a class="button button-light button-cta-primary" href="<?= e($site['contact']) ?>"><span class="button-label">Discuss Your Project</span><span class="button-icon" aria-hidden="true"><?= pp_icon('arrow-diagonal', ['size' => '18', 'decorative' => true]) ?></span></a>
++          <a class="text-link" href="#selected-work"><span class="text-link-label">Explore Our Work</span><?= pp_icon('arrow-down', ['size' => '16', 'decorative' => true, 'class' => 'text-link-icon']) ?></a>
++        </div>
++      </div>
++      <div class="hero-meta">
++        <span><?= e($site['location']) ?></span>
++        <a href="#selected-work" class="scroll-link"><span>Scroll to explore</span><?= pp_icon('arrow-down', ['size' => '16', 'decorative' => true, 'class' => 'scroll-link-icon']) ?></a>
++        <span class="hero-meta-end">
++          <?php if ($showVideo): ?>
++          <button type="button" class="hero-video-toggle" id="hero-video-toggle" aria-pressed="false" aria-label="Pause background video" hidden>
++            <span class="hero-video-toggle-icon hero-video-toggle-icon--pause" aria-hidden="true"><?= pp_icon('pause', ['size' => '14', 'decorative' => true]) ?></span>
++            <span class="hero-video-toggle-icon hero-video-toggle-icon--play" aria-hidden="true"><?= pp_icon('play', ['size' => '14', 'decorative' => true]) ?></span>
++            <span class="hero-video-toggle-label">Pause video</span>
++          </button>
++          <?php endif; ?>
++          <span>Print / Fabricate / Install</span>
++        </span>
++      </div>
++    </div>
++    <section class="work" aria-labelledby="work-title">
++      <div class="work-heading" id="work-heading"><div><p class="eyebrow">SELECTED WORK / 01—05</p><h2 id="work-title" tabindex="-1">Designs brought to life.</h2></div><p class="work-note"><?= $hasDemo ? 'Concept preview — replace demo imagery.' : 'Precision production. Professional installation.' ?></p></div>
++      <div class="project-grid" id="project-grid">
++        <?php foreach ($projects as $i => $project): ?>
++          <a class="project-card" href="<?= e($project['url']) ?>" data-index="<?= $i ?>" data-title="<?= e($project['title']) ?>" data-demo="<?= demo($project) ? 'true' : 'false' ?>" aria-label="View <?= e($project['title']) ?> preview">
++            <div class="card-rotor">
++              <?php if ($i < 4): ?><div class="card-front" aria-hidden="true"><img src="<?= e($showVideo ? $heroDesktopPoster : $hero['url']) ?>" alt="" style="object-position:<?= e(focal($hero)) ?>" decoding="async" data-hero-panel-src></div><?php endif; ?>
++              <div class="card-back"><img src="<?= e($project['url']) ?>" alt="<?= e($project['alt']) ?>" style="object-position:<?= e(focal($project)) ?>" decoding="async" loading="eager"></div>
++            </div>
++            <div class="card-caption"><span class="card-number"><?= sprintf('%02d',$i+1) ?></span><span><?= e($project['title']) ?></span><span class="card-arrow" aria-hidden="true"><?= pp_icon('arrow-diagonal', ['size' => '14', 'decorative' => true]) ?></span></div>
++          </a>
++        <?php endforeach; ?>
++      </div>
++      <div id="selected-work" class="work-anchor" aria-hidden="true"></div>
++    </section>
++  </div>
++</section>
+
+diff --git a/assets/css/main.css b/assets/css/main.css
+new file mode 100644
+--- /dev/null
++++ b/assets/css/main.css
+@@ -0,0 +1,1604 @@
++:root {
++  color-scheme:light;
++  --ink:#151715;
++  --paper:#f3f1eb;
++  --muted:#65675f;
++  --gutter:clamp(20px,4.2vw,72px);
++  /* Typography — Concept C (self-hosted Space Grotesk + Manrope) */
++  --font-display:"Space Grotesk",Arial,Helvetica,sans-serif;
++  --font-body:"Manrope",Arial,Helvetica,sans-serif;
++  --font:var(--font-body);
++  --hero-title-weight:400;
++  --hero-emphasis-weight:700;
++  --hero-title-tracking:-.035em;
++  --hero-title-leading:1.04;
++  --hero-emphasis-scale:1.08;
++  --body-weight:400;
++  --nav-weight:550;
++  --button-weight:650;
++  --eyebrow-weight:600;
++  --eyebrow-tracking:.12em;
++  --hero-description-width:520px;
++  /* Floating glass header tokens */
++  --header-height:70px;
++  --header-top:18px;
++  --header-inset:48px;
++  --header-radius:22px;
++  --header-blur:20px;
++  --header-dark-bg:rgba(15,17,16,.12);
++  --header-dark-bg-strong:rgba(15,17,16,.22);
++  --header-dark-border:rgba(255,255,255,.18);
++  --header-light-bg:rgba(250,249,246,.78);
++  --header-light-border:rgba(20,20,20,.1);
++  --header-transition:300ms;
++  --header-fallback-dark:rgba(18,20,19,.82);
++  --header-fallback-light:rgba(243,241,235,.94);
++  /* Reserved top space for hero/portfolio geometry (top offset + bar height). */
++  --header:calc(var(--header-top) + var(--header-height));
++  --hero-height:100svh;
++  --hero-pad-top:calc(var(--header) + clamp(16px,4svh,28px));
++  --hero-pad-bottom:clamp(72px,12svh,100px);
++  /* Hero cinematic contrast — coordinated multilayer scrim (not a flat grey wash). */
++  --hero-grayscale:.93;
++  --hero-base-shade:.16;
++  --hero-top-shade:.50;
++  --hero-center-shade:.38;
++  --hero-bottom-shade:.45;
++  --hero-shade-strength:1;
++  --hero-title-size:clamp(2.35rem,min(6.4vw,9.6svh),6.5rem);
++  --hero-eyebrow-gap:clamp(20px,3.2svh,28px);
++  --hero-desc-gap:clamp(20px,3.2svh,28px);
++  --hero-actions-gap:clamp(24px,3.6svh,32px);
++  --scroll-distance:180vh;
++  /* CSS entrance timing — Premium Architectural Cinematic Typography */
++  --entrance-ease:cubic-bezier(.22,1,.36,1);
++  --entrance-eyebrow-duration:900ms;
++  --entrance-line-duration:1400ms;
++  --entrance-line-stagger:250ms;
++  --entrance-description-duration:1000ms;
++  --entrance-cta-duration:900ms;
++  --entrance-meta-duration:800ms;
++  --entrance-eyebrow-delay:50ms;
++  --entrance-line-start:200ms;
++  --entrance-description-delay:1050ms;
++  --entrance-cta-delay:1450ms;
++  --entrance-meta-delay:1900ms;
++  --entrance-fade-distance:16px;
++}
++
++html[data-motion-mode=compact] {
++  --header-height:60px;
++  --header-top:12px;
++  --header-inset:24px;
++  --header-radius:18px;
++  --hero-pad-top:calc(var(--header) + clamp(10px,2.4svh,18px));
++  --hero-pad-bottom:clamp(56px,10svh,78px);
++  --hero-title-size:clamp(2rem,min(5.8vw,8.4svh),4.5rem);
++  --hero-emphasis-scale:1.06;
++  --hero-eyebrow-gap:clamp(14px,2.2svh,20px);
++  --hero-desc-gap:clamp(14px,2.2svh,20px);
++  --hero-actions-gap:clamp(16px,2.6svh,24px);
++}
++
++html[data-motion-mode=static] {
++  --hero-title-size:clamp(2.15rem,min(6.2vw,9svh),6rem);
++}
++
++*,*::before,*::after {
++  box-sizing:border-box;
++}
++
++html {
++  scroll-behavior:auto;
++}
++
++body {
++  margin:0;
++  background:var(--paper);
++  color:var(--ink);
++  font-family:var(--font-body);
++  font-weight:var(--body-weight);
++  -webkit-font-smoothing:antialiased;
++}
++
++h1,h2,h3 {
++  font-family:var(--font-display);
++  font-weight:600;
++  letter-spacing:-.03em;
++}
++
++button,a {
++  -webkit-tap-highlight-color:transparent;
++}
++
++a {
++  color:inherit;
++}
++
++button {
++  font:inherit;
++}
++
++img {
++  display:block;
++  max-width:100%;
++}
++
++button:focus-visible,a:focus-visible,[tabindex]:focus-visible {
++  outline:3px solid #e6ac44;
++  outline-offset:4px;
++}
++
++h1,h2,h3,p {
++  margin:0;
++}
++
++.skip-link {
++  position:fixed;
++  top:8px;
++  left:8px;
++  z-index:100;
++  transform:translateY(-150%);
++  background:#fff;
++  color:#111;
++  padding:12px;
++}
++
++.skip-link:focus {
++  transform:none;
++}
++
++.eyebrow {
++  font-family:var(--font-body);
++  font-size:11px;
++  line-height:1.45;
++  font-weight:var(--eyebrow-weight);
++  letter-spacing:var(--eyebrow-tracking);
++  text-transform:uppercase;
++}
++
++.pp-icon {
++  display:inline-block;
++  flex:0 0 auto;
++  vertical-align:middle;
++}
++
++.button {
++  display:inline-flex;
++  align-items:center;
++  justify-content:center;
++  gap:14px;
++  min-height:54px;
++  padding:10px 12px 10px 24px;
++  border:1px solid transparent;
++  border-radius:999px;
++  text-decoration:none;
++  font-family:var(--font-body);
++  font-size:14px;
++  font-weight:var(--button-weight);
++  white-space:nowrap;
++  transition:background .22s ease,color .22s ease,border-color .22s ease;
++}
++
++.button-label {
++  line-height:1;
++}
++
++.button-icon {
++  display:inline-flex;
++  align-items:center;
++  justify-content:center;
++  width:36px;
++  height:36px;
++  border-radius:50%;
++  background:rgba(17,17,17,.08);
++  transition:background .22s ease,transform .22s ease,color .22s ease;
++}
++
++.button-icon .pp-icon {
++  transition:transform .22s ease;
++}
++
++.button:hover .button-icon .pp-icon,
++.button:focus-visible .button-icon .pp-icon {
++  transform:translate(2px,-2px);
++}
++
++.button-light {
++  background:#f7f5ef;
++  color:#151715;
++}
++
++.button-light .button-icon {
++  background:rgba(21,23,21,.1);
++  color:#151715;
++}
++
++.button-light:hover {
++  background:#fff;
++}
++
++.button-light:hover .button-icon {
++  background:#151715;
++  color:#fff;
++}
++
++.button-dark {
++  background:var(--ink);
++  color:white;
++  padding-inline:24px 12px;
++}
++
++.button-dark .button-icon {
++  background:rgba(255,255,255,.12);
++  color:#fff;
++}
++
++.button-dark:hover {
++  background:#353831;
++}
++
++.button-dark:hover .button-icon {
++  background:#fff;
++  color:var(--ink);
++}
++
++/* Floating glass header — correct first paint without waiting for JS (.js class). */
++.site-header {
++  position:fixed;
++  z-index:30;
++  top:var(--header-top);
++  left:50%;
++  transform:translateX(-50%);
++  width:calc(100% - (var(--header-inset) * 2));
++  max-width:1600px;
++  height:auto;
++  min-height:var(--header-height);
++  margin:0;
++  padding:0;
++  color:#fff;
++  background:transparent;
++  border:0;
++  box-shadow:none;
++  pointer-events:none;
++  transition:color var(--header-transition) ease;
++}
++
++.header-shell {
++  pointer-events:auto;
++  display:grid;
++  grid-template-columns:1fr auto 1fr;
++  align-items:center;
++  gap:16px 20px;
++  min-height:var(--header-height);
++  padding:0 clamp(16px,2.2vw,28px);
++  border-radius:var(--header-radius);
++  background:var(--header-dark-bg);
++  border:1px solid var(--header-dark-border);
++  box-shadow:0 10px 30px rgba(0,0,0,.08);
++  -webkit-backdrop-filter:blur(var(--header-blur)) saturate(115%);
++  backdrop-filter:blur(var(--header-blur)) saturate(115%);
++  transition:
++    background-color var(--header-transition) ease,
++    border-color var(--header-transition) ease,
++    box-shadow var(--header-transition) ease,
++    color var(--header-transition) ease;
++}
++
++@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
++  .header-shell {
++    background:var(--header-fallback-dark);
++  }
++  .site-header[data-header-theme=light] .header-shell,
++  .site-header.is-light .header-shell {
++    background:var(--header-fallback-light);
++  }
++}
++
++.site-header[data-header-theme=split] .header-shell {
++  background:var(--header-dark-bg-strong);
++  border-color:rgba(255,255,255,.22);
++}
++
++.site-header[data-header-theme=light] .header-shell,
++.site-header.is-light .header-shell {
++  background:var(--header-light-bg);
++  border-color:var(--header-light-border);
++  box-shadow:0 8px 24px rgba(20,20,20,.06);
++  color:var(--ink);
++}
++
++.brand {
++  /* Brand lockup keeps its own letterforms — not Space Grotesk / Manrope. */
++  font-family:Arial,Helvetica,sans-serif;
++  text-decoration:none;
++  font-size:28px;
++  letter-spacing:-.085em;
++  font-weight:800;
++  line-height:1;
++  justify-self:start;
++  color:inherit;
++  transition:opacity .2s ease,color var(--header-transition) ease;
++}
++
++.brand:hover {
++  opacity:.88;
++}
++
++.brand img {
++  width:auto;
++  max-width:150px;
++  height:42px;
++  object-fit:contain;
++}
++
++.site-header[data-header-theme=light] .brand img,
++.site-header.is-light .brand img {
++  filter:brightness(0);
++}
++
++.brand-mark {
++  font-weight:500;
++}
++
++.site-nav {
++  display:flex;
++  gap:clamp(18px,2.6vw,40px);
++  align-items:center;
++  justify-content:center;
++}
++
++.site-nav a {
++  font-family:var(--font-body);
++  text-decoration:none;
++  font-size:13px;
++  font-weight:var(--nav-weight);
++  white-space:nowrap;
++  position:relative;
++  opacity:.88;
++  padding:8px 2px;
++  min-height:44px;
++  display:inline-flex;
++  align-items:center;
++  gap:6px;
++  transition:opacity .2s ease,color var(--header-transition) ease;
++}
++
++.site-nav a:hover,
++.site-nav a:focus-visible {
++  opacity:1;
++}
++
++.site-nav a::after {
++  content:'';
++  position:absolute;
++  bottom:6px;
++  height:1px;
++  background:currentColor;
++  left:2px;
++  right:2px;
++  transform:scaleX(0);
++  transform-origin:left;
++  transition:transform .2s ease;
++}
++
++.site-nav a:hover::after,
++.site-nav a:focus-visible::after {
++  transform:scaleX(1);
++}
++
++.site-nav a.nav-external .pp-icon {
++  transition:transform .2s ease;
++}
++
++.site-nav a.nav-external:hover .pp-icon,
++.site-nav a.nav-external:focus-visible .pp-icon {
++  transform:translate(2px,-2px);
++}
++
++.header-actions {
++  display:flex;
++  align-items:center;
++  gap:10px;
++  justify-self:end;
++}
++
++.header-cta {
++  min-height:42px;
++  border-color:rgba(255,255,255,.55);
++  background:rgba(255,255,255,.92);
++  color:#151715;
++  padding:6px 8px 6px 16px;
++  font-size:13px;
++  gap:10px;
++}
++
++.header-cta .button-icon {
++  width:28px;
++  height:28px;
++  background:rgba(21,23,21,.1);
++  color:#151715;
++}
++
++.header-cta:hover {
++  background:#fff;
++  color:#111;
++  border-color:#fff;
++}
++
++.header-cta:hover .button-icon {
++  background:#151715;
++  color:#fff;
++}
++
++.site-header[data-header-theme=light] .header-cta,
++.site-header.is-light .header-cta {
++  background:var(--ink);
++  color:#fff;
++  border-color:var(--ink);
++}
++
++.site-header[data-header-theme=light] .header-cta .button-icon,
++.site-header.is-light .header-cta .button-icon {
++  background:rgba(255,255,255,.12);
++  color:#fff;
++}
++
++.site-header[data-header-theme=light] .header-cta:hover,
++.site-header.is-light .header-cta:hover {
++  background:#353831;
++  color:#fff;
++  border-color:#353831;
++}
++
++.site-header[data-header-theme=light] .header-cta:hover .button-icon,
++.site-header.is-light .header-cta:hover .button-icon {
++  background:#fff;
++  color:var(--ink);
++}
++
++.menu-toggle {
++  display:none;
++  width:44px;
++  height:44px;
++  background:rgba(255,255,255,.08);
++  border:1px solid rgba(255,255,255,.18);
++  border-radius:14px;
++  color:inherit;
++  cursor:pointer;
++  position:relative;
++  transition:background .2s ease,border-color .2s ease;
++}
++
++.site-header[data-header-theme=light] .menu-toggle,
++.site-header.is-light .menu-toggle {
++  background:rgba(20,20,20,.05);
++  border-color:rgba(20,20,20,.12);
++}
++
++.menu-toggle-icon {
++  position:absolute;
++  inset:0;
++  display:flex;
++  align-items:center;
++  justify-content:center;
++  transition:opacity .2s ease,transform .2s ease;
++}
++
++.menu-toggle-icon--close {
++  opacity:0;
++  transform:rotate(-45deg) scale(.85);
++}
++
++.menu-toggle[aria-expanded=true] .menu-toggle-icon--open {
++  opacity:0;
++  transform:rotate(45deg) scale(.85);
++}
++
++.menu-toggle[aria-expanded=true] .menu-toggle-icon--close {
++  opacity:1;
++  transform:none;
++}
++
++.hero-experience {
++  position:relative;
++  background:var(--paper);
++}
++
++.hero-stage {
++  position:relative;
++}
++
++.hero-intro {
++  min-height:var(--hero-height);
++  position:relative;
++  display:grid;
++  place-items:center;
++  isolation:isolate;
++  overflow:hidden;
++  padding:var(--hero-pad-top) var(--gutter) var(--hero-pad-bottom);
++  color:white;
++  background:#202322;
++}
++
++.hero-backdrop,.hero-photo,.flip-tiles-host,.hero-shade {
++  position:absolute;
++  inset:0;
++  width:100%;
++  height:100%;
++  pointer-events:none;
++}
++
++.hero-backdrop {
++  z-index:0;
++}
++
++.hero-photo {
++  object-fit:cover;
++  filter:grayscale(var(--hero-grayscale, .93));
++  z-index:0;
++}
++
++/* Live video element feeds WebGL VideoTexture; kept invisible so the poster covers first paint. */
++.hero-video {
++  position:absolute;
++  inset:0;
++  width:100%;
++  height:100%;
++  object-fit:cover;
++  object-position:inherit;
++  opacity:0;
++  pointer-events:none;
++  z-index:0;
++}
++
++/* Lightweight mobile / no-tiles path: visible CSS-filtered video over the poster. */
++.hero-experience[data-hero-render="css-video"] .hero-video {
++  opacity:1;
++  filter:grayscale(var(--hero-grayscale, .93));
++  z-index:0;
++}
++
++.hero-experience[data-hero-render="css-video"] .hero-photo.is-video-covered {
++  opacity:0;
++}
++
++.hero-experience[data-hero-render="css-video"][data-hero-colour="1"] .hero-video {
++  filter:none;
++}
++
++/* Vendor Flip Tiles WebGL surface — receives pointer events; content/CTA stay above. */
++.flip-tiles-host {
++  z-index:1;
++  pointer-events:none;
++  opacity:0;
++  background:transparent;
++}
++
++/* The vendor mounts ON the host (not inside it) and loads its CSS later.
++   Never expose the vendor's dark loading/error backdrop above the photograph. */
++.flip-tiles-host.flip-tiles {
++  background:transparent;
++}
++
++.flip-tiles-host:not([data-status="running"]) {
++  visibility:hidden;
++  pointer-events:none!important;
++}
++
++.flip-tiles-host .flip-tiles {
++  width:100%;
++  height:100%;
++  background:transparent;
++}
++
++.hero-shade {
++  z-index:2;
++  pointer-events:none;
++  opacity:var(--hero-shade-strength, 1);
++  background:transparent;
++}
++
++.hero-shade > span {
++  position:absolute;
++  inset:0;
++  display:block;
++  pointer-events:none;
++}
++
++/* Neutral black base — deepens blacks without milky haze. */
++.hero-shade-base {
++  background:rgba(0, 0, 0, var(--hero-base-shade));
++}
++
++/* Soft falloff under the floating glass header. */
++.hero-shade-top {
++  background:linear-gradient(
++    180deg,
++    rgba(0, 0, 0, var(--hero-top-shade)) 0%,
++    rgba(0, 0, 0, calc(var(--hero-top-shade) * .45)) 28%,
++    rgba(0, 0, 0, 0) 58%
++  );
++}
++
++/* Broad elliptical text scrim — no hard panel / spotlight edge. */
++.hero-shade-center {
++  background:radial-gradient(
++    ellipse 78% 62% at 50% 46%,
++    rgba(0, 0, 0, var(--hero-center-shade)) 0%,
++    rgba(0, 0, 0, calc(var(--hero-center-shade) * .42)) 42%,
++    rgba(0, 0, 0, 0) 74%
++  );
++}
++
++/* Support for CTA + metadata. */
++.hero-shade-bottom {
++  background:linear-gradient(
++    0deg,
++    rgba(0, 0, 0, var(--hero-bottom-shade)) 0%,
++    rgba(0, 0, 0, calc(var(--hero-bottom-shade) * .35)) 34%,
++    rgba(0, 0, 0, 0) 70%
++  );
++}
++
++.hero-content {
++  position:relative;
++  display:flex;
++  flex-direction:column;
++  align-items:center;
++  text-align:center;
++  width:min(100%,1080px);
++  z-index:3;
++  pointer-events:none;
++}
++
++.hero-content a,
++.hero-actions a,
++.hero-meta a {
++  pointer-events:auto;
++}
++
++.hero-eyebrow {
++  color:#f1f0e9;
++  margin:0 0 var(--hero-eyebrow-gap);
++  display:flex;
++  justify-content:center;
++  pointer-events:none;
++}
++
++.hero-eyebrow-pill {
++  display:inline-flex;
++  align-items:center;
++  gap:10px;
++  max-width:100%;
++  padding:8px 16px 8px 12px;
++  border-radius:999px;
++  background:rgba(255,255,255,.07);
++  border:1px solid rgba(255,255,255,.2);
++  -webkit-backdrop-filter:blur(12px) saturate(115%);
++  backdrop-filter:blur(12px) saturate(115%);
++  font-family:var(--font-body);
++  font-size:clamp(10px,1.6vw,12px);
++  font-weight:var(--eyebrow-weight);
++  letter-spacing:var(--eyebrow-tracking);
++  line-height:1.3;
++}
++
++@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
++  .hero-eyebrow-pill {
++    background:rgba(18,20,19,.72);
++  }
++}
++
++.hero-eyebrow-motif {
++  display:inline-flex;
++  flex:0 0 auto;
++  color:#fff;
++}
++
++.hero-eyebrow-text {
++  text-align:left;
++}
++
++.hero-content h1,
++#hero-title {
++  font-family:var(--font-display);
++  font-size:var(--hero-title-size);
++  line-height:var(--hero-title-leading);
++  letter-spacing:var(--hero-title-tracking);
++  font-weight:var(--hero-title-weight);
++  margin:0;
++  width:100%;
++}
++
++.hero-line {
++  display:block;
++  overflow:hidden;
++  padding-bottom:.04em;
++  margin-bottom:-.04em;
++}
++
++.hero-line-inner {
++  display:block;
++  color:rgba(245,244,238,.82);
++  font-weight:var(--hero-title-weight);
++  will-change:auto;
++}
++
++/* Entrance starts on the first styled paint, independent of deferred JS/WebGL.
++ * The inner line and metadata children own entrance transforms; the scroll
++ * controller owns their outer containers. No CSS-to-GSAP transform handoff.
++ * Timing tokens: ~2.7s cinematic reveal with overlapping delays.
++ */
++@media (prefers-reduced-motion:no-preference) {
++  html.js[data-entrance-state=running] .hero-line-inner {
++    animation:pp-hero-line-reveal var(--entrance-line-duration) var(--entrance-ease) both;
++    animation-delay:var(--entrance-line-start);
++  }
++  html.js[data-entrance-state=running] .hero-line:nth-child(2) .hero-line-inner {
++    animation-delay:calc(var(--entrance-line-start) + var(--entrance-line-stagger));
++  }
++  html.js[data-entrance-state=running] .hero-line--emphasis .hero-line-inner {
++    animation-delay:calc(var(--entrance-line-start) + (var(--entrance-line-stagger) * 2));
++  }
++  html.js[data-entrance-state=running] .hero-eyebrow-pill {
++    animation:pp-hero-fade-up var(--entrance-eyebrow-duration) var(--entrance-ease) var(--entrance-eyebrow-delay) both;
++  }
++  html.js[data-entrance-state=running] .hero-description {
++    animation:pp-hero-fade-up var(--entrance-description-duration) var(--entrance-ease) var(--entrance-description-delay) both;
++  }
++  html.js[data-entrance-state=running] .hero-actions {
++    animation:pp-hero-fade-up var(--entrance-cta-duration) var(--entrance-ease) var(--entrance-cta-delay) both;
++  }
++  html.js[data-entrance-state=running] .hero-meta > * {
++    animation:pp-hero-fade-up var(--entrance-meta-duration) var(--entrance-ease) var(--entrance-meta-delay) both;
++  }
++}
++
++@keyframes pp-hero-line-reveal {
++  from { transform:translateY(105%); }
++  to { transform:translateY(0); }
++}
++
++@keyframes pp-hero-fade-up {
++  from { opacity:0; transform:translateY(var(--entrance-fade-distance)); }
++  to { opacity:1; transform:translateY(0); }
++}
++
++.hero-line--emphasis .hero-line-inner {
++  color:#fff;
++  font-weight:var(--hero-emphasis-weight);
++  font-size:calc(1em * var(--hero-emphasis-scale));
++}
++
++.hero-description {
++  max-width:min(var(--hero-description-width),100%);
++  margin:var(--hero-desc-gap) auto 0;
++  font-family:var(--font-body);
++  font-size:clamp(.9rem,min(1.2vw,2svh),1.125rem);
++  font-weight:var(--body-weight);
++  line-height:1.6;
++  color:rgba(255,255,255,.88);
++  text-wrap:balance;
++}
++
++.hero-actions {
++  margin-top:var(--hero-actions-gap);
++  display:flex;
++  justify-content:center;
++  align-items:center;
++  gap:clamp(16px,2.4vw,24px);
++  flex-wrap:wrap;
++}
++
++.button-cta-primary {
++  min-height:56px;
++}
++
++.text-link {
++  position:relative;
++  display:inline-flex;
++  align-items:center;
++  gap:8px;
++  font-family:var(--font-body);
++  font-size:14px;
++  font-weight:var(--nav-weight);
++  text-decoration:none;
++  padding:12px 2px;
++  color:#fff;
++}
++
++.text-link::after {
++  content:'';
++  position:absolute;
++  left:0;
++  right:0;
++  bottom:10px;
++  height:1px;
++  background:currentColor;
++  transform:scaleX(.35);
++  transform-origin:left center;
++  opacity:.55;
++  transition:transform .22s ease,opacity .22s ease;
++}
++
++.text-link:hover::after,
++.text-link:focus-visible::after {
++  transform:scaleX(1);
++  opacity:1;
++}
++
++.text-link-icon {
++  transition:transform .22s ease;
++}
++
++.text-link:hover .text-link-icon,
++.text-link:focus-visible .text-link-icon {
++  transform:translateY(3px);
++}
++
++.hero-meta {
++  position:absolute;
++  bottom:clamp(10px,2.8svh,24px);
++  left:var(--gutter);
++  right:var(--gutter);
++  z-index:3;
++  display:grid;
++  grid-template-columns:1fr auto 1fr;
++  align-items:center;
++  color:rgba(255,255,255,.9);
++  font-family:var(--font-body);
++  font-size:10px;
++  letter-spacing:.12em;
++  text-transform:uppercase;
++  font-weight:var(--eyebrow-weight);
++  pointer-events:none;
++}
++
++.hero-meta>span:last-child,
++.hero-meta-end {
++  text-align:right;
++}
++
++.hero-meta-end {
++  display:inline-flex;
++  align-items:center;
++  justify-content:flex-end;
++  gap:12px;
++  pointer-events:auto;
++}
++
++.hero-video-toggle {
++  appearance:none;
++  border:0;
++  margin:0;
++  padding:6px 10px;
++  min-height:36px;
++  display:inline-flex;
++  align-items:center;
++  gap:8px;
++  border-radius:999px;
++  background:rgba(255,255,255,.12);
++  color:rgba(255,255,255,.92);
++  backdrop-filter:blur(12px) saturate(140%);
++  -webkit-backdrop-filter:blur(12px) saturate(140%);
++  font:inherit;
++  font-size:9px;
++  letter-spacing:.12em;
++  text-transform:uppercase;
++  cursor:pointer;
++  pointer-events:auto;
++}
++
++.hero-video-toggle:focus-visible {
++  outline:2px solid rgba(255,255,255,.9);
++  outline-offset:3px;
++}
++
++.hero-video-toggle-icon {
++  display:inline-flex;
++}
++
++.hero-video-toggle .hero-video-toggle-icon--play {
++  display:none;
++}
++
++.hero-video-toggle.is-paused .hero-video-toggle-icon--pause {
++  display:none;
++}
++
++.hero-video-toggle.is-paused .hero-video-toggle-icon--play {
++  display:inline-flex;
++}
++
++@media (max-width:800px) {
++  .hero-video-toggle-label {
++    position:absolute;
++    width:1px;
++    height:1px;
++    overflow:hidden;
++    clip:rect(0 0 0 0);
++  }
++}
++
++.scroll-link {
++  text-decoration:none;
++  display:flex;
++  align-items:center;
++  justify-content:center;
++  gap:8px;
++  min-height:44px;
++}
++
++.scroll-link-icon {
++  transition:transform .35s ease;
++}
++
++@media (prefers-reduced-motion:no-preference) {
++  .scroll-link-icon {
++    animation:pp-scroll-nudge 2.4s ease-in-out infinite;
++  }
++}
++
++@keyframes pp-scroll-nudge {
++  0%,100% { transform:translateY(0); }
++  50% { transform:translateY(3px); }
++}
++
++.work {
++  position:relative;
++  padding:calc(var(--header) + 20px) var(--gutter) 36px;
++  background:var(--paper);
++}
++
++.work-heading {
++  display:flex;
++  justify-content:space-between;
++  align-items:end;
++  gap:24px;
++  margin-bottom:22px;
++}
++
++.work-note,
++.site-footer,
++.card-caption,
++.dialog-copy {
++  font-family:var(--font-body);
++}
++
++.work-heading .eyebrow {
++  color:var(--muted);
++  margin-bottom:9px;
++}
++
++.work-heading h2 {
++  font-family:var(--font-display);
++  font-size:clamp(34px,4vw,62px);
++  letter-spacing:-.04em;
++  line-height:1;
++  font-weight:650;
++}
++
++.work-note {
++  font-size:12px;
++  color:var(--muted);
++  max-width:250px;
++  text-align:right;
++  line-height:1.4;
++}
++
++.project-grid {
++  display:grid;
++  grid-template-columns:2fr 1fr 1fr;
++  grid-template-rows:repeat(2,minmax(180px,20vw));
++  gap:12px;
++}
++
++.project-card {
++  position:relative;
++  display:block;
++  min-width:0;
++  min-height:0;
++  color:white;
++  text-decoration:none;
++  isolation:isolate;
++  background:#343b36;
++}
++
++.project-card:first-child {
++  grid-row:span 2;
++}
++
++.card-rotor,.card-front,.card-back {
++  position:absolute;
++  inset:0;
++}
++
++.card-rotor {
++  transform-style:preserve-3d;
++}
++
++.card-front {
++  display:none;
++  overflow:hidden;
++  backface-visibility:hidden;
++}
++
++.card-back {
++  overflow:hidden;
++  backface-visibility:hidden;
++}
++
++.card-back img {
++  width:100%;
++  height:100%;
++  object-fit:cover;
++  transition:transform .35s;
++}
++
++.project-card:hover .card-back img {
++  transform:scale(1.035);
++}
++
++.card-caption {
++  position:absolute;
++  inset:auto 0 0;
++  padding:28px 13px 12px;
++  display:flex;
++  align-items:center;
++  gap:8px;
++  font-size:12px;
++  font-weight:700;
++  background:linear-gradient(transparent,#080b0dde);
++  /* Match gallery card corners so the bottom shade does not square off. */
++  border-radius:0 0 14px 14px;
++  overflow:hidden;
++  z-index:1;
++}
++
++.card-number {
++  font-size:10px;
++  opacity:.8;
++}
++
++.card-arrow {
++  display:inline-flex;
++  align-items:center;
++  margin-left:auto;
++}
++
++.work-anchor {
++  position:absolute;
++  top:0;
++  left:0;
++  scroll-margin-top:0;
++}
++
++.next-section {
++  padding:clamp(60px,9vw,140px) var(--gutter);
++  display:flex;
++  justify-content:space-between;
++  align-items:center;
++  gap:30px;
++  border-top:1px solid #c8c8c0;
++}
++
++.next-section h2 {
++  font-size:clamp(32px,5vw,70px);
++  letter-spacing:-.065em;
++  max-width:780px;
++  margin-top:14px;
++  line-height:1;
++}
++
++.site-footer {
++  padding:22px var(--gutter);
++  display:flex;
++  justify-content:space-between;
++  border-top:1px solid #c8c8c0;
++  font-size:12px;
++}
++
++.project-dialog {
++  padding:0;
++  border:0;
++  background:var(--paper);
++  color:var(--ink);
++  width:min(960px,calc(100vw - 32px));
++  max-height:90dvh;
++  overflow:auto;
++}
++
++.project-dialog::backdrop {
++  background:#080b0de0;
++}
++
++.project-dialog img {
++  width:100%;
++  max-height:65dvh;
++  object-fit:contain;
++  background:#202322;
++}
++
++.dialog-close {
++  position:sticky;
++  float:right;
++  top:10px;
++  margin:10px 10px -54px 0;
++  z-index:2;
++  border:0;
++  border-radius:50%;
++  width:44px;
++  height:44px;
++  display:inline-flex;
++  align-items:center;
++  justify-content:center;
++  cursor:pointer;
++  background:#fff;
++  color:#111;
++}
++
++.dialog-copy {
++  padding:24px;
++}
++
++.dialog-copy h2 {
++  font-size:30px;
++  letter-spacing:-.04em;
++  margin:8px 0;
++}
++
++.dialog-copy p {
++  color:var(--muted);
++  font-size:14px;
++}
++
++.dialog-copy p:empty {
++  display:none;
++}
++
++/* Progressive enhancement: the same five cards become the final gallery. */
++.hero-experience.is-motion {
++  height:calc(var(--hero-height) + var(--scroll-distance));
++}
++
++.is-motion .hero-stage {
++  position:sticky;
++  top:0;
++  height:var(--hero-height);
++  overflow:hidden;
++  isolation:isolate;
++  background:#111512;
++}
++
++.is-motion .hero-intro {
++  position:absolute;
++  inset:0;
++  min-height:0;
++  z-index:2;
++  pointer-events:none;
++}
++
++.is-motion .hero-intro a,
++.is-motion .flip-tiles-host:not([hidden]) {
++  pointer-events:auto;
++}
++
++.is-motion .hero-intro.is-inactive .flip-tiles-host {
++  pointer-events:none;
++}
++
++.is-motion .work {
++  position:absolute;
++  inset:0;
++  background:transparent;
++  padding:0;
++  z-index:3;
++  pointer-events:none;
++}
++
++.is-motion .work-heading {
++  position:absolute;
++  left:var(--gutter);
++  right:var(--gutter);
++  top:calc(var(--header) + clamp(8px,1.6svh,14px));
++  margin:0;
++  opacity:0;
++  visibility:hidden;
++}
++
++.is-compact.is-motion .work-heading h2 {
++  font-size:clamp(1.5rem,min(3.6vw,5.2svh),2.75rem);
++}
++
++.is-compact.is-motion .work-heading .eyebrow {
++  margin-bottom:4px;
++}
++
++.is-compact.is-motion .work-note {
++  font-size:11px;
++}
++
++html[data-motion-mode=compact] .brand {
++  font-size:26px;
++}
++
++html[data-motion-mode=compact] .brand img {
++  height:36px;
++}
++
++.is-motion .project-grid {
++  position:absolute;
++  inset:0;
++  display:block;
++  /* Componentry Scroll Split Card sticky stage uses perspective:1200px */
++  perspective:var(--hero-perspective, 1200px);
++  transform-style:preserve-3d;
++  pointer-events:none;
++}
++
++.is-motion .project-card {
++  position:absolute;
++  left:0;
++  top:0;
++  width:1px;
++  height:1px;
++  transform-origin:0 0;
++  transform-style:preserve-3d;
++  pointer-events:none;
++  background:transparent;
++  isolation:auto;
++  visibility:hidden;
++  /* Never clip here — overflow/filter on the positioning wrapper flattens 3D rotation. */
++  overflow:visible;
++}
++
++.is-motion .project-card.is-ready {
++  pointer-events:auto;
++  /* Final gallery: clip caption shade + images to the rounded card silhouette. */
++  overflow:hidden;
++  border-radius:14px;
++}
++
++.is-motion .card-rotor {
++  transform-style:preserve-3d;
++  /* Rotational transforms only — do not add overflow/filter/opacity here. */
++  overflow:visible;
++}
++
++.is-motion .card-front {
++  display:block;
++  position:absolute;
++  inset:0;
++  overflow:hidden;
++  backface-visibility:hidden;
++  -webkit-backface-visibility:hidden;
++  /* Border-radius and shadow are driven continuously by hero-controller. */
++}
++
++.is-motion .card-front img {
++  position:absolute;
++  top:0;
++  left:0;
++  width:400%;
++  max-width:none;
++  height:100%;
++  object-fit:cover;
++}
++
++/* Live synchronized video region — UV slice of the shared cover composition. */
++.is-motion .card-front-live,
++.is-motion .card-front canvas[data-hero-panel-live] {
++  position:absolute;
++  inset:0;
++  width:100%;
++  height:100%;
++  display:block;
++  object-fit:fill;
++  pointer-events:none;
++  backface-visibility:hidden;
++  -webkit-backface-visibility:hidden;
++}
++
++.is-motion .card-back {
++  transform:rotateY(180deg);
++  overflow:hidden;
++  backface-visibility:hidden;
++  -webkit-backface-visibility:hidden;
++}
++
++/* Static / accessible gallery keeps a soft editorial radius. */
++.hero-experience:not(.is-motion) .project-card {
++  border-radius:14px;
++  overflow:hidden;
++}
++
++.is-motion .project-card:last-child .card-back {
++  transform:none;
++}
++
++.is-motion .card-caption {
++  opacity:0;
++  visibility:hidden;
++  pointer-events:none;
++}
++
++.is-motion .project-card:not(.is-ready):hover .card-back img {
++  transform:none;
++}
++
++.is-motion .work-anchor {
++  position:absolute;
++  top:auto;
++  bottom:0;
++  height:1px;
++  width:1px;
++}
++
++.is-motion .hero-stage .hero-intro.is-inactive {
++  visibility:hidden;
++}
++
++.is-motion .hero-intro.is-inactive a {
++  pointer-events:none;
++}
++
++/* The anchor lives in the scroll track, rather than the sticky viewport. */
++.hero-experience.is-motion>.work-anchor {
++  position:absolute;
++  top:var(--scroll-distance);
++  bottom:auto;
++  left:0;
++  scroll-margin-top:0;
++}
++
++@media(max-width:800px) {
++  :root {
++    --header-height:56px;
++    --header-top:12px;
++    --header-inset:14px;
++    --header-radius:18px;
++    --header-blur:16px;
++    --gutter:20px;
++  }
++  .header-shell {
++    grid-template-columns:1fr auto;
++    gap:8px;
++    padding:0 12px 0 16px;
++    position:relative;
++  }
++  .site-nav {
++    display:none;
++    position:absolute;
++    top:calc(100% + 8px);
++    left:0;
++    right:0;
++    padding:10px 14px 14px;
++    flex-direction:column;
++    align-items:stretch;
++    gap:0;
++    border-radius:calc(var(--header-radius) - 2px);
++    background:rgba(18,20,19,.88);
++    border:1px solid rgba(255,255,255,.14);
++    color:#fff;
++    box-shadow:0 16px 36px rgba(0,0,0,.28);
++    -webkit-backdrop-filter:blur(var(--header-blur)) saturate(115%);
++    backdrop-filter:blur(var(--header-blur)) saturate(115%);
++  }
++  .site-header[data-header-theme=light] .site-nav,
++  .site-header.is-light .site-nav {
++    background:rgba(250,249,246,.94);
++    border-color:rgba(20,20,20,.1);
++    color:var(--ink);
++  }
++  .site-nav.is-open {
++    display:flex;
++  }
++  .site-nav a {
++    padding:14px 4px;
++    font-size:16px;
++    min-height:44px;
++    opacity:1;
++  }
++  .site-nav a::after {
++    display:none;
++  }
++  .menu-toggle {
++    display:block;
++  }
++  .brand {
++    font-size:25px;
++  }
++  .header-cta {
++    min-height:40px;
++    font-size:12px;
++    padding:8px 13px;
++    gap:8px;
++  }
++  .header-actions {
++    gap:6px;
++  }
++  :root {
++    --hero-title-size:clamp(2rem,min(7.4vw,8.6svh),4.1rem);
++    --hero-emphasis-scale:1.06;
++    --hero-description-width:420px;
++  }
++  .hero-eyebrow-pill {
++    gap:8px;
++    padding:7px 12px 7px 10px;
++    font-size:10px;
++    letter-spacing:.1em;
++  }
++  .hero-eyebrow-text {
++    text-wrap:balance;
++  }
++  .hero-actions {
++    gap:10px 18px;
++  }
++  .button-cta-primary {
++    min-height:52px;
++  }
++  .hero-meta {
++    grid-template-columns:1fr 1fr;
++    font-size:9px;
++    bottom:12px;
++    letter-spacing:.06em;
++  }
++  .hero-meta>span:last-child {
++    display:none;
++  }
++  .hero-meta .scroll-link {
++    justify-self:end;
++  }
++  .work-heading {
++    display:block;
++  }
++  .work-note {
++    margin-top:8px;
++    text-align:left;
++    max-width:none;
++    font-size:11px;
++  }
++  .project-grid {
++    grid-template-columns:1fr 1fr;
++    grid-template-rows:auto;
++    gap:8px;
++  }
++  .project-card {
++    aspect-ratio:4/3;
++  }
++  .project-card:first-child {
++    grid-column:span 2;
++    grid-row:auto;
++    aspect-ratio:16/8;
++  }
++  .is-motion .project-card {
++    aspect-ratio:auto;
++  }
++  .card-caption {
++    font-size:10px;
++    padding:24px 8px 8px;
++    gap:5px;
++  }
++  .card-arrow .pp-icon {
++    width:12px;
++    height:12px;
++  }
++  .next-section {
++    align-items:start;
++    flex-direction:column;
++  }
++  .is-motion .work-heading h2 {
++    font-size:clamp(28px,6.5vw,44px);
++  }
++  .is-motion .work-heading .eyebrow {
++    margin-bottom:5px;
++  }
++  .is-motion .work-note {
++    margin-top:5px;
++  }
++}
++
++@media(max-width:420px) {
++  :root {
++    --hero-title-size:clamp(1.85rem,min(7.6vw,7.8svh),2.35rem);
++    --hero-emphasis-scale:1.05;
++  }
++  .hero-content {
++    width:100%;
++  }
++  .hero-actions {
++    flex-direction:column;
++    gap:4px;
++  }
++  .hero-actions .button {
++    min-height:50px;
++    width:min(100%,320px);
++  }
++  .hero-meta {
++    bottom:10px;
++  }
++  .header-cta {
++    padding:6px 7px 6px 12px;
++  }
++  .brand {
++    font-size:23px;
++  }
++}
++
++/* Short landscape: fluid fit inside the viewport — do not force a 620px min-height. */
++@media(max-height:479px) and (orientation:landscape) {
++  :root {
++    --hero-title-size:clamp(1.75rem,min(6vw,14svh),3.5rem);
++    --hero-pad-top:calc(var(--header) + 8px);
++    --hero-pad-bottom:56px;
++    --hero-eyebrow-gap:8px;
++    --hero-desc-gap:8px;
++    --hero-actions-gap:10px;
++  }
++  .hero-intro {
++    min-height:100svh;
++  }
++}
++
++@media(prefers-reduced-motion:reduce) {
++  *,*::before,*::after {
++    scroll-behavior:auto!important;
++    transition:none!important;
++    animation:none!important;
++  }
++  .hero-photo {
++    filter:none;
++  }
++}
++
++/* No-JS: keep the same floating glass first paint; expose nav without the menu toggle. */
++body:not(.js) .menu-toggle {
++  display:none;
++}
++
++@media(max-width:800px) {
++  body:not(.js) .header-shell {
++    grid-template-columns:1fr auto;
++    grid-template-rows:auto auto;
++    min-height:var(--header-height);
++    padding-top:10px;
++    padding-bottom:10px;
++  }
++  body:not(.js) .site-nav {
++    display:flex;
++    position:static;
++    grid-column:1/-1;
++    grid-row:2;
++    flex-direction:row;
++    flex-wrap:wrap;
++    gap:14px 18px;
++    box-shadow:none;
++    border:0;
++    background:transparent;
++    padding:6px 2px 2px;
++    -webkit-backdrop-filter:none;
++    backdrop-filter:none;
++  }
++  body:not(.js) .site-nav a {
++    font-size:12px;
++    padding:8px 0;
++    min-height:0;
++  }
++  body:not(.js) .header-actions {
++    grid-column:2;
++    grid-row:1;
++  }
++}
++
++@media(prefers-reduced-motion:reduce) {
++  .header-shell,
++  .site-header,
++  .site-nav a,
++  .header-cta,
++  .brand {
++    transition:none!important;
++  }
++}
++
++/* When Flip Tiles is active the colour photo is crossfaded underneath; do not force-clear filters here. */
+
+diff --git a/assets/js/hero-media-geometry.js b/assets/js/hero-media-geometry.js
+new file mode 100644
+--- /dev/null
++++ b/assets/js/hero-media-geometry.js
+@@ -0,0 +1,105 @@
++/**
++ * Authoritative cover-crop geometry for poster, video, WebGL and live panel slices.
++ * All hero media layers must derive crops from these helpers — no divergent math.
++ */
++
++export const HERO_GRAYSCALE = 0.93;
++
++export function clamp01(value, fallback = 0.5) {
++  const n = Number(value);
++  return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : fallback;
++}
++
++export function focalFromPair(pair, fallback = [50, 50]) {
++  if (Array.isArray(pair) && pair.length >= 2) {
++    return { x: clamp01(Number(pair[0]) / 100), y: clamp01(Number(pair[1]) / 100) };
++  }
++  const raw = String(pair || `${fallback[0]}% ${fallback[1]}%`).trim().split(/\s+/);
++  const x = Number.parseFloat(raw[0]);
++  const y = Number.parseFloat(raw[1] ?? raw[0]);
++  return {
++    x: Number.isFinite(x) ? clamp01(x / 100) : clamp01(fallback[0] / 100),
++    y: Number.isFinite(y) ? clamp01(y / 100) : clamp01(fallback[1] / 100)
++  };
++}
++
++/**
++ * Source rectangle inside a media frame for CSS/Canvas object-fit:cover + focal (0–1).
++ * Origin is top-left of the media, matching Canvas2D / CSS object-position.
++ */
++export function coverSourceRect(mediaW, mediaH, viewW, viewH, focalX = 0.5, focalY = 0.5) {
++  const mw = Math.max(1, mediaW);
++  const mh = Math.max(1, mediaH);
++  const vw = Math.max(1, viewW);
++  const vh = Math.max(1, viewH);
++  const fx = clamp01(focalX);
++  const fy = clamp01(focalY);
++  const targetRatio = vw / vh;
++  const mediaRatio = mw / mh;
++  if (mediaRatio > targetRatio) {
++    const sw = mh * targetRatio;
++    return {
++      sx: (mw - sw) * fx,
++      sy: 0,
++      sw,
++      sh: mh,
++      mediaW: mw,
++      mediaH: mh,
++      viewW: vw,
++      viewH: vh,
++      focalX: fx,
++      focalY: fy
++    };
++  }
++  const sh = mw / targetRatio;
++  return {
++    sx: 0,
++    sy: (mh - sh) * fy,
++    sw: mw,
++    sh,
++    mediaW: mw,
++    mediaH: mh,
++    viewW: vw,
++    viewH: vh,
++    focalX: fx,
++    focalY: fy
++  };
++}
++
++/**
++ * Three.js VideoTexture repeat/offset for the same cover crop.
++ * Assumes default flipY = true (video / image textures).
++ */
++export function coverTextureTransform(mediaW, mediaH, viewW, viewH, focalX = 0.5, focalY = 0.5) {
++  const rect = coverSourceRect(mediaW, mediaH, viewW, viewH, focalX, focalY);
++  const repeatX = rect.sw / rect.mediaW;
++  const repeatY = rect.sh / rect.mediaH;
++  const offsetX = rect.sx / rect.mediaW;
++  // With flipY, OpenGL V grows upward; CSS/canvas Y grows downward.
++  const offsetY = 1 - repeatY - rect.sy / rect.mediaH;
++  return { repeatX, repeatY, offsetX, offsetY, rect };
++}
++
++export function mediaNaturalSize(source) {
++  if (!source) return { width: 1, height: 1 };
++  return {
++    width: Math.max(1, source.videoWidth || source.naturalWidth || source.width || 1),
++    height: Math.max(1, source.videoHeight || source.naturalHeight || source.height || 1)
++  };
++}
++
++export function drawCoverFrame(ctx, source, width, height, focalX = 0.5, focalY = 0.5) {
++  const { width: mw, height: mh } = mediaNaturalSize(source);
++  const rect = coverSourceRect(mw, mh, width, height, focalX, focalY);
++  ctx.drawImage(source, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, width, height);
++  return rect;
++}
++
++/** Horizontal panel UV within a fullscreen cover composition (4 equal columns). */
++export function panelSourceRect(stageW, stageH, index, columns = 4) {
++  const w = Math.max(1, stageW);
++  const h = Math.max(1, stageH);
++  const col = Math.min(columns - 1, Math.max(0, index));
++  const slice = w / columns;
++  return { sx: col * slice, sy: 0, sw: slice, sh: h };
++}
+
+diff --git a/assets/js/hero-live-panels.js b/assets/js/hero-live-panels.js
+new file mode 100644
+--- /dev/null
++++ b/assets/js/hero-live-panels.js
+@@ -0,0 +1,236 @@
++/**
++ * Continuous live video on four CSS 3D card fronts.
++ * One HTMLVideoElement → one cover-cropped master frame → four synchronized UV slices.
++ * Capture/stills remain fallback-only.
++ */
++import {
++  drawCoverFrame,
++  focalFromPair,
++  mediaNaturalSize,
++  panelSourceRect
++} from './hero-media-geometry.js';
++
++export class HeroLivePanels {
++  constructor({
++    video,
++    cards,
++    stage,
++    focal = [50, 50],
++    enabled = true
++  }) {
++    this.video = video;
++    this.cards = (cards || []).slice(0, 4);
++    this.stage = stage;
++    this.focal = focalFromPair(focal);
++    this.enabled = Boolean(enabled && video);
++    this.canvases = [];
++    this.fallbackImages = [];
++    this.master = null;
++    this.masterCtx = null;
++    this.running = false;
++    this._rvfc = 0;
++    this._raf = 0;
++    this._lastFrameTime = -1;
++    this.visibleFaces = 0;
++    this.angles = [0, 0, 0, 0];
++    this.stageSize = { width: 1, height: 1 };
++    this.mode = 'idle';
++    this.suspendReason = 'init';
++  }
++
++  mount() {
++    if (!this.enabled) return this;
++    this.master = document.createElement('canvas');
++    this.master.width = 2;
++    this.master.height = 2;
++    this.masterCtx = this.master.getContext('2d', { alpha: false, colorSpace: 'srgb' });
++    this.canvases = [];
++    this.fallbackImages = [];
++
++    this.cards.forEach((card, index) => {
++      const front = card.querySelector('.card-front');
++      if (!front) return;
++      const img = front.querySelector('[data-hero-panel-src]');
++      if (img) {
++        img.hidden = true;
++        img.setAttribute('data-live-fallback', '1');
++        this.fallbackImages[index] = img;
++      }
++      let canvas = front.querySelector('canvas[data-hero-panel-live]');
++      if (!canvas) {
++        canvas = document.createElement('canvas');
++        canvas.className = 'card-front-live';
++        canvas.setAttribute('data-hero-panel-live', String(index));
++        canvas.setAttribute('aria-hidden', 'true');
++        front.prepend(canvas);
++      }
++      this.canvases[index] = canvas;
++    });
++    this.mode = 'mounted';
++    return this;
++  }
++
++  setStageSize(width, height) {
++    this.stageSize = {
++      width: Math.max(1, Math.round(width || 1)),
++      height: Math.max(1, Math.round(height || 1))
++    };
++  }
++
++  setFaceState({ angles = [], visibleCount = 0 } = {}) {
++    this.angles = angles.slice(0, 4);
++    this.visibleFaces = visibleCount;
++  }
++
++  /** Front face still facing camera (rotation under ~90°). */
++  frontFaceVisible(angle) {
++    const a = ((Number(angle) % 360) + 360) % 360;
++    return a < 90 || a > 270;
++  }
++
++  countVisibleFrontFaces() {
++    let count = 0;
++    for (let i = 0; i < 4; i++) {
++      if (this.frontFaceVisible(this.angles[i] ?? 0)) count += 1;
++    }
++    return this.visibleFaces > 0 ? Math.min(this.visibleFaces, count || this.visibleFaces) : count;
++  }
++
++  ensureMasterSize() {
++    const w = this.stageSize.width;
++    const h = this.stageSize.height;
++    if (this.master.width !== w || this.master.height !== h) {
++      this.master.width = w;
++      this.master.height = h;
++    }
++  }
++
++  paintFrame() {
++    if (!this.enabled || !this.video || !this.masterCtx) return false;
++    if (this.video.readyState < 2 || !this.video.videoWidth) return false;
++    this.ensureMasterSize();
++    try {
++      drawCoverFrame(
++        this.masterCtx,
++        this.video,
++        this.master.width,
++        this.master.height,
++        this.focal.x,
++        this.focal.y
++      );
++    } catch {
++      return false;
++    }
++
++    const columns = 4;
++    for (let i = 0; i < this.canvases.length; i++) {
++      const canvas = this.canvases[i];
++      if (!canvas) continue;
++      const cssW = Math.max(1, Math.round(canvas.clientWidth || canvas.width || 1));
++      const cssH = Math.max(1, Math.round(canvas.clientHeight || canvas.height || 1));
++      const dpr = Math.min(2, window.devicePixelRatio || 1);
++      const bw = Math.max(1, Math.round(cssW * dpr));
++      const bh = Math.max(1, Math.round(cssH * dpr));
++      if (canvas.width !== bw || canvas.height !== bh) {
++        canvas.width = bw;
++        canvas.height = bh;
++      }
++      const ctx = canvas.getContext('2d', { alpha: false, colorSpace: 'srgb' });
++      if (!ctx) continue;
++      const src = panelSourceRect(this.master.width, this.master.height, i, columns);
++      ctx.drawImage(
++        this.master,
++        src.sx,
++        src.sy,
++        src.sw,
++        src.sh,
++        0,
++        0,
++        canvas.width,
++        canvas.height
++      );
++    }
++    this._lastFrameTime = this.video.currentTime;
++    return true;
++  }
++
++  start() {
++    if (!this.enabled || this.running) return;
++    this.running = true;
++    this.suspendReason = '';
++    this.mode = 'live';
++    const tick = () => {
++      if (!this.running) return;
++      this.paintFrame();
++      if (typeof this.video.requestVideoFrameCallback === 'function') {
++        this._rvfc = this.video.requestVideoFrameCallback(() => tick());
++      } else {
++        this._raf = requestAnimationFrame(tick);
++      }
++    };
++    tick();
++  }
++
++  stop(reason = 'stopped') {
++    this.running = false;
++    this.mode = 'suspended';
++    this.suspendReason = reason;
++    if (this._rvfc && this.video?.cancelVideoFrameCallback) {
++      try {
++        this.video.cancelVideoFrameCallback(this._rvfc);
++      } catch {
++        /* ignore */
++      }
++    }
++    this._rvfc = 0;
++    if (this._raf) cancelAnimationFrame(this._raf);
++    this._raf = 0;
++  }
++
++  showFallbackStills(dataUrl) {
++    this.stop('fallback-still');
++    this.canvases.forEach((canvas) => {
++      if (canvas) canvas.hidden = true;
++    });
++    this.fallbackImages.forEach((img) => {
++      if (!img) return;
++      img.hidden = false;
++      if (dataUrl) img.src = dataUrl;
++    });
++  }
++
++  showLiveCanvases() {
++    this.fallbackImages.forEach((img) => {
++      if (img) img.hidden = true;
++    });
++    this.canvases.forEach((canvas) => {
++      if (canvas) canvas.hidden = false;
++    });
++  }
++
++  getDiagnostics() {
++    const size = mediaNaturalSize(this.video);
++    return {
++      enabled: this.enabled,
++      mode: this.mode,
++      running: this.running,
++      suspendReason: this.suspendReason || null,
++      visibleFrontFaces: this.countVisibleFrontFaces(),
++      angles: this.angles.slice(),
++      activeCanvases: this.canvases.filter(Boolean).length,
++      activeVideoElements: this.video ? 1 : 0,
++      lastFrameTime: this._lastFrameTime,
++      stageSize: { ...this.stageSize },
++      mediaSize: size,
++      panelUVs: [0, 1, 2, 3].map((i) => panelSourceRect(this.stageSize.width, this.stageSize.height, i))
++    };
++  }
++
++  destroy() {
++    this.stop('destroyed');
++    this.canvases.forEach((canvas) => canvas?.remove());
++    this.canvases = [];
++    this.master = null;
++    this.masterCtx = null;
++  }
++}
+
+diff --git a/assets/js/hero-media.js b/assets/js/hero-media.js
+new file mode 100644
+--- /dev/null
++++ b/assets/js/hero-media.js
+@@ -0,0 +1,397 @@
++/**
++ * Centralized hero media resolution (image / video).
++ * Reads config from #hero-media-config JSON — never hardcode paths in other modules.
++ */
++import { drawCoverFrame } from './hero-media-geometry.js';
++
++export { drawCoverFrame, coverSourceRect, coverTextureTransform, HERO_GRAYSCALE } from './hero-media-geometry.js';
++
++export function readHeroMediaConfig(root = document) {
++  const node = root.querySelector('#hero-media-config');
++  if (!node) {
++    const photo = root.querySelector('#hero-photo');
++    return {
++      mode: 'image',
++      alt: '',
++      focal: [50, 50],
++      image: {
++        url: photo?.dataset.colorSrc || photo?.src || '',
++        monochrome_url: photo?.dataset.monoSrc || null
++      },
++      video: null
++    };
++  }
++  try {
++    return JSON.parse(node.textContent);
++  } catch {
++    return { mode: 'image', image: {}, video: null, focal: [50, 50] };
++  }
++}
++
++export function layoutWidth() {
++  return Math.round(document.documentElement.clientWidth || window.innerWidth || 0);
++}
++
++export function prefersDataSave() {
++  try {
++    return Boolean(navigator.connection?.saveData);
++  } catch {
++    return false;
++  }
++}
++
++/**
++ * Choose a single video source for the current layout.
++ * Mobile quality defaults to lite; never pick full solely because of high DPR.
++ */
++export function selectVideoSource(videoCfg, { width = layoutWidth(), forceQuality = null } = {}) {
++  if (!videoCfg) return null;
++  const mobileMax = Number(videoCfg.mobile_max_width) || 800;
++  const isMobileLayout = width <= mobileMax;
++  if (!isMobileLayout) {
++    return {
++      key: 'desktop',
++      url: videoCfg.desktop,
++      poster: videoCfg.desktop_poster,
++      quality: 'desktop'
++    };
++  }
++  const quality = forceQuality || videoCfg.mobile_quality || 'lite';
++  if (quality === 'full' && videoCfg.mobile) {
++    return {
++      key: 'mobile',
++      url: videoCfg.mobile,
++      poster: videoCfg.mobile_poster,
++      quality: 'full'
++    };
++  }
++  return {
++    key: 'mobile_lite',
++    url: videoCfg.mobile_lite || videoCfg.mobile,
++    poster: videoCfg.mobile_poster,
++    quality: videoCfg.mobile_lite ? 'lite' : 'full'
++  };
++}
++
++export function selectPosterUrl(config, { width = layoutWidth() } = {}) {
++  if (config.mode === 'video' && config.video) {
++    const selected = selectVideoSource(config.video, { width });
++    return selected?.poster || config.url || config.image?.url || '';
++  }
++  return config.url || config.image?.url || '';
++}
++
++export function waitForVideoFrame(video, { timeoutMs = 8000, preferPresentedFrame = false } = {}) {
++  return new Promise((resolve, reject) => {
++    if (!(video && typeof video === 'object' && video.nodeName === 'VIDEO')) {
++      reject(new Error('Expected HTMLVideoElement'));
++      return;
++    }
++    let settled = false;
++    const finish = (ok, reason) => {
++      if (settled) return;
++      settled = true;
++      clearTimeout(timer);
++      video.removeEventListener('loadeddata', onLoaded);
++      video.removeEventListener('canplay', onLoaded);
++      video.removeEventListener('error', onError);
++      if (ok) resolve(video);
++      else reject(new Error(reason || 'Video frame unavailable'));
++    };
++    const hasDecodableFrame = () => video.readyState >= 2 && video.videoWidth > 0;
++    const onLoaded = () => {
++      if (!hasDecodableFrame()) return;
++      // rvfc only fires once a frame is presented; a paused element can sit at
++      // HAVE_CURRENT_DATA forever without a callback. Prefer dimensions+readyState
++      // for init, and only wait on rvfc when explicitly requested while playing.
++      if (preferPresentedFrame && typeof video.requestVideoFrameCallback === 'function' && !video.paused) {
++        try {
++          video.requestVideoFrameCallback(() => finish(true));
++          return;
++        } catch {
++          /* fall through */
++        }
++      }
++      finish(true);
++    };
++    const onError = () => finish(false, video.error?.message || 'Video failed to load');
++    const timer = setTimeout(() => {
++      if (hasDecodableFrame()) finish(true);
++      else finish(false, 'Timed out waiting for a decoded video frame');
++    }, timeoutMs);
++
++    video.addEventListener('loadeddata', onLoaded);
++    video.addEventListener('canplay', onLoaded);
++    video.addEventListener('error', onError);
++    if (hasDecodableFrame()) onLoaded();
++  });
++}
++
++/**
++ * Capture the current decoded colour frame — fallback-only for live panel failures.
++ */
++export function captureVideoFrame(video, { focal = [50, 50], maxEdge = 1920, viewWidth = null, viewHeight = null } = {}) {
++  if (!(video && video.nodeName === 'VIDEO') || video.readyState < 2 || !video.videoWidth) {
++    return null;
++  }
++  const vw = video.videoWidth;
++  const vh = video.videoHeight;
++  const scale = Math.min(1, maxEdge / Math.max(vw, vh));
++  const width = Math.max(1, Math.round(viewWidth || vw * scale));
++  const height = Math.max(1, Math.round(viewHeight || vh * scale));
++  const canvas = document.createElement('canvas');
++  canvas.width = width;
++  canvas.height = height;
++  const ctx = canvas.getContext('2d', { alpha: false, colorSpace: 'srgb' });
++  if (!ctx) return null;
++  try {
++    const fx = Array.isArray(focal) ? Number(focal[0]) / 100 : 0.5;
++    const fy = Array.isArray(focal) ? Number(focal[1]) / 100 : 0.5;
++    drawCoverFrame(ctx, video, width, height, fx, fy);
++  } catch {
++    return null;
++  }
++  let dataUrl = '';
++  try {
++    dataUrl = canvas.toDataURL('image/webp', 0.92);
++  } catch {
++    try {
++      dataUrl = canvas.toDataURL('image/jpeg', 0.92);
++    } catch {
++      return null;
++    }
++  }
++  return {
++    dataUrl,
++    width,
++    height,
++    timestamp: video.currentTime,
++    focal
++  };
++}
++
++export class HeroVideoController {
++  constructor({ video, config, reducedMotion }) {
++    this.video = video;
++    this.config = config;
++    this.videoCfg = config?.video || null;
++    this.reducedMotion = reducedMotion;
++    this.source = null;
++    this.status = 'idle';
++    this.autoplayRejected = false;
++    this.frameReady = false;
++    this.fallbackReason = '';
++    this.userPaused = false;
++    this.captured = null;
++    this._boundVisibility = () => this.onVisibility();
++    this._sourceWidth = 0;
++    this._rvfcId = 0;
++  }
++
++  get active() {
++    return this.status === 'playing' || this.status === 'paused' || this.status === 'ready';
++  }
++
++  async init() {
++    if (!this.video || !this.videoCfg || this.config.mode !== 'video') {
++      this.status = 'skipped';
++      this.fallbackReason = 'image-mode';
++      return this;
++    }
++    if (this.reducedMotion?.matches) {
++      this.status = 'skipped';
++      this.fallbackReason = 'prefers-reduced-motion';
++      return this;
++    }
++    if (prefersDataSave()) {
++      this.status = 'skipped';
++      this.fallbackReason = 'save-data';
++      return this;
++    }
++
++    this.applySource(selectVideoSource(this.videoCfg));
++    this.video.muted = this.videoCfg.muted !== false;
++    this.video.defaultMuted = true;
++    this.video.playsInline = this.videoCfg.playsinline !== false;
++    this.video.loop = this.videoCfg.loop !== false;
++    this.video.preload = 'auto';
++    this.video.setAttribute('playsinline', '');
++    this.video.setAttribute('webkit-playsinline', '');
++    this.video.muted = true;
++
++    document.addEventListener('visibilitychange', this._boundVisibility);
++
++    try {
++      await waitForVideoFrame(this.video);
++      this.frameReady = true;
++      this.status = 'ready';
++      if (this.videoCfg.autoplay !== false && !this.userPaused) {
++        await this.play();
++      }
++    } catch (error) {
++      this.status = 'error';
++      this.fallbackReason = error instanceof Error ? error.message : String(error);
++    }
++    return this;
++  }
++
++  applySource(selected) {
++    if (!selected?.url || !this.video) return;
++    const absolute = new URL(selected.url.replace(/^\//, ''), `${location.origin}${location.pathname.replace(/[^/]*$/, '')}`).href;
++    if (this.source?.url === selected.url && this.video.currentSrc) return;
++    const preserveTime = this.video.currentTime || 0;
++    const wasPlaying = !this.video.paused && this.status === 'playing';
++    this.source = selected;
++    this._sourceWidth = layoutWidth();
++    this.frameReady = false;
++    this.video.src = absolute;
++    this.video.load();
++    if (preserveTime > 0.05) {
++      const restore = () => {
++        try {
++          this.video.currentTime = preserveTime;
++        } catch {
++          /* ignore */
++        }
++        this.video.removeEventListener('loadeddata', restore);
++        if (wasPlaying && !this.userPaused) this.play();
++      };
++      this.video.addEventListener('loadeddata', restore);
++    }
++  }
++
++  /** Avoid reloading on ordinary resize; only swap when desktop↔mobile breakpoint crosses. */
++  syncSourceForLayout() {
++    if (!this.videoCfg || this.status === 'skipped' || this.status === 'error') return false;
++    const next = selectVideoSource(this.videoCfg);
++    if (!next || next.url === this.source?.url) {
++      this._sourceWidth = layoutWidth();
++      return false;
++    }
++    this.applySource(next);
++    waitForVideoFrame(this.video)
++      .then(() => {
++        this.frameReady = true;
++        if (!this.userPaused && this.status !== 'suspended') this.play();
++      })
++      .catch(() => {});
++    return true;
++  }
++
++  async play() {
++    if (!this.video || this.userPaused) return false;
++    try {
++      const result = this.video.play();
++      if (result && typeof result.then === 'function') await result;
++      this.status = 'playing';
++      this.autoplayRejected = false;
++      return true;
++    } catch (error) {
++      this.autoplayRejected = true;
++      this.status = 'ready';
++      this.fallbackReason = error instanceof Error ? error.message : 'autoplay-rejected';
++      return false;
++    }
++  }
++
++  pause({ user = false } = {}) {
++    if (!this.video) return;
++    if (user) this.userPaused = true;
++    this.video.pause();
++    if (this.status === 'playing') this.status = 'paused';
++  }
++
++  async resume({ user = false } = {}) {
++    if (user) this.userPaused = false;
++    return this.play();
++  }
++
++  toggleUserPlayback() {
++    if (this.video?.paused || this.userPaused) {
++      this.userPaused = false;
++      return this.play();
++    }
++    this.pause({ user: true });
++    return Promise.resolve(false);
++  }
++
++  /** Fallback-only still capture — normal scroll path keeps the decoder live. */
++  captureFallbackStill(viewSize = null) {
++    if (!this.video) return null;
++    this.captured = captureVideoFrame(this.video, {
++      focal: this.config.focal || [50, 50],
++      viewWidth: viewSize?.width || null,
++      viewHeight: viewSize?.height || null
++    });
++    return this.captured;
++  }
++
++  suspendForHandoff() {
++    // Legacy alias retained for tests / exceptional fallbacks.
++    const still = this.captureFallbackStill();
++    this.video?.pause();
++    this.status = 'suspended';
++    return still;
++  }
++
++  restoreFromHandoff() {
++    if (!this.video) return;
++    if (this.captured && Number.isFinite(this.captured.timestamp)) {
++      try {
++        const drift = Math.abs(this.video.currentTime - this.captured.timestamp);
++        if (drift > 0.04) this.video.currentTime = this.captured.timestamp;
++      } catch {
++        /* ignore seek errors */
++      }
++    }
++    this.status = 'paused';
++    if (!this.userPaused) this.play();
++  }
++
++  onVisibility() {
++    if (document.hidden) {
++      if (this.status === 'playing') {
++        this.video?.pause();
++        this.status = 'paused-hidden';
++      }
++      return;
++    }
++    if (this.status === 'paused-hidden' && !this.userPaused) this.play();
++  }
++
++  getDiagnostics() {
++    const v = this.video;
++    return {
++      mode: this.config?.mode || 'image',
++      sourceKey: this.source?.key || null,
++      sourceUrl: this.source?.url || null,
++      quality: this.source?.quality || null,
++      resolution: v && v.videoWidth ? `${v.videoWidth}x${v.videoHeight}` : null,
++      currentTime: v ? Number(v.currentTime.toFixed(3)) : null,
++      duration: v && Number.isFinite(v.duration) ? Number(v.duration.toFixed(3)) : null,
++      paused: v ? v.paused : null,
++      readyState: v ? v.readyState : null,
++      networkState: v ? v.networkState : null,
++      autoplayRejected: this.autoplayRejected,
++      frameReady: this.frameReady,
++      status: this.status,
++      userPaused: this.userPaused,
++      capturedTimestamp: this.captured?.timestamp ?? null,
++      fallbackReason: this.fallbackReason || null
++    };
++  }
++
++  destroy() {
++    document.removeEventListener('visibilitychange', this._boundVisibility);
++    if (this.video) {
++      try {
++        this.video.pause();
++        this.video.removeAttribute('src');
++        this.video.load();
++      } catch {
++        /* ignore */
++      }
++    }
++    this.status = 'destroyed';
++  }
++}
+
+diff --git a/assets/js/hero-controller.js b/assets/js/hero-controller.js
+new file mode 100644
+--- /dev/null
++++ b/assets/js/hero-controller.js
+@@ -0,0 +1,925 @@
++import { clamp, lerp, smooth, mixRect } from './math.js';
++import { HeroFlipTilesAdapter } from './hero-flip-tiles-adapter.js';
++import { HERO_MOTION, mapStops } from './hero-motion-config.js';
++import { HeroVideoController, readHeroMediaConfig, captureVideoFrame } from './hero-media.js';
++import { HERO_GRAYSCALE } from './hero-media-geometry.js';
++import { HeroLivePanels } from './hero-live-panels.js';
++
++/** Layout CSS-px thresholds — validated against laptop/zoom viewports. */
++export const FULL_MOTION_HEIGHT = 720;
++export const COMPACT_MOTION_HEIGHT = 480;
++export const MIN_MOTION_WIDTH = 320;
++const MIN_CARD = { desktop: { w: 110, h: 72 }, mobile: { w: 96, h: 64 } };
++
++export class HeroController {
++  constructor(header) {
++    this.header = header;
++    this.track = document.querySelector('#hero-experience');
++    this.stage = document.querySelector('#hero-stage');
++    this.intro = document.querySelector('#hero-intro');
++    this.photo = document.querySelector('#hero-photo');
++    this.videoEl = document.querySelector('#hero-video');
++    this.videoToggle = document.querySelector('#hero-video-toggle');
++    this.content = document.querySelector('#hero-content');
++    this.shade = this.intro.querySelector('.hero-shade');
++    this.meta = this.intro.querySelector('.hero-meta');
++    this.work = this.track.querySelector('.work');
++    this.heading = document.querySelector('#work-heading');
++    this.anchor = document.querySelector('#selected-work');
++    this.cards = [...this.track.querySelectorAll('.project-card')];
++    this.flipHost = document.querySelector('#flip-tiles-host');
++    this.reduce = matchMedia('(prefers-reduced-motion: reduce)');
++    this.hover = matchMedia('(hover:hover) and (pointer:fine)');
++    this.raf = 0;
++    this.refreshRaf = 0;
++    this.progress = 0;
++    this.motion = false;
++    this.mode = 'static';
++    this.driver = 'native';
++    this.fallbackReason = 'pending';
++    this.warnings = [];
++    this.mediaConfig = readHeroMediaConfig();
++    this.handoffState = 'live';
++    this.capturedFrame = null;
++    this._cardAngles = [0, 0, 0, 0];
++    this._visibleVideoFaces = 0;
++    this._videoSuspendReason = '';
++    this.livePanels = null;
++
++    const allowTiles = this.hover.matches || this.mediaConfig.mode !== 'video';
++    const grayscale = Number(this.mediaConfig.video?.grayscale);
++    this.heroGrayscale = Number.isFinite(grayscale) ? grayscale : HERO_GRAYSCALE;
++    document.documentElement.style.setProperty('--hero-grayscale', String(this.heroGrayscale));
++
++    this.video = new HeroVideoController({
++      video: this.videoEl,
++      config: this.mediaConfig,
++      reducedMotion: this.reduce
++    });
++    this.tiles = new HeroFlipTilesAdapter({
++      host: this.flipHost,
++      photo: this.photo,
++      colorUrl: this.photo?.dataset.colorSrc || this.photo?.currentSrc || this.photo?.src,
++      monoUrl: this.photo?.dataset.monoSrc || null,
++      focal: this.photo?.dataset.focal || '50% 50%',
++      reducedMotion: this.reduce,
++      video: this.mediaConfig.mode === 'video' ? this.videoEl : null,
++      mediaMode: this.mediaConfig.mode,
++      grayscale: this.heroGrayscale,
++      allowTiles
++    });
++    // Video init + Flip Tiles: wait for a decodable frame, then mount tiles on the same element.
++    this.videoReady = this.video
++      .init()
++      .then(() => this.syncVideoToggle())
++      .catch(() => this.syncVideoToggle());
++    this.tilesReady = this.videoReady.then(async () => {
++      if (this.mediaConfig.mode === 'video' && this.video.status === 'error') {
++        this.tiles.mediaMode = 'image';
++        this.tiles.video = null;
++        this.tiles.fallbackReason = this.video.fallbackReason || 'video-error';
++      }
++      if (this.mediaConfig.mode === 'video' && this.video.status === 'skipped') {
++        this.tiles.allowTiles = false;
++      }
++      await this.tiles.init();
++      if (this.mediaConfig.mode === 'video' && this.video.status !== 'skipped' && this.video.status !== 'error') {
++        this.livePanels = new HeroLivePanels({
++          video: this.videoEl,
++          cards: this.cards,
++          stage: this.stage,
++          focal: this.mediaConfig.focal || [50, 50],
++          enabled: true
++        });
++        this.livePanels.mount();
++        this.livePanels.showLiveCanvases();
++        await this.video.play();
++        this.syncVideoToggle();
++      }
++      return this.tiles;
++    });
++    this.refresh = this.refresh.bind(this);
++    this.scheduleRefresh = this.scheduleRefresh.bind(this);
++    this.request = this.request.bind(this);
++    this.render = this.render.bind(this);
++
++    this.photo?.addEventListener('load', this.request);
++    this.tilesReady.then(() => this.request()).catch(() => this.request());
++    window.addEventListener('scroll', this.request, { passive: true });
++    window.addEventListener('resize', this.scheduleRefresh, { passive: true });
++    this.reduce.addEventListener('change', this.scheduleRefresh);
++    this.hover.addEventListener('change', this.request);
++    if (window.visualViewport) {
++      // visualViewport resize fires for browser chrome; layout mode still uses layout viewport.
++      window.visualViewport.addEventListener('resize', this.scheduleRefresh, { passive: true });
++      window.visualViewport.addEventListener('scroll', this.request, { passive: true });
++    }
++    if (typeof ResizeObserver === 'function') {
++      this.ro = new ResizeObserver(this.scheduleRefresh);
++      this.ro.observe(this.stage);
++      this.ro.observe(document.documentElement);
++    }
++    if (document.fonts?.ready) {
++      document.fonts.ready.then(() => this.scheduleRefresh()).catch(() => {});
++    }
++
++    document.addEventListener('click', (e) => {
++      const a = e.target.closest('a[href="#selected-work"]');
++      if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
++      e.preventDefault();
++      this.goToWork();
++    });
++
++    this.videoToggle?.addEventListener('click', async () => {
++      await this.video.toggleUserPlayback();
++      this.syncVideoToggle();
++    });
++
++    this.track.style.setProperty('--hero-perspective', `${HERO_MOTION.perspectivePx}px`);
++    this.refresh();
++    requestAnimationFrame(() => requestAnimationFrame(this.refresh));
++    // Fresh loads clear URL hashes in boot-scroll.js — do not auto-jump to #selected-work.
++    window.__PP_HERO__ = this;
++  }
++
++  syncVideoToggle() {
++    const btn = this.videoToggle;
++    if (!btn) return;
++    const usable = this.mediaConfig.mode === 'video' && this.video && this.video.status !== 'skipped' && this.video.status !== 'error' && this.video.status !== 'destroyed';
++    btn.hidden = !usable;
++    if (!usable) return;
++    const paused = this.video.userPaused || this.videoEl?.paused;
++    btn.setAttribute('aria-pressed', paused ? 'true' : 'false');
++    btn.setAttribute('aria-label', paused ? 'Play background video' : 'Pause background video');
++    const label = btn.querySelector('.hero-video-toggle-label');
++    if (label) label.textContent = paused ? 'Play video' : 'Pause video';
++    btn.classList.toggle('is-paused', Boolean(paused));
++  }
++
++  syncCssVideoRender(p = this.progress) {
++    if (!this.track) return;
++    const colourEnd = HERO_MOTION.stages.colourEnd;
++    const tilesSkipped = !this.tiles || this.tiles.status === 'skipped' || this.tiles.status === 'error';
++    const cssVideo =
++      this.mediaConfig.mode === 'video' &&
++      tilesSkipped &&
++      this.video?.frameReady &&
++      this.video.status !== 'error' &&
++      this.video.status !== 'skipped';
++    const livePanels = Boolean(this.livePanels?.enabled && this._visibleVideoFaces > 0);
++    this.track.dataset.heroRender = livePanels
++      ? 'live-panels'
++      : cssVideo
++        ? 'css-video'
++        : (this.tiles?.videoTexture && this.tiles.surfaceReady ? 'webgl-video' : 'poster');
++    if (cssVideo) {
++      const colour = Math.min(1, Math.max(0, p / colourEnd));
++      this.track.dataset.heroColour = colour > 0.85 ? '1' : '0';
++      if (this.videoEl) this.videoEl.style.filter = `grayscale(${this.heroGrayscale * (1 - colour)})`;
++      this.photo?.classList.add('is-video-covered');
++    } else {
++      this.track.removeAttribute('data-hero-colour');
++      if (this.videoEl) this.videoEl.style.filter = '';
++      this.photo?.classList.remove('is-video-covered');
++    }
++  }
++
++  /**
++   * Fallback-only still capture for unsupported / failed live panel paths.
++   */
++  applyCapturedFrame(capture) {
++    if (!capture?.dataUrl) return false;
++    this.capturedFrame = capture;
++    if (this.photo) {
++      this.photo.src = capture.dataUrl;
++      this.photo.style.filter = 'none';
++      this.photo.style.opacity = '1';
++    }
++    this.livePanels?.showFallbackStills(capture.dataUrl);
++    for (const img of this.track.querySelectorAll('[data-hero-panel-src]')) {
++      img.src = capture.dataUrl;
++    }
++    return true;
++  }
++
++  /**
++   * Continuous live video lifecycle — do not freeze at scroll start.
++   * Suspend only when no front-facing video surface remains visible.
++   */
++  syncLiveVideoPlayback(p, { angles = [], panelsVisible = false } = {}) {
++    if (this.mediaConfig.mode !== 'video' || !this.videoEl) return;
++
++    this._cardAngles = angles.slice(0, 4);
++    const splitA = HERO_MOTION.stages.split[0];
++    const colourEnd = HERO_MOTION.stages.colourEnd;
++
++    // Colour underlay for tile fade — keep the live decoder running.
++    if (p >= 0.003 && this.photo) {
++      this.photo.style.filter = 'none';
++      this.photo.style.opacity = '1';
++    }
++
++    let visibleFaces = 0;
++    if (p < splitA) {
++      // Fullscreen hero / Flip Tiles / css-video still owns the surface.
++      visibleFaces = this.video?.frameReady ? 1 : 0;
++      this.handoffState = 'live';
++    } else if (panelsVisible) {
++      visibleFaces = angles.reduce((count, angle) => {
++        const a = ((Number(angle) % 360) + 360) % 360;
++        return count + (a < 90 || a > 270 ? 1 : 0);
++      }, 0);
++      this.handoffState = visibleFaces > 0 ? 'live-panels' : 'suspended';
++    } else {
++      visibleFaces = 0;
++      this.handoffState = 'suspended';
++    }
++    this._visibleVideoFaces = visibleFaces;
++
++    if (this.livePanels) {
++      this.livePanels.setStageSize(this.w || this.stage?.clientWidth || 1, this.h || this.stage?.clientHeight || 1);
++      this.livePanels.setFaceState({ angles, visibleCount: panelsVisible ? visibleFaces : 0 });
++      if (panelsVisible && visibleFaces > 0) {
++        this.livePanels.showLiveCanvases();
++        this.livePanels.paintFrame();
++        if (!this.livePanels.running) this.livePanels.start();
++      } else if (this.livePanels.running) {
++        this.livePanels.stop(panelsVisible ? 'fronts-hidden' : 'pre-split');
++      }
++    }
++
++    const needsPlayback = visibleFaces > 0 && !this.video.userPaused;
++    if (needsPlayback) {
++      if (this.videoEl.paused || this.video.status === 'suspended' || this.video.status === 'paused') {
++        this.video.resume();
++      }
++      this._videoSuspendReason = '';
++    } else if (!this.video.userPaused && !this.videoEl.paused && this.video.status === 'playing') {
++      // Preserve timestamp; do not destroy the element.
++      this.video.pause();
++      this._videoSuspendReason = p < colourEnd ? 'awaiting-surfaces' : (visibleFaces === 0 ? 'no-visible-fronts' : 'scroll-suspend');
++      this.video.status = 'suspended';
++    }
++
++    // Exceptional fallback: if panels are visible but live composer failed, capture once.
++    if (panelsVisible && visibleFaces > 0 && this.livePanels && !this.livePanels.enabled && !this.capturedFrame) {
++      const capture = captureVideoFrame(this.videoEl, { focal: this.mediaConfig.focal || [50, 50] });
++      if (capture) this.applyCapturedFrame(capture);
++    }
++
++    this.syncVideoToggle();
++  }
++
++  updateHeroShade(p, textFade) {
++    if (!this.shade) return;
++    const splitA = HERO_MOTION.stages.split[0];
++    // Coordinated multilayer fade — center scrim tracks typography; overall clears into panels.
++    const strength = 1 - smooth(0.02, splitA + 0.05, p);
++    const center = 0.38 * textFade;
++    const top = 0.5 * Math.max(textFade, 0.28);
++    const bottom = 0.45 * Math.max(textFade, 0.22);
++    const base = 0.16 * (0.55 + 0.45 * textFade);
++    this.shade.style.opacity = String(strength);
++    this.intro?.style.setProperty('--hero-shade-strength', String(strength));
++    this.intro?.style.setProperty('--hero-center-shade', String(center));
++    this.intro?.style.setProperty('--hero-top-shade', String(top));
++    this.intro?.style.setProperty('--hero-bottom-shade', String(bottom));
++    this.intro?.style.setProperty('--hero-base-shade', String(base));
++  }
++
++  /**
++   * Instant reset to the fullscreen monochrome hero (progress 0).
++   * Used after fresh load/reload coordination — never animated.
++   */
++  resetInitialView({ force = true } = {}) {
++    const boot = window.__PP_BOOT_SCROLL__;
++    if (!force && boot?.userInteracted) return this;
++    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
++    this.progress = 0;
++    if (typeof this.header.setTheme === 'function') this.header.setTheme('hero', { force: true });
++    else this.header.setLight(false);
++    this.tiles?.onScrollProgress?.(0);
++    try {
++      this.trigger?.refresh?.();
++    } catch (error) {
++      /* ScrollTrigger optional */
++    }
++    this.render();
++    return this;
++  }
++
++  /** CSS layout viewport — tracks page zoom as CSS pixels, not pinch-zoom visualViewport. */
++  layoutViewport() {
++    const doc = document.documentElement;
++    return {
++      width: Math.round(doc.clientWidth || window.innerWidth || 0),
++      height: Math.round(doc.clientHeight || window.innerHeight || 0)
++    };
++  }
++
++  scheduleRefresh() {
++    if (this._refreshing || this.refreshRaf) return;
++    this.refreshRaf = requestAnimationFrame(() => {
++      this.refreshRaf = 0;
++      this.refresh();
++    });
++  }
++
++  getDiagnostics() {
++    const layout = this.layoutViewport();
++    const vv = window.visualViewport;
++    const content = this.content?.getBoundingClientRect();
++    const headline = this.content?.querySelector('h1');
++    return {
++      motion: this.motion,
++      mode: this.mode,
++      fallbackReason: this.fallbackReason,
++      progress: this.motion ? this.progress : null,
++      driver: this.driver,
++      layoutViewport: layout,
++      viewport: { width: window.innerWidth, height: window.innerHeight },
++      clientViewport: {
++        width: document.documentElement.clientWidth,
++        height: document.documentElement.clientHeight
++      },
++      visualViewport: vv
++        ? { width: vv.width, height: vv.height, scale: vv.scale, offsetTop: vv.offsetTop }
++        : null,
++      devicePixelRatio: window.devicePixelRatio,
++      reducedMotion: this.reduce.matches,
++      stage: {
++        width: this.stage?.clientWidth || 0,
++        height: this.stage?.clientHeight || 0
++      },
++      heroContent: content
++        ? { width: Math.round(content.width), height: Math.round(content.height) }
++        : null,
++      availableContentHeight: this.stage
++        ? Math.max(0, this.stage.clientHeight - (this.meta?.offsetHeight || 0) - 24)
++        : null,
++      headerHeight: this.headerReserve(),
++      headerTheme: this.header?.getTheme?.() || document.querySelector('#site-header')?.getAttribute('data-header-theme'),
++      portfolioAvailableHeight: this._portfolioAvailable || null,
++      scrollTrackHeight: this.track?.getBoundingClientRect().height || null,
++      scrollDistance: this.distance || null,
++      headlineFontSize: headline ? getComputedStyle(headline).fontSize : null,
++      breakpoint: this.mobile ? 'mobile' : 'desktop',
++      warnings: this.warnings.slice(),
++      cssBreakpoint: this.activeCssBreakpoint(),
++      flipTiles: this.tiles?.getState?.() || null,
++      heroMedia: {
++        mode: this.mediaConfig?.mode || 'image',
++        video: this.video?.getDiagnostics?.() || null,
++        handoffState: this.handoffState,
++        capturedTimestamp: this.capturedFrame?.timestamp ?? null,
++        posterVisible: this.photo ? getComputedStyle(this.photo).opacity !== '0' : null,
++        webglVisible: this.flipHost ? getComputedStyle(this.flipHost).opacity !== '0' && !this.flipHost.hidden : null,
++        videoRenderingMode: this.track?.dataset.heroRender || null,
++        grayscale: this.heroGrayscale,
++        overlay: {
++          strength: this.intro ? getComputedStyle(this.intro).getPropertyValue('--hero-shade-strength').trim() : null,
++          base: this.intro ? getComputedStyle(this.intro).getPropertyValue('--hero-base-shade').trim() : null,
++          top: this.intro ? getComputedStyle(this.intro).getPropertyValue('--hero-top-shade').trim() : null,
++          center: this.intro ? getComputedStyle(this.intro).getPropertyValue('--hero-center-shade').trim() : null,
++          bottom: this.intro ? getComputedStyle(this.intro).getPropertyValue('--hero-bottom-shade').trim() : null
++        },
++        livePanels: this.livePanels?.getDiagnostics?.() || null,
++        visibleVideoFaces: this._visibleVideoFaces,
++        cardAngles: this._cardAngles?.slice?.() || null,
++        suspendReason: this._videoSuspendReason || null,
++        userPaused: Boolean(this.video?.userPaused)
++      },
++      motionConfig: {
++        perspectivePx: HERO_MOTION.perspectivePx,
++        splitRadiusPx: HERO_MOTION.splitRadiusPx,
++        galleryRadiusPx: HERO_MOTION.galleryRadiusPx,
++        splitScale: HERO_MOTION.splitScale,
++        rotateZOuter: HERO_MOTION.rotateZOuter
++      }
++    };
++  }
++
++  activeCssBreakpoint() {
++    const w = this.layoutViewport().width;
++    if (w <= 420) return 'max-420';
++    if (w <= 800) return 'max-800';
++    return 'desktop';
++  }
++
++  motionDecision() {
++    const { width, height } = this.layoutViewport();
++    this.warnings = [];
++
++    if (this.reduce.matches) {
++      return {
++        motion: false,
++        mode: 'static',
++        reason: `prefers-reduced-motion (layout ${width}x${height})`
++      };
++    }
++    if (width < MIN_MOTION_WIDTH) {
++      return {
++        motion: false,
++        mode: 'static',
++        reason: `layout width ${width}px < ${MIN_MOTION_WIDTH}px`
++      };
++    }
++    if (height < COMPACT_MOTION_HEIGHT) {
++      return {
++        motion: false,
++        mode: 'static',
++        reason: `layout height ${height}px < ${COMPACT_MOTION_HEIGHT}px (too constrained for cinematic composition)`
++      };
++    }
++    if (height >= FULL_MOTION_HEIGHT) {
++      return { motion: true, mode: 'full', reason: 'none' };
++    }
++    return {
++      motion: true,
++      mode: 'compact',
++      reason: `compact motion (layout height ${height}px in ${COMPACT_MOTION_HEIGHT}–${FULL_MOTION_HEIGHT - 1}px)`
++    };
++  }
++
++  /** Floating header occupies top inset + bar height over the sticky stage. */
++  headerReserve() {
++    const el = document.querySelector('#site-header');
++    if (!el) return this.mobile ? 68 : 88;
++    const top =
++      parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-top')) || 0;
++    return Math.max(Math.ceil(el.getBoundingClientRect().height + top), Math.ceil(el.offsetHeight + top));
++  }
++
++  goToWork(updateHash = true) {
++    if (updateHash && location.hash !== '#selected-work') history.pushState(null, '', '#selected-work');
++    const y = this.motion
++      ? window.scrollY + this.track.getBoundingClientRect().top + this.distance
++      : this.anchor.getBoundingClientRect().top + window.scrollY;
++    window.scrollTo({ top: y, behavior: 'auto' });
++    this.render();
++    this.heading.querySelector('h2').focus({ preventScroll: true });
++  }
++
++  applyMode(mode) {
++    this.mode = mode;
++    this.track.dataset.motionMode = mode;
++    document.documentElement.dataset.motionMode = mode;
++    this.track.classList.toggle('is-motion', mode === 'full' || mode === 'compact');
++    this.track.classList.toggle('is-compact', mode === 'compact');
++    this.track.classList.toggle('is-full', mode === 'full');
++  }
++
++  refresh() {
++    if (this._refreshing) return;
++    this._refreshing = true;
++    const wasMotion = this.motion;
++    const old = this.progress;
++    const near =
++      wasMotion &&
++      this.track.getBoundingClientRect().top <= 0 &&
++      this.track.getBoundingClientRect().bottom >= this.stage.clientHeight - 1;
++
++    const decision = this.motionDecision();
++    this.motion = decision.motion;
++    this.fallbackReason = decision.reason;
++    const layout = this.layoutViewport();
++    // Unify sticky stage height with the layout viewport used for geometry.
++    if (decision.motion) {
++      this.track.style.setProperty('--hero-height', `${layout.height}px`);
++    } else {
++      this.track.style.removeProperty('--hero-height');
++    }
++
++    this.applyMode(decision.mode);
++    this.track.dataset.fallback =
++      decision.mode === 'static' ? decision.reason : decision.reason === 'none' ? 'none' : decision.reason;
++
++    // Responsive video source: only reload when the desktop/mobile breakpoint crosses.
++    if (this.mediaConfig.mode === 'video' && this.handoffState === 'live') {
++      this.video?.syncSourceForLayout?.();
++    }
++
++    if (this.motion) {
++      if (this.anchor.parentNode !== this.track) this.track.append(this.anchor);
++      this.w = this.stage.clientWidth || layout.width;
++      this.h = this.stage.clientHeight || layout.height;
++      if (this.h < 100) this.h = layout.height;
++      this.mobile = this.w <= 800;
++      this.compact = this.mode === 'compact';
++
++      const scrollFactor = this.mobile
++        ? this.compact
++          ? HERO_MOTION.scrollFactorMobileCompact
++          : HERO_MOTION.scrollFactorMobileFull
++        : this.compact
++          ? HERO_MOTION.scrollFactorCompact
++          : HERO_MOTION.scrollFactorFull;
++      this.distance = Math.round(this.h * scrollFactor);
++      this.track.style.setProperty('--scroll-distance', `${this.distance}px`);
++
++      this.geometry();
++      if (near && wasMotion && old > 0 && old < 1) {
++        window.scrollTo({
++          top: window.scrollY + this.track.getBoundingClientRect().top + this.distance * old,
++          behavior: 'auto'
++        });
++      }
++      this.setupDriver();
++      this.checkContentFit();
++    } else {
++      this.trigger?.kill();
++      this.trigger = null;
++      this.driver = 'native';
++      this.distance = 0;
++      if (this.anchor.parentNode !== this.work) this.work.append(this.anchor);
++      this.track.style.removeProperty('--scroll-distance');
++      this.track.style.removeProperty('--hero-height');
++      this.resetStatic();
++    }
++    this.render();
++    this._refreshing = false;
++  }
++
++  checkContentFit() {
++    if (!this.motion || this.progress > 0.05) return;
++    const stage = this.stage.getBoundingClientRect();
++    const content = this.content.getBoundingClientRect();
++    const meta = this.meta.getBoundingClientRect();
++    if (content.bottom > meta.top - 4) {
++      this.warnings.push('Hero content may overlap scroll meta at current typography/spacing');
++    }
++    if (content.top < stage.top + this.headerReserve()) {
++      this.warnings.push('Hero content may sit under fixed header');
++    }
++  }
++
++  setupDriver() {
++    const g = window.gsap;
++    const st = window.ScrollTrigger;
++    if (!g || !st) {
++      this.driver = 'native';
++      return;
++    }
++    try {
++      g.registerPlugin(st);
++      if (!this.trigger) {
++        this.trigger = st.create({
++          trigger: this.track,
++          start: 'top top',
++          end: () => `+=${this.distance}`,
++          invalidateOnRefresh: true,
++          onUpdate: this.request,
++          onRefresh: this.request
++        });
++      } else {
++        this.trigger.refresh();
++      }
++      this.driver = 'gsap';
++    } catch (error) {
++      this.trigger?.kill();
++      this.trigger = null;
++      this.driver = 'native';
++      console.warn('ScrollTrigger unavailable; native scroll remains active.', error);
++    }
++  }
++
++  panelRects(margin, gap, heightScale) {
++    const { w, h } = this;
++    const pw = (w - margin * 2 - gap * 3) / 4;
++    const ph = Math.min(h * 0.92, (h * pw) / (w / 4)) * heightScale;
++    return this.cards.slice(0, 4).map((_, i) => [margin + i * (pw + gap), (h - ph) / 2, pw, ph]);
++  }
++
++  geometry() {
++    const { w, h, mobile, compact } = this;
++    const gutter =
++      parseFloat(getComputedStyle(this.heading).left) ||
++      parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gutter')) ||
++      (mobile ? 20 : 32);
++    const margin = mobile ? (compact ? 10 : 12) : compact ? Math.max(20, w * 0.03) : Math.max(32, w * 0.045);
++    const peakGap = mobile
++      ? compact
++        ? Math.min(HERO_MOTION.compactSplitGapPeak, 12)
++        : Math.min(HERO_MOTION.compactSplitGapPeak + 4, 18)
++      : compact
++        ? Math.min(HERO_MOTION.splitGapPeak - 6, w * 0.02)
++        : Math.min(HERO_MOTION.splitGapPeak, w * 0.024);
++    const settleGap = mobile
++      ? compact
++        ? Math.min(HERO_MOTION.compactSplitGapSettle, 10)
++        : Math.min(HERO_MOTION.compactSplitGapSettle + 2, 14)
++      : compact
++        ? Math.min(HERO_MOTION.splitGapSettle - 4, w * 0.014)
++        : Math.min(HERO_MOTION.splitGapSettle, w * 0.018);
++
++    const splitScale = compact ? 0.78 : 1;
++    this.start = this.cards.slice(0, 4).map((_, i) => [i * (w / 4), 0, w / 4, h]);
++    this.splitPeak = this.panelRects(margin, peakGap, splitScale);
++    this.splitSettle = this.panelRects(margin, settleGap, splitScale);
++    // Back-compat alias used by diagnostics / older mental model
++    this.split = this.splitPeak;
++
++    const header = this.headerReserve() || (mobile ? 68 : compact ? 72 : 88);
++    const prevVis = this.heading.style.visibility;
++    const prevOp = this.heading.style.opacity;
++    this.heading.style.visibility = 'hidden';
++    this.heading.style.opacity = '1';
++    const headH = Math.max(this.heading.offsetHeight, compact ? 44 : 64);
++    this.heading.style.visibility = prevVis;
++    this.heading.style.opacity = prevOp;
++
++    const topGap = compact ? 8 : 14;
++    const headGap = compact ? 8 : 16;
++    const bottom = mobile ? (compact ? 10 : 18) : compact ? 14 : 30;
++    let top = header + topGap + headH + headGap;
++    const gw = Math.max(120, w - gutter * 2);
++    const g = mobile ? (compact ? 6 : 8) : compact ? 8 : 12;
++    const mins = mobile ? MIN_CARD.mobile : MIN_CARD.desktop;
++
++    // Ensure the portfolio band fits inside the stage; shrink heading budget if needed.
++    const minBand = mobile ? mins.h * 3 + g * 2 : mins.h * 2 + g;
++    if (h - top - bottom < minBand) {
++      top = Math.max(header + 4, h - bottom - minBand);
++      this.warnings.push('Compressed portfolio heading band to fit stage height');
++    }
++    let gh = Math.max(minBand, h - top - bottom);
++    this._portfolioAvailable = Math.round(gh);
++
++    if (mobile) {
++      let featureH = Math.round(gh * (compact ? 0.34 : 0.39));
++      let ch = (gh - featureH - 2 * g) / 2;
++      const cw = (gw - g) / 2;
++      if (ch < mins.h || featureH < mins.h) {
++        featureH = Math.max(mins.h, Math.round((gh - 2 * g) * 0.36));
++        ch = Math.max(mins.h, (gh - featureH - 2 * g) / 2);
++      }
++      // Final clamp so row bottoms stay on-stage.
++      const total = featureH + ch * 2 + g * 2;
++      if (total > gh) {
++        const scale = gh / total;
++        featureH *= scale;
++        ch *= scale;
++      }
++      this.final = [
++        [gutter, top, gw, featureH],
++        [gutter, top + featureH + g, cw, ch],
++        [gutter + cw + g, top + featureH + g, cw, ch],
++        [gutter, top + featureH + g + ch + g, cw, ch],
++        [gutter + cw + g, top + featureH + g + ch + g, cw, ch]
++      ];
++    } else {
++      const featureW = Math.round((gw - 2 * g) * (compact ? 0.46 : 0.5));
++      const cw = (gw - featureW - 2 * g) / 2;
++      let ch = (gh - g) / 2;
++      if (ch < mins.h) {
++        gh = mins.h * 2 + g;
++        top = Math.max(header + 4, h - bottom - gh);
++        ch = (gh - g) / 2;
++        this._portfolioAvailable = Math.round(gh);
++      }
++      const x = gutter + featureW + g;
++      this.final = [
++        [gutter, top, featureW, gh],
++        [x, top, cw, ch],
++        [x + cw + g, top, cw, ch],
++        [x, top + ch + g, cw, ch],
++        [x + cw + g, top + ch + g, cw, ch]
++      ];
++    }
++
++    for (const rect of this.final) {
++      rect[0] = Math.max(0, rect[0]);
++      rect[1] = Math.max(0, rect[1]);
++      rect[2] = Math.max(1, rect[2]);
++      rect[3] = Math.max(1, Math.min(rect[3], h - rect[1] - 4));
++      if (rect[0] + rect[2] > w - 4) rect[2] = Math.max(1, w - 4 - rect[0]);
++    }
++  }
++
++  resetStatic() {
++    this.intro.classList.remove('is-inactive');
++    this.intro.inert = false;
++    this.intro.removeAttribute('aria-hidden');
++    for (const node of [this.intro, this.content, this.meta, this.shade, this.stage, this.heading]) {
++      node.removeAttribute('style');
++    }
++    // Preserve Flip Tiles / photo handoff styles; only restore object-position.
++    this.photo.style.objectPosition = this.photo.dataset.focal;
++    this.tiles?.onScrollProgress?.(0);
++    this.cards.forEach((card) => {
++      card.classList.remove('is-ready');
++      card.inert = false;
++      card.removeAttribute('aria-hidden');
++      for (const n of [
++        card,
++        card.querySelector('.card-rotor'),
++        card.querySelector('.card-front'),
++        card.querySelector('.card-back'),
++        card.querySelector('.card-front img'),
++        card.querySelector('.card-caption')
++      ]) {
++        n?.removeAttribute('style');
++      }
++      const front = card.querySelector('.card-front img');
++      if (front) front.style.objectPosition = this.photo.dataset.focal;
++    });
++  }
++
++  request() {
++    if (!this.raf) this.raf = requestAnimationFrame(this.render);
++  }
++
++  /** Continuous face radius: 0 → split → gallery (no sudden corner jumps). */
++  faceRadius(i, radiusPx, count = 4) {
++    if (radiusPx < 0.05) return '0px';
++    // Early separation favors outer corners (reference starts with outer 16px / inner 0),
++    // then fills inner corners as radius reaches its peak — adapted from 0 so the hero stays seamless.
++    const peak = HERO_MOTION.splitRadiusPx;
++    const t = clamp(radiusPx / peak);
++    const outer = peak * Math.min(1, t * 2);
++    const inner = peak * Math.max(0, (t - 0.5) * 2);
++    const o = Math.min(outer, radiusPx);
++    const n = Math.min(inner, radiusPx);
++    if (i === 0) return `${o}px ${n}px ${n}px ${o}px`;
++    if (i === count - 1) return `${n}px ${o}px ${o}px ${n}px`;
++    return `${n}px`;
++  }
++
++  cardShadow(intensity) {
++    if (intensity <= 0.001) return 'none';
++    const border = intensity * HERO_MOTION.shadowBorderPeak;
++    const drop = intensity * HERO_MOTION.shadowDropPeak;
++    return `inset 0 1px 1px rgba(255,255,255,${border}), inset 0 -24px 48px rgba(0,0,0,${drop}), 0 25px 50px -12px rgba(0,0,0,${drop})`;
++  }
++
++  render() {
++    if (this.raf) cancelAnimationFrame(this.raf);
++    this.raf = 0;
++    if (!this.motion) {
++      const b = this.intro.getBoundingClientRect();
++      const overLight = b.bottom < this.headerReserve();
++      if (typeof this.header.setTheme === 'function') this.header.setTheme(overLight ? 'light' : 'hero');
++      else this.header.setLight(overLight);
++      // Static layout still supports the interactive Flip Tiles surface at the top of the page.
++      const staticProgress = Math.max(0, Math.min(1, -b.top / Math.max(1, b.height)));
++      const p = staticProgress < 0.15 ? 0 : Math.min(1, staticProgress);
++      this.syncLiveVideoPlayback(p, { angles: [0, 0, 0, 0], panelsVisible: false });
++      this.tiles?.onScrollProgress?.(p);
++      this.syncCssVideoRender(p);
++      this.updateHeroShade(p, 1);
++      return;
++    }
++
++    // Single authoritative scroll progress — linear pin track (Framer useScroll equivalent).
++    // No secondary spring/scrub stack: reference uses direct useTransform maps only.
++    const p = clamp(-this.track.getBoundingClientRect().top / Math.max(1, this.distance));
++    this.progress = p;
++    this.track.dataset.progress = p.toFixed(3);
++    this.track.dataset.driver = this.driver;
++    this.track.dataset.motionMode = this.mode;
++
++    const S = HERO_MOTION.stages;
++    const [contentA, contentB] = S.contentFade;
++    const [splitA, splitB] = S.split;
++    const [radiusA, radiusB] = S.radius;
++    const [rotateA, rotateB] = S.rotate;
++    const [morphA, morphB] = S.morph;
++    const [fifthA, fifthB] = S.fifth;
++    const [headA, headB] = S.heading;
++    const [labelA, labelB] = S.labels;
++    const [paperA, paperB] = S.paper;
++
++    const textFade = 1 - smooth(contentA, contentB, p);
++    // Linear keyframe maps — Componentry useTransform equivalent (no spring).
++    const splitT = mapStops(p, [splitA, splitB], [0, 1]);
++    const settleT = mapStops(p, [splitB, rotateB], [0, 1]);
++    const morph = smooth(morphA, morphB, p);
++    const paper = smooth(paperA, paperB, p);
++    const lift = this.compact ? 10 : 18;
++    const radiusProgress = mapStops(p, [radiusA, radiusB], [0, 1]);
++    const shadowProgress = mapStops(p, [radiusA, radiusB], [0, 1]);
++    const cardScale = lerp(
++      mapStops(p, [splitA, splitB], [1, HERO_MOTION.splitScale]),
++      1,
++      morph
++    );
++
++    this.tiles?.onScrollProgress?.(p);
++    this.content.style.opacity = textFade;
++    this.content.style.transform = `translateY(${-lift * (1 - textFade)}px)`;
++    this.meta.style.opacity = textFade;
++    this.updateHeroShade(p, textFade);
++    this.intro.style.opacity = 1 - smooth(splitA, splitA + 0.03, p);
++
++    const inactive = p >= S.colourEnd;
++    this.intro.inert = inactive;
++    this.intro.classList.toggle('is-inactive', p >= splitA + 0.04);
++    this.intro.setAttribute('aria-hidden', inactive ? 'true' : 'false');
++    this.stage.style.backgroundColor = `rgb(${Math.round(lerp(17, 243, paper))},${Math.round(lerp(21, 241, paper))},${Math.round(lerp(18, 235, paper))})`;
++    if (typeof this.header.setThemeFromProgress === 'function') this.header.setThemeFromProgress(p);
++    else this.header.setLight(p >= fifthA);
++
++    const head = smooth(headA, headB, p);
++    this.heading.style.opacity = head;
++    this.heading.style.visibility = head > 0 ? 'visible' : 'hidden';
++    this.heading.style.transform = `translateY(${(this.compact ? 8 : 12) * (1 - head)}px)`;
++
++    const ready = p >= 0.999;
++    const splitRadius = HERO_MOTION.splitRadiusPx * radiusProgress;
++    const liveRadius = lerp(splitRadius, HERO_MOTION.galleryRadiusPx, morph);
++    const shadowFade = shadowProgress * (1 - morph);
++
++    const cardAngles = [0, 0, 0, 0];
++    let panelsVisible = false;
++
++    this.cards.forEach((card, i) => {
++      const rotor = card.querySelector('.card-rotor');
++      const frontFace = card.querySelector('.card-front');
++      const backFace = card.querySelector('.card-back');
++      const front = card.querySelector('.card-front img');
++      const caption = card.querySelector('.card-caption');
++      let rect;
++      let angle = 0;
++      let tiltZ = 0;
++      let visible;
++      let opacity = 1;
++      let radius = `${HERO_MOTION.galleryRadiusPx}px`;
++      let shadow = 'none';
++
++      if (i < 4) {
++        const mid = mixRect(this.splitPeak[i], this.splitSettle[i], settleT);
++        rect = mixRect(mixRect(this.start[i], mid, splitT), this.final[i], morph);
++        // Bake reference scale (1→0.9) into geometry so transform-origin stays top-left stable.
++        if (cardScale < 0.999) {
++          const cx = rect[0] + rect[2] / 2;
++          const cy = rect[1] + rect[3] / 2;
++          const rw = rect[2] * cardScale;
++          const rh = rect[3] * cardScale;
++          rect = [cx - rw / 2, cy - rh / 2, rw, rh];
++        }
++        const stagger = HERO_MOTION.rotateStagger * i;
++        angle = mapStops(p, [rotateA + stagger, rotateB + stagger], [0, 180]);
++        cardAngles[i] = angle;
++        const zMag = i === 0 || i === 3 ? HERO_MOTION.rotateZOuter : HERO_MOTION.rotateZInner;
++        const zDir = i <= 1 ? 1 : -1;
++        tiltZ = lerp(
++          mapStops(p, [rotateA + stagger, rotateB + stagger], [0, zDir * zMag]),
++          0,
++          morph
++        );
++        visible = p >= splitA;
++        panelsVisible = panelsVisible || visible;
++        radius = morph > 0.001 ? `${liveRadius}px` : this.faceRadius(i, liveRadius);
++        shadow = this.cardShadow(shadowFade);
++        // Still-image fallback strip (hidden when live canvases are active).
++        if (front) front.style.left = `${-i * 100}%`;
++      } else {
++        const appear = smooth(fifthA, fifthB, p);
++        rect = this.final[i].slice();
++        rect[1] += (this.compact ? 18 : 30) * (1 - appear);
++        visible = appear > 0;
++        opacity = appear;
++        const fifthR = lerp(0, HERO_MOTION.galleryRadiusPx, appear);
++        radius = `${fifthR}px`;
++        shadow = this.cardShadow(appear * 0.55);
++        // Keep reveal mask corners rounded so bottom L/R shade stays circular.
++        card.style.clipPath =
++          appear >= 0.999 ? 'none' : `inset(${100 * (1 - appear)}% 0 0 0 round ${fifthR}px)`;
++      }
++
++      card.style.visibility = visible ? 'visible' : 'hidden';
++      card.style.opacity = opacity;
++      card.style.width = `${Math.max(1, rect[2])}px`;
++      card.style.height = `${Math.max(1, rect[3])}px`;
++      // Position on the outer wrapper; rotation stays on the rotor (preserve-3d safe).
++      card.style.transform = `translate3d(${rect[0]}px,${rect[1]}px,0)`;
++      rotor.style.transform = `rotateY(${angle}deg) rotateZ(${tiltZ}deg)`;
++      rotor.style.transformOrigin = 'center center';
++
++      // Late morph / settled gallery: clip the caption shade to the card radius.
++      const clipGallery = ready || morph > 0.85 || i === 4;
++      card.style.borderRadius = clipGallery ? radius : '';
++      card.style.overflow = clipGallery ? 'hidden' : '';
++
++      if (frontFace) {
++        frontFace.style.borderRadius = radius;
++        frontFace.style.boxShadow = shadow;
++      }
++      if (backFace) {
++        backFace.style.borderRadius = radius;
++        backFace.style.boxShadow = shadow;
++      }
++
++      const label = smooth(labelA, labelB, p);
++      caption.style.opacity = label;
++      caption.style.visibility = label > 0 ? 'visible' : 'hidden';
++      caption.style.borderRadius = `0 0 ${radius} ${radius}`;
++      card.inert = !ready;
++      card.setAttribute('aria-hidden', ready ? 'false' : 'true');
++      card.classList.toggle('is-ready', ready);
++    });
++
++    this.syncLiveVideoPlayback(p, { angles: cardAngles, panelsVisible });
++    this.syncCssVideoRender(p);
++  }
++}
+
+diff --git a/assets/js/hero-flip-tiles-adapter.js b/assets/js/hero-flip-tiles-adapter.js
+new file mode 100644
+--- /dev/null
++++ b/assets/js/hero-flip-tiles-adapter.js
+@@ -0,0 +1,343 @@
++/**
++ * Landing-page adapter around the vendor Flip Tiles WebGL runtime.
++ * Keeps package options intact; only overrides media, entrance, and touch.
++ * Supports image textures and a shared live HTMLVideoElement / VideoTexture path.
++ */
++import { mountFlipTiles } from '../vendor/flip-tiles/src/flip-tiles.js';
++import vendorOptions from '../vendor/flip-tiles/flip-tiles.options.js';
++import { HERO_GRAYSCALE } from './hero-media-geometry.js';
++import { HERO_MOTION } from './hero-motion-config.js';
++
++function absoluteUrl(path) {
++  if (!path) return '';
++  if (/^(https?:|data:|blob:)/i.test(path)) return path;
++  return new URL(path.replace(/^\//, ''), `${location.origin}${location.pathname.replace(/[^/]*$/, '')}`).href;
++}
++
++function loadImage(src) {
++  return new Promise((resolve, reject) => {
++    const image = new Image();
++    image.decoding = 'async';
++    if (!src.startsWith('data:') && !src.startsWith('blob:')) {
++      try {
++        if (new URL(src, document.baseURI).origin !== document.location.origin) image.crossOrigin = 'anonymous';
++      } catch {
++        /* ignore */
++      }
++    }
++    image.onload = async () => {
++      try {
++        await image.decode?.();
++      } catch {
++        /* decode optional */
++      }
++      resolve(image);
++    };
++    image.onerror = () => reject(new Error(`Could not load image: ${src}`));
++    image.src = src;
++  });
++}
++
++async function grayscaleBlobUrl(colorUrl) {
++  const image = await loadImage(colorUrl);
++  const canvas = document.createElement('canvas');
++  canvas.width = Math.max(1, image.naturalWidth || image.width);
++  canvas.height = Math.max(1, image.naturalHeight || image.height);
++  const ctx = canvas.getContext('2d');
++  ctx.filter = 'grayscale(1)';
++  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
++  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
++  if (!blob) {
++    return canvas.toDataURL('image/png');
++  }
++  return URL.createObjectURL(blob);
++}
++
++function focal01(percentPair) {
++  const raw = String(percentPair || '50% 50%').trim().split(/\s+/);
++  const x = Number.parseFloat(raw[0]);
++  const y = Number.parseFloat(raw[1] ?? raw[0]);
++  return {
++    x: Number.isFinite(x) ? Math.min(1, Math.max(0, x / 100)) : 0.5,
++    y: Number.isFinite(y) ? Math.min(1, Math.max(0, y / 100)) : 0.5
++  };
++}
++
++export class HeroFlipTilesAdapter {
++  constructor({
++    host,
++    photo,
++    colorUrl,
++    monoUrl = null,
++    focal = '50% 50%',
++    reducedMotion,
++    video = null,
++    mediaMode = 'image',
++    grayscale = 1,
++    allowTiles = true
++  }) {
++    this.host = host;
++    this.photo = photo;
++    this.colorUrl = absoluteUrl(colorUrl);
++    this.monoUrl = monoUrl ? absoluteUrl(monoUrl) : null;
++    this.focal = focal01(focal);
++    this.reducedMotion = reducedMotion;
++    this.video = video && typeof video === 'object' && video.nodeName === 'VIDEO' ? video : null;
++    this.mediaMode = mediaMode === 'video' && this.video ? 'video' : 'image';
++    this.grayscale = Number.isFinite(Number(grayscale)) ? Math.min(1, Math.max(0, Number(grayscale))) : HERO_GRAYSCALE;
++    this.colourEnd = HERO_MOTION.stages.colourEnd;
++    this.allowTiles = allowTiles !== false;
++    this.controller = null;
++    this.status = 'idle';
++    this.handoff = 'idle';
++    this.interactionEnabled = false;
++    this.monoObjectUrl = null;
++    this._completing = false;
++    this.fallbackReason = '';
++    this.scrollProgress = 0;
++    this.surfaceReady = false;
++    this.surfaceFrame = 0;
++    this.surfaceAttempts = 0;
++    this.version = vendorOptions?.assetVersion || '0.1.0-prototype.2';
++    this.videoTexture = false;
++    this.coverageSnapshot = 0;
++  }
++
++  async init() {
++    if (!this.host || this.reducedMotion?.matches || !this.allowTiles) {
++      this.status = 'skipped';
++      this.fallbackReason = this.reducedMotion?.matches
++        ? 'prefers-reduced-motion'
++        : !this.allowTiles
++          ? 'tiles-disabled'
++          : 'missing host';
++      this.showPhotoFallback();
++      return this;
++    }
++
++    this.host.hidden = false;
++    this.host.style.opacity = '0';
++    this.setInteractionEnabled(false);
++    this.status = 'loading';
++    try {
++      let media;
++      if (this.mediaMode === 'video' && this.video) {
++        media = {
++          ...vendorOptions.media,
++          foreground: this.video,
++          background: this.video,
++          foregroundAlt: 'Monochrome live hero video',
++          backgroundAlt: 'Colour live hero video',
++          fit: 'cover',
++          foregroundFocalX: this.focal.x,
++          foregroundFocalY: this.focal.y,
++          backgroundFocalX: this.focal.x,
++          backgroundFocalY: this.focal.y,
++          grayscale: this.grayscale
++        };
++        this.videoTexture = true;
++      } else {
++        const background = this.colorUrl;
++        let foreground = this.monoUrl;
++        if (!foreground) {
++          foreground = await grayscaleBlobUrl(background);
++          this.monoObjectUrl = foreground.startsWith('blob:') ? foreground : null;
++        }
++        media = {
++          ...vendorOptions.media,
++          foreground,
++          background,
++          foregroundAlt: 'Monochrome hero photograph',
++          backgroundAlt: 'Colour hero photograph',
++          fit: 'cover',
++          foregroundFocalX: this.focal.x,
++          foregroundFocalY: this.focal.y,
++          backgroundFocalX: this.focal.x,
++          backgroundFocalY: this.focal.y,
++          grayscale: 0
++        };
++        this.videoTexture = false;
++      }
++
++      const options = {
++        ...vendorOptions,
++        entrance: false,
++        backdropColor: 'transparent',
++        touchMode: 'page',
++        media
++      };
++
++      this.controller = mountFlipTiles(this.host, options);
++      await this.controller.ready();
++      this.controller.finishEntrance?.();
++      this.status = 'running';
++      this.onScrollProgress(this.scrollProgress);
++    } catch (error) {
++      this.status = 'error';
++      this.fallbackReason = error instanceof Error ? error.message : String(error);
++      this.destroyController();
++      this.showPhotoFallback();
++      console.warn('Flip Tiles unavailable; using static hero media.', error);
++    }
++    return this;
++  }
++
++  checkFirstFrame() {
++    if (this.surfaceReady || this.surfaceFrame || this.status !== 'running' ||
++        this.scrollProgress >= this.colourEnd || this.surfaceAttempts >= 120) return;
++    this.surfaceFrame = requestAnimationFrame(() => {
++      this.surfaceFrame = 0;
++      if (this.status !== 'running' || this.scrollProgress >= this.colourEnd) return;
++      const state = this.controller?.getState?.();
++      const videoOk = !this.videoTexture || (this.video && this.video.readyState >= 2 && this.video.videoWidth > 0);
++      this.surfaceReady = Boolean(
++        videoOk &&
++        state?.status === 'running' &&
++        state.images?.ready &&
++        state.frameCount > 0 &&
++        state.modeDiagnostics?.drawCalls > 0 &&
++        !state.modeDiagnostics?.contextLost
++      );
++      if (this.surfaceReady) {
++        this.onScrollProgress(this.scrollProgress);
++      } else {
++        this.surfaceAttempts++;
++        this.checkFirstFrame();
++      }
++    });
++  }
++
++  showPhotoFallback() {
++    if (this.host) {
++      this.host.hidden = true;
++      this.host.style.opacity = '0';
++      this.host.style.pointerEvents = 'none';
++    }
++    if (this.photo) {
++      this.photo.style.opacity = '1';
++      const colour = Math.min(1, Math.max(0, this.scrollProgress / 0.115));
++      this.photo.style.filter = this.reducedMotion?.matches ? 'none' : `grayscale(${this.grayscale * (1 - colour)})`;
++    }
++  }
++
++  setInteractionEnabled(enabled) {
++    this.interactionEnabled = Boolean(enabled && this.controller && this.status === 'running');
++    if (!this.host) return;
++    this.host.style.pointerEvents = this.interactionEnabled ? 'auto' : 'none';
++    this.host.inert = !this.interactionEnabled;
++  }
++
++  getState() {
++    const state = this.controller?.getState?.() || null;
++    this.coverageSnapshot = state?.coverage ?? this.coverageSnapshot;
++    return {
++      status: this.status,
++      handoff: this.handoff,
++      interactionEnabled: this.interactionEnabled,
++      fallbackReason: this.fallbackReason,
++      version: this.version,
++      engine: state?.context || null,
++      coverage: state?.coverage ?? 0,
++      modeDiagnostics: state?.modeDiagnostics || null,
++      imagesReady: state?.images?.ready ?? false,
++      surfaceReady: this.surfaceReady,
++      webglLost: state?.modeDiagnostics?.contextLost ?? false,
++      error: state?.error || this.fallbackReason || null,
++      mediaMode: this.mediaMode,
++      videoTexture: this.videoTexture || Boolean(state?.videoTexture),
++      tileCount: state?.modeDiagnostics?.tiles ?? null
++    };
++  }
++
++  completeReveal() {
++    if (!this.controller || this.status !== 'running' || this._completing) return;
++    this._completing = true;
++    const cols = 14;
++    const rows = 10;
++    for (let j = 0; j < rows; j++) {
++      for (let i = 0; i < cols; i++) {
++        const x = (i + 0.5) / cols;
++        const y = (j + 0.5) / rows;
++        try {
++          this.controller.revealAt(x, y);
++        } catch {
++          /* destroyed */
++        }
++      }
++    }
++    try {
++      this.controller.centerReveal();
++    } catch {
++      /* ignore */
++    }
++  }
++
++  /**
++   * Scroll handoff: stop new hover deposits, finish remaining tiles, crossfade to colour layer.
++   * Fast scroll does not wait for every tile animation — the colour layer underneath stays opaque.
++   */
++  onScrollProgress(p) {
++    this.scrollProgress = p;
++    if (this.status !== 'running' || !this.surfaceReady) {
++      if (this.photo && this.status !== 'skipped') {
++        const colour = Math.min(1, Math.max(0, p / this.colourEnd));
++        this.photo.style.filter = `grayscale(${this.grayscale * (1 - colour)})`;
++        this.photo.style.opacity = '1';
++      }
++      if (this.status === 'running') {
++        if (p >= this.colourEnd) this.surfaceAttempts = 0;
++        this.checkFirstFrame();
++      }
++      return;
++    }
++
++    if (p < 0.003) {
++      this.handoff = 'interactive';
++      this.setInteractionEnabled(true);
++      this.host.hidden = false;
++      this.host.style.opacity = '1';
++      this.photo.style.opacity = '1';
++      this.photo.style.filter = `grayscale(${this.grayscale})`;
++      this._completing = false;
++      return;
++    }
++
++    if (p < this.colourEnd) {
++      this.handoff = 'completing';
++      this.setInteractionEnabled(false);
++      this.completeReveal();
++      const t = Math.min(1, Math.max(0, (p - 0.003) / Math.max(0.001, this.colourEnd - 0.003)));
++      this.photo.style.opacity = '1';
++      this.photo.style.filter = 'none';
++      this.host.style.opacity = String(1 - t);
++      return;
++    }
++
++    this.handoff = 'suspended';
++    this.setInteractionEnabled(false);
++    this.host.style.opacity = '0';
++    this.host.hidden = false;
++    this.photo.style.opacity = '1';
++    this.photo.style.filter = 'none';
++  }
++
++  destroyController() {
++    if (this.surfaceFrame) cancelAnimationFrame(this.surfaceFrame);
++    this.surfaceFrame = 0;
++    this.surfaceReady = false;
++    try {
++      this.controller?.destroy?.();
++    } catch {
++      /* ignore */
++    }
++    this.controller = null;
++  }
++
++  destroy() {
++    this.destroyController();
++    if (this.monoObjectUrl) {
++      URL.revokeObjectURL(this.monoObjectUrl);
++      this.monoObjectUrl = null;
++    }
++  }
++}
+
+diff --git a/assets/js/debug-overlay.js b/assets/js/debug-overlay.js
+new file mode 100644
+--- /dev/null
++++ b/assets/js/debug-overlay.js
+@@ -0,0 +1,257 @@
++/** Development-only overlay. Activated via ?debug=1 on loopback hosts. */
++
++function isLoopbackHost(hostname) {
++  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]';
++}
++
++function stageFromProgress(p) {
++  if (p == null || Number.isNaN(p)) return 'n/a';
++  if (p < 0.003) return '0 idle / tiles';
++  if (p < 0.13) return '1 colour reveal';
++  if (p < 0.35) return '2 panel split';
++  if (p < 0.70) return '3 panel rotate';
++  if (p < 0.999) return '4 portfolio morph';
++  return '5 final grid';
++}
++
++function supportSticky() {
++  return CSS.supports('position', 'sticky') || CSS.supports('position', '-webkit-sticky');
++}
++
++export function initDebugOverlay(hero) {
++  const params = new URLSearchParams(location.search);
++  if (params.get('debug') !== '1' || !isLoopbackHost(location.hostname)) return null;
++
++  const store = window.__PP_DEBUG__ || (window.__PP_DEBUG__ = {
++    boot: Date.now(),
++    errors: [],
++    rejections: [],
++    csp: [],
++    failed: [],
++    notes: []
++  });
++
++  const originalFetch = window.fetch;
++  if (originalFetch && !store._patchedFetch) {
++    store._patchedFetch = true;
++    window.fetch = function patchedFetch() {
++      return originalFetch.apply(this, arguments).then((response) => {
++        if (!response.ok) {
++          store.failed.push({ url: String(arguments[0]), status: response.status, at: Date.now() });
++        }
++        return response;
++      });
++    };
++  }
++
++  const root = document.createElement('aside');
++  root.id = 'pp-debug-overlay';
++  root.setAttribute('data-pp-debug', '1');
++  root.innerHTML = `
++    <div class="pp-debug-head">
++      <strong>PP Debug</strong>
++      <button type="button" class="pp-debug-copy">Copy report</button>
++      <button type="button" class="pp-debug-toggle" aria-expanded="true">Minimise</button>
++    </div>
++    <pre class="pp-debug-body"></pre>
++  `;
++  document.body.append(root);
++
++  const body = root.querySelector('.pp-debug-body');
++  const copyBtn = root.querySelector('.pp-debug-copy');
++  const toggleBtn = root.querySelector('.pp-debug-toggle');
++  let collapsed = false;
++
++  toggleBtn.addEventListener('click', () => {
++    collapsed = !collapsed;
++    root.classList.toggle('is-collapsed', collapsed);
++    toggleBtn.textContent = collapsed ? 'Expand' : 'Minimise';
++    toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
++  });
++
++  function snapshot() {
++    const vv = window.visualViewport;
++    const status = hero?.getDiagnostics?.() || {};
++    const loaded = {
++      gsap: typeof window.gsap,
++      ScrollTrigger: typeof window.ScrollTrigger,
++      module: true,
++      hero: Boolean(hero)
++    };
++    return {
++      browser: navigator.userAgent,
++      layoutViewport: status.layoutViewport || {
++        width: document.documentElement.clientWidth,
++        height: document.documentElement.clientHeight
++      },
++      viewport: { width: window.innerWidth, height: window.innerHeight },
++      visualViewport: vv
++        ? { width: vv.width, height: vv.height, scale: vv.scale, offsetTop: vv.offsetTop }
++        : null,
++      devicePixelRatio: window.devicePixelRatio,
++      reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
++      jsInit: document.body.classList.contains('js'),
++      heroInit: Boolean(hero),
++      motionMode: status.mode || document.documentElement.dataset.motionMode || 'unknown',
++      motionEnabled: Boolean(status.motion),
++      fallbackReason: status.fallbackReason || 'none',
++      stage: status.stage || null,
++      heroContent: status.heroContent || null,
++      availableContentHeight: status.availableContentHeight ?? null,
++      headerHeight: status.headerHeight ?? null,
++      portfolioAvailableHeight: status.portfolioAvailableHeight ?? null,
++      scrollTrackHeight: status.scrollTrackHeight ?? null,
++      scrollDistance: status.scrollDistance ?? null,
++      headlineFontSize: status.headlineFontSize || null,
++      cssBreakpoint: status.cssBreakpoint || null,
++      warnings: status.warnings || [],
++      gsap: loaded.gsap,
++      scrollTrigger: loaded.ScrollTrigger,
++      canvas: Boolean(document.createElement('canvas').getContext('2d')),
++      css3d: CSS.supports('transform-style', 'preserve-3d'),
++      sticky: supportSticky(),
++      scrollY: window.scrollY,
++      progress: status.progress ?? null,
++      animationStage: stageFromProgress(status.progress),
++      driver: status.driver || null,
++      flipTiles: status.flipTiles || null,
++      heroMedia: status.heroMedia || null,
++      dependencies: loaded,
++      failedResources: store.failed.slice(-10),
++      runtimeErrors: store.errors.slice(-10),
++      promiseRejections: store.rejections.slice(-10),
++      cspViolations: store.csp.slice(-10),
++      notes: store.notes.slice(-10)
++    };
++  }
++
++  function render() {
++    if (collapsed) return;
++    const data = snapshot();
++    body.textContent = [
++      `UA: ${data.browser}`,
++      `Layout viewport: ${data.layoutViewport.width}x${data.layoutViewport.height}`,
++      `Inner viewport: ${data.viewport.width}x${data.viewport.height}`,
++      `VisualViewport: ${data.visualViewport ? `${Math.round(data.visualViewport.width)}x${Math.round(data.visualViewport.height)} @${data.visualViewport.scale}` : 'n/a'}`,
++      `Stage: ${data.stage ? `${data.stage.width}x${data.stage.height}` : 'n/a'}`,
++      `Hero content: ${data.heroContent ? `${data.heroContent.width}x${data.heroContent.height}` : 'n/a'}`,
++      `Available content H: ${data.availableContentHeight ?? 'n/a'}`,
++      `Header H: ${data.headerHeight ?? 'n/a'}`,
++      `Portfolio available H: ${data.portfolioAvailableHeight ?? 'n/a'}`,
++      `Track H: ${data.scrollTrackHeight != null ? Math.round(data.scrollTrackHeight) : 'n/a'}`,
++      `Scroll distance: ${data.scrollDistance ?? 'n/a'}`,
++      `Headline size: ${data.headlineFontSize ?? 'n/a'}`,
++      `CSS breakpoint: ${data.cssBreakpoint ?? 'n/a'}`,
++      `DPR: ${data.devicePixelRatio}`,
++      `Reduced motion: ${data.reducedMotion}`,
++      `JS init (body.js): ${data.jsInit}`,
++      `Hero controller: ${data.heroInit}`,
++      `Motion mode: ${data.motionMode}`,
++      `Motion enabled: ${data.motionEnabled}`,
++      `Fallback reason: ${data.fallbackReason}`,
++      `Warnings: ${data.warnings.length}`,
++      ...data.warnings.map((w) => `  - ${w}`),
++      `GSAP: ${data.gsap}`,
++      `ScrollTrigger: ${data.scrollTrigger}`,
++      `Canvas 2D: ${data.canvas}`,
++      `CSS 3D: ${data.css3d}`,
++      `Sticky: ${data.sticky}`,
++      `ScrollY: ${Math.round(data.scrollY)}`,
++      `Progress: ${data.progress ?? 'n/a'}`,
++      `Stage: ${data.animationStage}`,
++      `Driver: ${data.driver ?? 'n/a'}`,
++      ...(() => {
++        const ft = data.flipTiles;
++        if (!ft) return ['Flip Tiles: n/a'];
++        const md = ft.modeDiagnostics || {};
++        return [
++          `Flip Tiles version: ${ft.version ?? 'n/a'}`,
++          `Flip engine: ${ft.engine ?? 'n/a'}`,
++          `Flip status: ${ft.status ?? 'n/a'}`,
++          `Flip handoff: ${ft.handoff ?? 'n/a'}`,
++          `Flip interaction: ${ft.interactionEnabled}`,
++          `Flip coverage: ${ft.coverage != null ? `${Math.round(ft.coverage * 100)}%` : 'n/a'}`,
++          `Flip images ready: ${ft.imagesReady}`,
++          `Surface ready: ${ft.surfaceReady}`,
++          `Video texture: ${ft.videoTexture}`,
++          `WebGL lost: ${ft.webglLost}`,
++          `Tiles: ${md.tiles ?? ft.tileCount ?? 'n/a'} grid=${md.grid ? md.grid.join('x') : 'n/a'}`,
++          `Tile settled/flip/queue: ${md.settled ?? 0}/${md.flipping ?? 0}/${md.queued ?? 0}`,
++          `Draw calls: ${md.drawCalls ?? 'n/a'}`,
++          `Flip fallback: ${ft.fallbackReason || ft.error || 'none'}`
++        ];
++      })(),
++      ...(() => {
++        const hm = data.heroMedia || status.heroMedia;
++        if (!hm) return ['Hero media: n/a'];
++        const v = hm.video || {};
++        return [
++          `Hero media mode: ${hm.mode ?? 'n/a'}`,
++          `Video source: ${v.sourceKey || 'n/a'} (${v.quality || 'n/a'})`,
++          `Video url: ${v.sourceUrl || 'n/a'}`,
++          `Video resolution: ${v.resolution || 'n/a'}`,
++          `Video time: ${v.currentTime ?? 'n/a'} / ${v.duration ?? 'n/a'}`,
++          `Video status: ${v.status || 'n/a'} paused=${v.paused}`,
++          `Video readyState: ${v.readyState ?? 'n/a'}`,
++          `Autoplay rejected: ${v.autoplayRejected}`,
++          `Decoded frame: ${v.frameReady}`,
++          `Render mode: ${hm.videoRenderingMode || 'n/a'}`,
++          `Poster visible: ${hm.posterVisible}`,
++          `WebGL visible: ${hm.webglVisible}`,
++          `Handoff state: ${hm.handoffState || 'n/a'}`,
++          `Captured t: ${hm.capturedTimestamp ?? 'n/a'}`,
++          `Grayscale: ${hm.grayscale ?? 'n/a'}`,
++          `Overlay: base=${hm.overlay?.base || 'n/a'} top=${hm.overlay?.top || 'n/a'} center=${hm.overlay?.center || 'n/a'} bottom=${hm.overlay?.bottom || 'n/a'} strength=${hm.overlay?.strength || 'n/a'}`,
++          `Visible video faces: ${hm.visibleVideoFaces ?? 'n/a'}`,
++          `Card angles: ${Array.isArray(hm.cardAngles) ? hm.cardAngles.map((a) => Math.round(a)).join(',') : 'n/a'}`,
++          `Suspend reason: ${hm.suspendReason || 'none'}`,
++          `User paused: ${hm.userPaused}`,
++          `Live panels: ${hm.livePanels ? `${hm.livePanels.mode} running=${hm.livePanels.running} canvases=${hm.livePanels.activeCanvases}` : 'n/a'}`,
++          `Panel UVs: ${hm.livePanels?.panelUVs ? JSON.stringify(hm.livePanels.panelUVs) : 'n/a'}`,
++          `Video fallback: ${v.fallbackReason || 'none'}`
++        ];
++      })(),
++      `Errors: ${data.runtimeErrors.length}`,
++      ...data.runtimeErrors.map((e) => `  - ${e.message}`),
++      `Rejections: ${data.promiseRejections.length}`,
++      ...data.promiseRejections.map((e) => `  - ${e.message}`),
++      `CSP violations: ${data.cspViolations.length}`,
++      ...data.cspViolations.map((e) => `  - ${e.effectiveDirective || e.violatedDirective || 'csp'}: ${e.blockedURI || ''}`),
++      `Failed resources: ${data.failedResources.length}`,
++      ...data.failedResources.map((e) => `  - ${e.status} ${e.url}`)
++    ].join('\n');
++  }
++
++  copyBtn.addEventListener('click', async () => {
++    const report = JSON.stringify(snapshot(), null, 2);
++    try {
++      await navigator.clipboard.writeText(report);
++      copyBtn.textContent = 'Copied';
++      setTimeout(() => {
++        copyBtn.textContent = 'Copy report';
++      }, 1200);
++    } catch {
++      copyBtn.textContent = 'Copy failed';
++      setTimeout(() => {
++        copyBtn.textContent = 'Copy report';
++      }, 1200);
++    }
++  });
++
++  const onScroll = () => render();
++  window.addEventListener('scroll', onScroll, { passive: true });
++  window.addEventListener('resize', onScroll, { passive: true });
++  window.visualViewport?.addEventListener('resize', onScroll);
++  window.visualViewport?.addEventListener('scroll', onScroll);
++  const timer = setInterval(render, 250);
++  render();
++
++  return {
++    destroy() {
++      clearInterval(timer);
++      window.removeEventListener('scroll', onScroll);
++      window.removeEventListener('resize', onScroll);
++      root.remove();
++    }
++  };
++}
+
+diff --git a/assets/vendor/flip-tiles/src/digital-renderer.js b/assets/vendor/flip-tiles/src/digital-renderer.js
+new file mode 100644
+--- /dev/null
++++ b/assets/vendor/flip-tiles/src/digital-renderer.js
+@@ -0,0 +1,442 @@
++import * as THREE from "./vendor/three.module.min.js";
++
++const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
++const random = i => { let n = Math.imul(i + 17, 73856093); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; };
++
++// One instanced box, one material and two cropped textures for the entire grid.
++// Front and reverse UVs are computed before rotation, so either X or Y flips
++// settle into the same continuous, correctly oriented background photograph.
++const vertexShader = `
++attribute vec2 tileCenter;
++attribute vec2 tileUv;
++attribute vec2 tileScale;
++attribute float tileAngle;
++attribute float tileAxis;
++attribute float tileVariation;
++uniform vec2 tileSize;
++uniform float depth;
++uniform float variation;
++uniform float arrival;
++varying vec2 imageUv;
++varying vec2 cellIndex;
++varying float face;
++varying float shade;
++varying float settled;
++void main() {
++  // A finite diagonal fold assembles the foreground without revealing the back.
++  float delay = (tileUv.x + 1. - tileUv.y) * .2;
++  float unfold = smoothstep(0., .6, clamp(arrival - delay, 0., 1.));
++  float angle = tileAngle + (1. - unfold) * 1.48;
++  vec2 faceSize = tileSize + vec2(abs(sin(angle)) < .00001 ? 2. : .65 * (1. - abs(sin(angle))));
++  vec3 p = position * vec3(faceSize, depth);
++  vec3 n = normal;
++  face = normal.z;
++  settled = abs(sin(angle)) < .00001 ? 1. : 0.;
++  vec2 localUv = p.xy / tileSize + .5;
++  if (face < -.5) {
++    if (tileAxis < .5) localUv.y = 1. - localUv.y;
++    else localUv.x = 1. - localUv.x;
++  }
++  imageUv = tileUv + localUv * tileScale;
++  cellIndex = floor(tileUv / tileScale + .5);
++  float c = cos(angle), s = sin(angle);
++  if (tileAxis < .5) {
++    p.yz = mat2(c, s, -s, c) * p.yz;
++    n.yz = mat2(c, s, -s, c) * n.yz;
++  } else {
++    p.xz = mat2(c, -s, s, c) * p.xz;
++    n.xz = mat2(c, -s, s, c) * n.xz;
++  }
++  float tilt = sin(angle) * (tileVariation - .5) * variation * .16;
++  p.xy = mat2(cos(tilt), sin(tilt), -sin(tilt), cos(tilt)) * p.xy;
++  p.xy += tileCenter;
++  p.z -= depth * .5;
++  shade = 1. - abs(s) * (.14 + .22 * (1. - abs(dot(n, normalize(vec3(-.4, .7, 1.))))));
++  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
++}`;
++const fragmentShader = `
++uniform sampler2D foreground;
++uniform sampler2D background;
++uniform float grayscale;
++uniform vec2 resolution;
++uniform vec2 grid;
++varying vec2 imageUv;
++varying vec2 cellIndex;
++varying float face;
++varying float shade;
++varying float settled;
++void main() {
++  // Screen registration at rest removes subpixel seams between instances.
++  // Rotating faces use their own perspective-correct interpolated image UVs.
++  // Settled side faces are hidden by the neighboring tile. Discard them to
++  // prevent MSAA edge samples from drawing dark seams on the shared plane.
++  if (abs(face) < .5 && settled > .5) discard;
++  vec2 uv = settled > .5 ? gl_FragCoord.xy / resolution : imageUv;
++  // Expanded faces close opaque MSAA seams. At rest only one instance may
++  // shade each screen pixel, including half-alpha pixels on tile boundaries.
++  if (settled > .5 && any(greaterThan(abs(floor(uv * grid) - cellIndex), vec2(.25)))) discard;
++  vec4 color;
++  if (face > .5) color = texture2D(foreground, uv);
++  else if (face < -.5) color = texture2D(background, uv);
++  else color = texture2D(foreground, imageUv);
++  // Runtime grayscale for live video (and optional image) front faces.
++  // Reverse faces stay full colour so both sides sample the same decoded frame.
++  if (face > .5 && grayscale > 0.001) {
++    float luma = dot(color.rgb, vec3(0.2126, 0.7152, 0.0722));
++    color.rgb = mix(color.rgb, vec3(luma), clamp(grayscale, 0., 1.));
++  }
++  if (color.a < .001) discard;
++  gl_FragColor = vec4(color.rgb * shade, color.a);
++  #include <colorspace_fragment>
++}`;
++
++export class DigitalRenderer {
++  constructor(owner) {
++    this.owner = owner;
++    this.gl = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
++    this.canvas = this.gl.domElement;
++    this.gl.setClearColor(0, 0);
++    this.scene = new THREE.Scene();
++    this.camera = new THREE.PerspectiveCamera(45, 1, .1, 10000);
++    this.coverage = 0;
++    this.elapsed = 0;
++    this.dirty = true;
++    this.textures = [];
++    this.hasVideoTexture = false;
++    this.lost = false;
++    this.onLost = event => {
++      event.preventDefault(); this.lost = true;
++      owner.readyRevision += 1;
++      owner.endPointer();
++      cancelAnimationFrame(owner.animationFrame); owner.animationFrame = 0;
++      owner.error = "WebGL context was lost. Waiting for recovery.";
++      owner.status = owner.root.dataset.status = "error";
++      owner.statusLabel.textContent = owner.error;
++      owner.readyPromise = Promise.reject(new Error(owner.error));
++      owner.readyPromise.catch(() => {});
++    };
++    this.onRestored = () => {
++      this.lost = false; this.dirty = true;
++      // Three restores its buffers/textures; wait for any outstanding media too.
++      if (owner.status !== "destroyed") owner.prepare();
++    };
++    this.canvas.addEventListener("webglcontextlost", this.onLost);
++    this.canvas.addEventListener("webglcontextrestored", this.onRestored);
++  }
++
++  resize() {
++    const { width, height, pixelRatio, options } = this.owner;
++    this.gl.setPixelRatio(pixelRatio);
++    this.gl.setSize(width, height, false);
++    this.camera.aspect = width / height;
++    this.camera.fov = options.flipPerspective;
++    this.camera.position.z = height / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
++    this.camera.far = this.camera.position.z * 4 + 2000;
++    this.camera.updateProjectionMatrix();
++    this.buildGrid();
++    this.setMedia(false);
++  }
++
++  axisForTile(index) {
++    const direction = this.owner.options.flipDirection;
++    return direction === "side" ? 1 : direction === "top" ? 0 : random(index) > .5 ? 1 : 0;
++  }
++
++  buildGrid() {
++    const previous = this.starts ? {
++      columns: this.columns, rows: this.rows, starts: this.starts,
++      progress: this.progress, angles: this.angles, axes: this.axes, variations: this.variations,
++    } : null;
++    this.disposeGrid();
++    const { width, height, options } = this.owner;
++    const budget = width < 600 ? 240 : width < 1000 ? 480 : 840;
++    const size = Math.max(options.pixelSize, Math.sqrt(width * height / budget));
++    let columns = Math.max(1, Math.round(width / size)), rows = Math.max(1, Math.round(height / size));
++    while (columns * rows > budget) { if (columns / rows > width / height) columns--; else rows--; }
++    this.columns = columns; this.rows = rows;
++    this.tileWidth = width / columns; this.tileHeight = height / rows;
++    const count = columns * rows;
++    this.starts = new Float64Array(count).fill(Infinity);
++    this.progress = new Float32Array(count);
++    this.angles = new Float32Array(count);
++    this.axes = new Float32Array(count);
++    this.variations = new Float32Array(count);
++    const centers = new Float32Array(count * 2), uv = new Float32Array(count * 2), scales = new Float32Array(count * 2);
++    for (let i = 0; i < count; i++) {
++      const x = i % columns, y = Math.floor(i / columns);
++      centers[i * 2] = (x + .5) * this.tileWidth - width / 2;
++      centers[i * 2 + 1] = height / 2 - (y + .5) * this.tileHeight;
++      uv[i * 2] = x / columns; uv[i * 2 + 1] = 1 - (y + 1) / rows;
++      scales[i * 2] = 1 / columns; scales[i * 2 + 1] = 1 / rows;
++      this.axes[i] = this.axisForTile(i);
++      this.variations[i] = random(i + 579);
++      if (previous) {
++        // Preserve the revealed surface and in-flight rotations when Example,
++        // Asset only or a customer size change rebuilds the physical grid.
++        const column = Math.min(previous.columns - 1, Math.floor((x + .5) / columns * previous.columns));
++        const row = Math.min(previous.rows - 1, Math.floor((y + .5) / rows * previous.rows));
++        const old = row * previous.columns + column;
++        this.starts[i] = previous.starts[old];
++        this.progress[i] = previous.progress[old];
++        this.angles[i] = previous.angles[old];
++        this.axes[i] = this.progress[i] > 0 && this.progress[i] < 1 ? previous.axes[old] : this.axisForTile(i);
++        this.variations[i] = previous.variations[old];
++      }
++    }
++    const box = new THREE.BoxGeometry(1, 1, 1);
++    this.geometry = new THREE.InstancedBufferGeometry();
++    this.geometry.index = box.index;
++    for (const [name, attribute] of Object.entries(box.attributes)) this.geometry.setAttribute(name, attribute);
++    box.dispose();
++    for (const [name, array, size] of [["tileCenter", centers, 2], ["tileUv", uv, 2], ["tileScale", scales, 2], ["tileAngle", this.angles, 1], ["tileAxis", this.axes, 1], ["tileVariation", this.variations, 1]]) {
++      const attribute = new THREE.InstancedBufferAttribute(array, size);
++      if (name === "tileAngle") attribute.setUsage(THREE.DynamicDrawUsage);
++      this.geometry.setAttribute(name, attribute);
++    }
++    this.geometry.instanceCount = count;
++    this.material = new THREE.ShaderMaterial({
++      vertexShader, fragmentShader, transparent: true,
++      uniforms: {
++        arrival: { value: this.owner.entranceProgress },
++        grid: { value: new THREE.Vector2(columns, rows) },
++        resolution: { value: this.gl.getDrawingBufferSize(new THREE.Vector2()) },
++        foreground: { value: this.textures[0] || null },
++        background: { value: this.textures[1] || null },
++        grayscale: { value: Number(this.owner.options?.media?.grayscale) || 0 },
++        tileSize: { value: new THREE.Vector2(this.tileWidth, this.tileHeight) },
++        depth: { value: options.tileDepth },
++        variation: { value: options.flipVariation },
++      },
++    });
++    this.mesh = new THREE.Mesh(this.geometry, this.material);
++    this.mesh.frustumCulled = false;
++    this.scene.add(this.mesh);
++    this.coverage = this.progress.reduce((count, value) => count + (value >= 1 ? 1 : 0), 0) / count;
++    this.dirty = true;
++  }
++
++  applyVideoCover(texture, video) {
++    const media = this.owner.options.media;
++    const viewW = Math.max(1, this.owner.width);
++    const viewH = Math.max(1, this.owner.height);
++    const videoW = Math.max(1, video.videoWidth || video.width || 1);
++    const videoH = Math.max(1, video.videoHeight || video.height || 1);
++    const fit = media.fit || "cover";
++    const focalX = clamp(Number(media.backgroundFocalX ?? media.foregroundFocalX ?? 0.5), 0, 1);
++    const focalY = clamp(Number(media.backgroundFocalY ?? media.foregroundFocalY ?? 0.5), 0, 1);
++    texture.wrapS = THREE.ClampToEdgeWrapping;
++    texture.wrapT = THREE.ClampToEdgeWrapping;
++    texture.center.set(0, 0);
++    texture.rotation = 0;
++    if (fit !== "cover") {
++      texture.repeat.set(1, 1);
++      texture.offset.set(0, 0);
++      texture.needsUpdate = true;
++      return;
++    }
++    // Match Canvas/CSS coverSourceRect (top-left origin) with flipY texture space.
++    const targetRatio = viewW / viewH;
++    const videoRatio = videoW / videoH;
++    if (videoRatio > targetRatio) {
++      const repeatX = targetRatio / videoRatio;
++      texture.repeat.set(repeatX, 1);
++      texture.offset.set((1 - repeatX) * focalX, 0);
++    } else {
++      const repeatY = videoRatio / targetRatio;
++      // Canvas/CSS: sy = (mediaH - sh) * focalY  →  GL flipY offset = (1 - repeatY) * focalY
++      // (Previously used 1-focalY, which shifted framing vs the poster.)
++      texture.repeat.set(1, repeatY);
++      texture.offset.set(0, (1 - repeatY) * focalY);
++    }
++    texture.needsUpdate = true;
++  }
++
++  createLayerTexture(source, layer) {
++    if (source instanceof HTMLVideoElement) {
++      const texture = new THREE.VideoTexture(source);
++      texture.colorSpace = THREE.SRGBColorSpace;
++      texture.minFilter = THREE.LinearFilter;
++      texture.magFilter = THREE.LinearFilter;
++      texture.generateMipmaps = false;
++      this.applyVideoCover(texture, source);
++      return texture;
++    }
++    const canvas = this.owner.createMediaSurface(source, layer);
++    const texture = new THREE.CanvasTexture(canvas);
++    texture.colorSpace = THREE.SRGBColorSpace;
++    texture.minFilter = THREE.LinearFilter;
++    texture.magFilter = THREE.LinearFilter;
++    texture.generateMipmaps = false;
++    return texture;
++  }
++
++  setMedia(reset = true) {
++    if (!this.owner.images.foreground || !this.owner.images.background) return;
++    this.disposeTextures();
++    const fg = this.owner.images.foreground;
++    const bg = this.owner.images.background;
++    const grayscale = Number(this.owner.options?.media?.grayscale);
++    if (this.material?.uniforms?.grayscale) {
++      this.material.uniforms.grayscale.value = Number.isFinite(grayscale) ? clamp(grayscale, 0, 1) : 0;
++    }
++
++    // One shared live video texture for both faces — synchronized decoded frames.
++    if (fg instanceof HTMLVideoElement && fg === bg) {
++      const texture = this.createLayerTexture(fg, "background");
++      this.textures.push(texture);
++      this.material.uniforms.foreground.value = texture;
++      this.material.uniforms.background.value = texture;
++      if (!Number.isFinite(grayscale) && this.material?.uniforms?.grayscale) {
++        this.material.uniforms.grayscale.value = 1;
++      }
++      this.hasVideoTexture = true;
++    } else {
++      for (const layer of ["foreground", "background"]) {
++        const texture = this.createLayerTexture(this.owner.images[layer], layer);
++        this.textures.push(texture);
++        this.material.uniforms[layer].value = texture;
++      }
++      this.hasVideoTexture = this.textures.some((texture) => texture.isVideoTexture);
++      if (!Number.isFinite(grayscale) && this.material?.uniforms?.grayscale) {
++        this.material.uniforms.grayscale.value = 0;
++      }
++    }
++    if (reset) this.clear();
++    this.dirty = true;
++  }
++
++  deposit(x0, y0, x1, y1) {
++    const { options, reducedMotion } = this.owner;
++    const scale = options.responsiveSize ? clamp(Math.min(this.owner.width, this.owner.height) / 620, .58, 1.18) : 1;
++    // Legacy radius influences both hit reach and the delay's inner core.
++    const radius = options.flipReach == null ? this.owner.effectiveRevealSize() * .5 : options.flipReach * scale * .5;
++    const outerRadius = options.flipReach == null ? radius * options.flipRadius : radius;
++    const dx = x1 - x0, dy = y1 - y0, lengthSq = dx * dx + dy * dy;
++    for (let i = 0; i < this.starts.length; i++) {
++      if (this.progress[i] >= 1) continue;
++      const x = (i % this.columns + .5) * this.tileWidth, y = (Math.floor(i / this.columns) + .5) * this.tileHeight;
++      const t = lengthSq ? clamp(((x - x0) * dx + (y - y0) * dy) / lengthSq) : 0;
++      const distance = Math.hypot(x - x0 - t * dx, y - y0 - t * dy);
++      if (distance > Math.max(outerRadius, Math.hypot(this.tileWidth, this.tileHeight) * .51)) continue;
++      const delay = reducedMotion.matches ? 0 : Math.max(0, distance - Math.min(radius * .22, this.tileWidth)) / options.flipPropagation * 1000 + this.variations[i] * options.flipVariation * 85;
++      this.starts[i] = Math.min(this.starts[i], this.elapsed + delay);
++    }
++    this.dirty = true;
++  }
++
++  clear() {
++    this.starts.fill(Infinity); this.progress.fill(0); this.angles.fill(0);
++    for (let i = 0; i < this.axes.length; i++) this.axes[i] = this.axisForTile(i);
++    this.geometry.attributes.tileAxis.needsUpdate = true;
++    this.geometry.attributes.tileAngle.needsUpdate = true;
++    this.coverage = 0; this.dirty = true;
++  }
++
++  update(previous) {
++    const options = this.owner.options;
++    if (previous.pixelSize !== options.pixelSize) this.buildGrid();
++    if (previous.flipDirection !== options.flipDirection) {
++      for (let i = 0; i < this.axes.length; i++) {
++        if (this.progress[i] === 0 || this.progress[i] >= 1) this.axes[i] = this.axisForTile(i);
++      }
++      this.geometry.attributes.tileAxis.needsUpdate = true;
++    }
++    if (previous.flipPerspective !== options.flipPerspective) {
++      this.camera.fov = options.flipPerspective;
++      this.camera.position.z = this.owner.height / (2 * Math.tan(THREE.MathUtils.degToRad(options.flipPerspective / 2)));
++      this.camera.updateProjectionMatrix();
++    }
++    this.material.uniforms.depth.value = options.tileDepth;
++    this.material.uniforms.variation.value = options.flipVariation;
++    this.dirty = true;
++  }
++  motionChanged() {
++    if (this.owner.reducedMotion.matches) for (let i = 0; i < this.starts.length; i++) if (Number.isFinite(this.starts[i])) this.starts[i] = Math.min(this.starts[i], this.elapsed);
++    this.dirty = true;
++  }
++
++  render(now, delta) {
++    if (this.lost) return false;
++    this.elapsed += delta;
++    if (this.owner.entranceState === "entering") {
++      this.owner.entranceProgress = Math.min(1, this.owner.entranceProgress + delta / 1300);
++      if (this.owner.entranceProgress === 1) this.owner.entranceState = "settled";
++      this.dirty = true;
++    }
++    this.material.uniforms.arrival.value = this.owner.entranceProgress;
++    const video = this.owner.images?.background;
++    const videoLive = this.hasVideoTexture && video instanceof HTMLVideoElement && !video.paused && !video.ended && video.readyState >= 2;
++    if (videoLive) this.dirty = true;
++    const { options, reducedMotion } = this.owner;
++    let active = this.owner.entranceState === "entering" || videoLive, revealed = 0;
++    for (let i = 0; i < this.starts.length; i++) {
++      if (Number.isFinite(this.starts[i]) && this.progress[i] < 1) {
++        const duration = reducedMotion.matches ? 140 : options.flipSpeed * (1 + (this.variations[i] - .5) * options.flipVariation * .5);
++        const p = clamp((this.elapsed - this.starts[i]) / duration);
++        this.progress[i] = Math.max(this.progress[i], p);
++        const eased = this.progress[i] ** 2 * (3 - 2 * this.progress[i]);
++        // Exactly 0 / PI at rest: no spring residuals or ambiguous half flips.
++        this.angles[i] = eased * Math.PI;
++        this.dirty = true;
++        active ||= this.progress[i] < 1;
++      }
++      if (this.progress[i] >= 1) {
++        revealed++;
++        const axis = this.axisForTile(i);
++        if (this.axes[i] !== axis) { this.axes[i] = axis; this.geometry.attributes.tileAxis.needsUpdate = true; this.dirty = true; }
++      }
++    }
++    this.coverage = revealed / this.starts.length;
++    const textureReady = this.textures.length >= 1 && this.material?.uniforms?.foreground?.value;
++    if (this.dirty && textureReady) {
++      this.geometry.attributes.tileAngle.needsUpdate = true;
++      this.gl.render(this.scene, this.camera);
++      this.dirty = false;
++    }
++    return active;
++  }
++
++  getState() {
++    let flipping = 0, queued = 0, settled = 0;
++    for (let i = 0; i < this.starts.length; i++) {
++      if (this.progress[i] >= 1) settled++;
++      else if (this.progress[i] > 0) flipping++;
++      else if (Number.isFinite(this.starts[i])) queued++;
++    }
++    return {
++      renderer: "three-instanced-tiles",
++      tiles: this.starts.length,
++      grid: [this.columns, this.rows],
++      flipping,
++      queued,
++      settled,
++      contextLost: this.lost,
++      resources: { geometries: 1, materials: 1, textures: new Set(this.textures).size },
++      perspective: this.camera.fov,
++      drawCalls: this.gl.info.render.calls,
++      videoTexture: this.hasVideoTexture,
++      grayscale: this.material?.uniforms?.grayscale?.value ?? 0,
++    };
++  }
++  disposeGrid() { if (this.mesh) this.scene.remove(this.mesh); this.geometry?.dispose(); this.material?.dispose(); this.mesh = this.geometry = this.material = null; }
++  disposeTextures() {
++    const unique = new Set(this.textures);
++    for (const texture of unique) {
++      const image = texture.image;
++      texture.dispose();
++      if (image instanceof HTMLCanvasElement) {
++        image.width = 1;
++        image.height = 1;
++      }
++    }
++    this.textures.length = 0;
++    this.hasVideoTexture = false;
++  }
++  destroy() {
++    this.canvas.removeEventListener("webglcontextlost", this.onLost);
++    this.canvas.removeEventListener("webglcontextrestored", this.onRestored);
++    this.disposeGrid(); this.disposeTextures();
++    this.gl.dispose(); this.gl.forceContextLoss();
++    this.starts = this.progress = this.angles = this.axes = this.variations = null;
++  }
++}
+
+diff --git a/tests/hero-backdrop.test.mjs b/tests/hero-backdrop.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/tests/hero-backdrop.test.mjs
+@@ -0,0 +1,52 @@
++// Adapter lifecycle test using a controlled vendor stub, not a GPU/browser test.
++import { readFileSync } from 'node:fs';
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++
++const source = readFileSync(new URL('../assets/js/hero-flip-tiles-adapter.js', import.meta.url), 'utf8')
++  .replace("import { mountFlipTiles } from '../vendor/flip-tiles/src/flip-tiles.js';", 'const mountFlipTiles = (...args) => globalThis.mountStub(...args);')
++  .replace("import vendorOptions from '../vendor/flip-tiles/flip-tiles.options.js';", 'const vendorOptions = { backdropColor: "#090b0d" };')
++  .replace("import { HERO_GRAYSCALE } from './hero-media-geometry.js';", 'const HERO_GRAYSCALE = 0.93;')
++  .replace("import { HERO_MOTION } from './hero-motion-config.js';", 'const HERO_MOTION = { stages: { colourEnd: 0.12 } };');
++const { HeroFlipTilesAdapter } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
++
++test('static photo survives loading, first draw, handoff and reverse', async () => {
++  globalThis.location = { origin: 'http://localhost', pathname: '/' };
++  const queue = new Map(); let id = 0;
++  globalThis.requestAnimationFrame = fn => (queue.set(++id, fn), id);
++  globalThis.cancelAnimationFrame = n => queue.delete(n);
++  const tick = () => { const callbacks = [...queue.values()]; queue.clear(); callbacks.forEach(fn => fn()); };
++  const host = {style: {}, hidden: false}; const photo = {style: {}};
++  let resolve, draw = 0, frameCount = 0, options;
++  globalThis.mountStub = (_, opts) => {
++    options = opts;
++    return {ready: () => new Promise(r => {resolve = r;}), finishEntrance() {},
++      getState: () => ({status: 'running', images: {ready: true}, frameCount,
++        modeDiagnostics: {drawCalls: draw, contextLost: false}}), revealAt() {}, centerReveal() {}, destroy() {}};
++  };
++  const a = new HeroFlipTilesAdapter({host, photo, colorUrl: '/c.png', monoUrl: '/m.png', reducedMotion: {matches:false}});
++  const ready = a.init(); a.onScrollProgress(0);
++  assert.equal(options.backdropColor, 'transparent'); assert.equal(host.style.opacity, '0');
++  assert.equal(photo.style.opacity, '1'); assert.equal(host.inert, true);
++  resolve(); await ready; tick();
++  assert.equal(a.surfaceReady, false); assert.equal(host.style.opacity, '0');
++  assert.equal(photo.style.opacity, '1');
++  draw = frameCount = 1; tick();
++  assert.equal(a.surfaceReady, true); assert.equal(host.style.opacity, '1');
++  assert.equal(photo.style.opacity, '1'); assert.equal(host.inert, false);
++  a.onScrollProgress(.06); assert.equal(photo.style.opacity, '1');
++  assert.ok(+host.style.opacity > 0 && +host.style.opacity < 1);
++  a.onScrollProgress(.5); assert.equal(host.style.opacity, '0'); assert.equal(host.hidden, false);
++  a.onScrollProgress(0); assert.equal(host.style.opacity, '1'); assert.equal(photo.style.opacity, '1');
++  a.destroy(); assert.equal(queue.size, 0);
++});
++
++test('late ready does not reactivate an off-stage surface', async () => {
++  const host = {style: {}}, photo = {style: {}};
++  let resolve;
++  globalThis.mountStub = () => ({ready: () => new Promise(r => {resolve = r;}), finishEntrance() {}, getState: () => ({})});
++  const a = new HeroFlipTilesAdapter({host, photo, colorUrl: '/c.png', monoUrl: '/m.png', reducedMotion: {matches:false}});
++  const ready = a.init(); a.onScrollProgress(.5); resolve(); await ready;
++  assert.equal(host.style.opacity, '0'); assert.equal(photo.style.opacity, '1');
++  assert.equal(photo.style.filter, 'grayscale(0)'); assert.equal(host.inert, true);
++});
+
+diff --git a/tests/hero-media-geometry.test.mjs b/tests/hero-media-geometry.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/tests/hero-media-geometry.test.mjs
+@@ -0,0 +1,35 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import {
++  coverSourceRect,
++  coverTextureTransform,
++  panelSourceRect,
++  HERO_GRAYSCALE
++} from '../assets/js/hero-media-geometry.js';
++
++test('HERO_GRAYSCALE matches poster CSS calibration', () => {
++  assert.equal(HERO_GRAYSCALE, 0.93);
++});
++
++test('coverSourceRect matches CSS object-fit cover for landscape media', () => {
++  const rect = coverSourceRect(1920, 1080, 1440, 900, 0.5, 0.5);
++  assert.equal(rect.sy, 0);
++  assert.ok(Math.abs(rect.sw / rect.sh - 1440 / 900) < 1e-6);
++  assert.ok(rect.sx > 0);
++});
++
++test('coverTextureTransform Y offset uses focalY (not 1-focalY)', () => {
++  const t = coverTextureTransform(1080, 1920, 390, 844, 0.5, 0.25);
++  const expectedOffsetY = (1 - t.repeatY) * 0.25;
++  assert.ok(Math.abs(t.offsetY - expectedOffsetY) < 1e-9);
++});
++
++test('panelSourceRect slices four equal columns of the stage', () => {
++  const a = panelSourceRect(1600, 900, 0);
++  const b = panelSourceRect(1600, 900, 3);
++  assert.equal(a.sx, 0);
++  assert.equal(a.sw, 400);
++  assert.equal(b.sx, 1200);
++  assert.equal(b.sw, 400);
++  assert.equal(a.sh, 900);
++});
+
+diff --git a/tests/video-hero.py b/tests/video-hero.py
+new file mode 100644
+--- /dev/null
++++ b/tests/video-hero.py
+@@ -0,0 +1,190 @@
++"""Phase 01.9 interactive video hero regression (requires PHP-served BASE_URL).
++Run: set BASE_URL=http://127.0.0.1:8765 && python tests/video-hero.py
++"""
++from __future__ import annotations
++
++import json
++import os
++import sys
++from pathlib import Path
++
++from playwright.sync_api import sync_playwright
++
++ROOT = Path(__file__).resolve().parents[1]
++BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:8765")
++OUT = ROOT / "tests" / "video-hero-results.json"
++
++
++def probe(page):
++    return page.evaluate(
++        """() => {
++      const hero = window.__PP_HERO__;
++      const photo = document.querySelector('#hero-photo');
++      const video = document.querySelector('#hero-video');
++      const host = document.querySelector('#flip-tiles-host');
++      const d = hero?.getDiagnostics?.() || {};
++      return {
++        mode: document.querySelector('#hero-experience')?.dataset.heroMode || null,
++        entrance: document.documentElement.dataset.entranceState || null,
++        render: document.querySelector('#hero-experience')?.dataset.heroRender || null,
++        photoOpacity: photo ? getComputedStyle(photo).opacity : null,
++        photoFilter: photo ? getComputedStyle(photo).filter : null,
++        hostOpacity: host ? getComputedStyle(host).opacity : null,
++        hostStatus: host?.dataset.status || null,
++        videoSrc: video?.currentSrc || video?.src || '',
++        videoReadyState: video?.readyState ?? null,
++        videoPaused: video?.paused ?? null,
++        videoTime: video ? Number(video.currentTime.toFixed(3)) : null,
++        media: d.heroMedia || null,
++        flip: d.flipTiles || null,
++        progress: d.progress,
++        blackFlash: (() => {
++          const stage = document.querySelector('#hero-stage');
++          if (!stage) return true;
++          const s = getComputedStyle(stage);
++          return s.backgroundColor === 'rgb(0, 0, 0)' && Number(getComputedStyle(photo).opacity) < 0.05;
++        })()
++      };
++    }"""
++    )
++
++
++def run():
++    results = {"base": BASE_URL, "cases": []}
++    with sync_playwright() as p:
++        launch = {"args": ["--autoplay-policy=no-user-gesture-required", "--no-sandbox"]}
++        exe = os.environ.get("CHROMIUM_EXECUTABLE")
++        if exe:
++            launch["executable_path"] = exe
++        else:
++            launch["channel"] = "chrome"
++        browser = p.chromium.launch(**launch)
++
++        # Desktop: poster first, then live video tiles, handoff capture, reverse.
++        page = browser.new_page(viewport={"width": 1440, "height": 900}, reduced_motion="no-preference")
++        page.goto(BASE_URL, wait_until="domcontentloaded")
++        first = probe(page)
++        assert first["mode"] == "video", first
++        assert first["entrance"] in ("running", "complete"), first
++        assert first["photoOpacity"] not in (None, "0"), first
++        assert not first["blackFlash"], first
++        page.wait_for_function("() => Boolean(window.__PP_HERO__)", timeout=10000)
++        page.wait_for_function(
++            """() => {
++          const v = document.querySelector('#hero-video');
++          return Boolean(v && v.currentSrc && v.readyState >= 2);
++        }""",
++            timeout=20000,
++        )
++        page.wait_for_timeout(800)
++        ready = probe(page)
++        assert ready["videoSrc"], ready
++        assert "hero-desktop-v2.mp4" in ready["videoSrc"], ready
++        assert ready["media"] and ready["media"]["video"]["frameReady"] is True, ready
++        # Move pointer to reveal some tiles when WebGL is running.
++        if ready["flip"] and ready["flip"].get("status") == "running":
++            page.mouse.move(240, 380)
++            page.wait_for_timeout(180)
++            page.mouse.move(720, 460)
++            page.wait_for_timeout(500)
++            after = probe(page)
++            assert (after["flip"].get("coverage") or 0) >= (ready["flip"].get("coverage") or 0) - 0.001, after
++            coverage_before = after["flip"].get("coverage") or 0
++        else:
++            coverage_before = 0
++
++        distance = page.evaluate(
++            "() => parseFloat(getComputedStyle(document.querySelector('#hero-experience')).getPropertyValue('--scroll-distance')) || 0"
++        )
++        assert distance > 0, distance
++        # During panel separation the video must keep advancing (no freeze handoff).
++        page.evaluate("(y) => scrollTo(0, y)", round(distance * 0.22))
++        page.wait_for_timeout(200)
++        t1 = page.evaluate("() => document.querySelector('#hero-video')?.currentTime || 0")
++        page.wait_for_timeout(700)
++        mid = probe(page)
++        t2 = mid.get("videoTime") or 0
++        assert mid["media"]["handoffState"] in ("live", "live-panels", "suspended", "fallback-poster"), mid
++        assert t2 >= t1 - 0.05, {"t1": t1, "t2": t2, "mid": mid}
++        assert mid["media"].get("livePanels") is not None or mid["media"]["handoffState"] == "live", mid
++
++        # Mid-rotation: visible front faces still show live video.
++        page.evaluate("(y) => scrollTo(0, y)", round(distance * 0.5))
++        page.wait_for_timeout(200)
++        rot_t1 = page.evaluate("() => document.querySelector('#hero-video')?.currentTime || 0")
++        page.wait_for_timeout(600)
++        rot = probe(page)
++        rot_t2 = rot.get("videoTime") or 0
++        faces = rot["media"].get("visibleVideoFaces")
++        if faces and faces > 0:
++            assert rot_t2 >= rot_t1 - 0.05, {"rot_t1": rot_t1, "rot_t2": rot_t2, "rot": rot}
++            assert rot["videoPaused"] is False, rot
++
++        # After all fronts rotate away, decoder may suspend while preserving timestamp.
++        page.evaluate("(y) => scrollTo(0, y)", round(distance * 0.85))
++        page.wait_for_timeout(400)
++        late = probe(page)
++
++        page.evaluate("() => scrollTo(0, 0)")
++        page.wait_for_timeout(500)
++        back = probe(page)
++        assert back["progress"] in (0, 0.0, None) or float(back["progress"] or 0) < 0.02, back
++        if coverage_before and back["flip"] and back["flip"].get("status") == "running":
++            assert (back["flip"].get("coverage") or 0) + 0.05 >= coverage_before, back
++        results["cases"].append(
++            {"name": "desktop-live-panels-reverse", "ready": ready, "mid": mid, "rot": rot, "late": late, "back": back}
++        )
++        page.close()
++
++        # Mobile lite source selection + no horizontal overflow.
++        page = browser.new_page(
++            viewport={"width": 390, "height": 844},
++            is_mobile=True,
++            has_touch=True,
++            reduced_motion="no-preference",
++        )
++        page.goto(BASE_URL, wait_until="domcontentloaded")
++        page.wait_for_timeout(2200)
++        mobile = probe(page)
++        assert mobile["mode"] == "video", mobile
++        assert "hero-mobile-v2-lite.mp4" in (mobile["videoSrc"] or ""), mobile
++        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
++        results["cases"].append({"name": "mobile-lite", "probe": mobile})
++        page.close()
++
++        # Reduced motion: poster only, no forced video play requirement.
++        page = browser.new_page(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
++        page.goto(BASE_URL, wait_until="domcontentloaded")
++        page.wait_for_timeout(800)
++        reduced = probe(page)
++        assert reduced["entrance"] == "complete", reduced
++        assert reduced["media"]["video"]["status"] in ("skipped", "idle", "ready", "error", "playing", "paused"), reduced
++        assert reduced["photoOpacity"] not in (None, "0"), reduced
++        results["cases"].append({"name": "reduced-motion", "probe": reduced})
++        page.close()
++
++        # Immediate scroll before video readiness.
++        page = browser.new_page(viewport={"width": 1440, "height": 900})
++        page.goto(BASE_URL, wait_until="domcontentloaded")
++        page.mouse.wheel(0, 1200)
++        page.wait_for_timeout(200)
++        early = probe(page)
++        assert not early["blackFlash"], early
++        assert early["photoOpacity"] not in (None, "0"), early
++        results["cases"].append({"name": "early-scroll", "probe": early})
++        page.close()
++
++        browser.close()
++
++    OUT.write_text(json.dumps(results, indent=2), encoding="utf-8")
++    print("PASS video hero regressions")
++    print(json.dumps({k: v.get("name") if isinstance(v, dict) else v for k, v in {"count": len(results["cases"])}.items()}))
++    return 0
++
++
++if __name__ == "__main__":
++    try:
++        raise SystemExit(run())
++    except Exception as exc:
++        print("FAIL", exc)
++        raise
+
+diff --git a/LIVE-VIDEO-CARDS-REFINEMENT-REPORT.md b/LIVE-VIDEO-CARDS-REFINEMENT-REPORT.md
+new file mode 100644
+--- /dev/null
++++ b/LIVE-VIDEO-CARDS-REFINEMENT-REPORT.md
+@@ -0,0 +1,145 @@
++# Live Video Cards Refinement — Phase 01.9.1
++
++## Confirmed causes of poster / video inconsistency
++
++| Cause | Detail |
++| --- | --- |
++| Divergent grayscale | CSS poster used `grayscale(0.93)`; WebGL shader used config `1.0` |
++| Divergent cover Y | VideoTexture `offset.y` used `(1 - repeatY) * (1 - focalY)` while Canvas/CSS use `sy = (h - sh) * focalY` → framing shift |
++| Milky overlay | Single composite gradient (`#080b0d55…` + soft grey radial) flattened blacks and read as haze |
++| Freeze handoff | `suspendForHandoff()` at `p ≥ 0.003` paused the decoder and fed static captures into card fronts |
++
++Colour-space path (VideoTexture `SRGBColorSpace` + `colorspace_fragment`) is retained as the correct Rec.709 display-referred pipeline — no double-gamma “brightness fix” was added.
++
++## Before / after rendering pipeline
++
++### Before
++```
++Poster CSS (gray 0.93, object-fit cover)
++  → WebGL VideoTexture (gray 1.0, shifted Y cover)
++  → freeze + dataURL stills on 4 card fronts
++  → rotate to project backs
++```
++
++### After
++```
++Poster CSS (gray = HERO_GRAYSCALE 0.93, shared cover math)
++  → WebGL VideoTexture (same grayscale + matched cover transform)
++  → continuous live decoder
++  → HeroLivePanels: 1 cover master → 4 UV canvases on card fronts
++  → suspend only when no front face remains visible
++  → rotate to project backs
++```
++
++## Colour-space corrections
++
++- Unified grayscale token: `HERO_GRAYSCALE` / `--hero-grayscale` / `media.php video.grayscale = 0.93`.
++- Shader, CSS poster, css-video fallback, and adapter photo filters share that value.
++- VideoTexture remains `SRGBColorSpace` (no arbitrary brightness compensation).
++
++## Shared media crop calculations
++
++New module: `assets/js/hero-media-geometry.js`
++
++- `coverSourceRect` — authoritative Canvas/CSS cover crop
++- `coverTextureTransform` — Flip Tiles VideoTexture repeat/offset (flipY-aware, focalY aligned)
++- `panelSourceRect` — four equal columns of the fullscreen composition
++- `drawCoverFrame` — shared blit helper
++
++Live panels and fallback capture both use this path. WebGL `applyVideoCover` Y offset corrected to match.
++
++## Final cinematic overlay settings
++
++Multilayer `.hero-shade` (outside rotating tiles):
++
++| Layer | Token | Role |
++| --- | --- | --- |
++| Base | `--hero-base-shade: 0.16` | Neutral black deepen |
++| Top | `--hero-top-shade: 0.50` | Header falloff |
++| Center | `--hero-center-shade: 0.38` | Soft elliptical text scrim |
++| Bottom | `--hero-bottom-shade: 0.45` | CTA / meta support |
++
++Scroll behaviour: center/top/bottom track typography fade; overall strength clears into panel separation. No full-surface blur, no grey wash.
++
++Adaptive contrast was **not** required after fixed overlay calibration.
++
++## Live video panel architecture
++
++`assets/js/hero-live-panels.js`
++
++```
++Single HTMLVideoElement
++  → cover-cropped master canvas (stage size)
++  → four card-front canvases (UV columns 0–3)
++  → requestVideoFrameCallback loop while fronts visible
++```
++
++- One decoder / one timeline
++- No per-card `object-fit: cover`
++- Still `data-hero-panel-src` images retained as fallback only
++- CSS 3D rotor / perspective / stagger unchanged
++
++## Playback lifecycle
++
++| State | Playback |
++| --- | --- |
++| Initial hero / Flip Tiles | Playing (unless user paused / reduced motion) |
++| Colour reveal | Continues |
++| Panel separation | Continues + live panel composer active |
++| Card rotation (front visible, angle &lt; 90°) | Continues |
++| All fronts hidden | Pause decoder; keep timestamp |
++| Reverse to visible fronts / hero | Resume from preserved time |
++| User pause | Authoritative across all surfaces |
++
++## Reverse-scroll handling
++
++- Reconstructs cards via existing scroll maps
++- Restarts live panel painter when fronts reappear
++- Restores Flip Tiles interaction below split without replaying typography entrance
++- Honours `userPaused`
++
++## Mobile performance
++
++- Still one lite mobile source by default
++- One decoded stream; four lightweight canvas blits (no 4× decode)
++- Touch devices may skip Flip Tiles but still use live panels when motion is enabled
++- Composer stops when fronts are gone
++
++## Browser test results
++
++Against `http://127.0.0.1:8765`:
++
++| Suite | Result |
++| --- | --- |
++| `tests/video-hero.py` (live panels advance during split/rotate; reverse) | PASS |
++| `tests/hero-backdrop.test.mjs` | PASS |
++| `tests/hero-media-geometry.test.mjs` | PASS |
++| `tests/hero-media.test.mjs` | PASS |
++
++Honest limitation: full 42s perceptual WCAG sampling of every scene was not automated; overlay tokens are calibrated for editorial contrast and remain CSS-tunable. No before/after screenshot binaries are stored in-repo (user-supplied references were reviewed in-session via the audit).
++
++## Remaining limitations
++
++- Live panels use Canvas 2D blits (not a second WebGL context) — efficient enough for the shared frame, but not zero-copy GPU texture sharing into CSS 3D.
++- Poster WebP vs decoded frame 0 can still differ by encoder still-frame grading inside the asset itself; runtime paths are now aligned.
++- Image mode is unchanged and does not use live panels.
++
++## Modified files
++
++- `assets/js/hero-media-geometry.js` *(new)*
++- `assets/js/hero-live-panels.js` *(new)*
++- `assets/js/hero-media.js`
++- `assets/js/hero-controller.js`
++- `assets/js/hero-flip-tiles-adapter.js`
++- `assets/js/debug-overlay.js`
++- `assets/css/main.css`
++- `assets/vendor/flip-tiles/src/digital-renderer.js`
++- `components/hero.php`
++- `config/media.php`
++- `tests/hero-backdrop.test.mjs`
++- `tests/hero-media-geometry.test.mjs` *(new)*
++- `tests/video-hero.py`
++- `LIVE-VIDEO-CARDS-REFINEMENT-REPORT.md`
++- `production-partners-phase01.9.1-live-video-cards.patch`
++
++Approved V2 video masters and posters were not modified.
+

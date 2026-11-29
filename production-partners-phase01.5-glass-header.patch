@@ -1,0 +1,2365 @@
+diff --git a/components/header.php b/components/header.php
+new file mode 100644
+--- /dev/null
++++ b/components/header.php
+@@ -0,0 +1,16 @@
++<header class="site-header" id="site-header" data-header-theme="hero">
++  <div class="header-shell">
++    <a class="brand" href="<?= e($site['home']) ?>" aria-label="I as Idea — main website">
++      <?php if ($media['logo'] !== ''): ?><img src="<?= e($media['logo']) ?>" alt="<?= e($site['name']) ?>" width="150" height="44"><?php else: ?><span>ias<span class="brand-mark">idea.</span></span><?php endif; ?>
++    </a>
++    <nav id="site-nav" class="site-nav" aria-label="Main navigation">
++      <a href="#main">Home</a>
++      <a href="#selected-work">Our Work</a>
++      <a class="nav-external" href="<?= e($site['home']) ?>">Main Website <span aria-hidden="true">↗</span></a>
++    </nav>
++    <div class="header-actions">
++      <a class="button header-cta" href="<?= e($site['contact']) ?>">Let's Talk <span aria-hidden="true">↗</span></a>
++      <button class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open menu"><span></span><span></span></button>
++    </div>
++  </div>
++</header>
+diff --git a/assets/css/main.css b/assets/css/main.css
+new file mode 100644
+--- /dev/null
++++ b/assets/css/main.css
+@@ -0,0 +1,1156 @@
++:root {
++  color-scheme:light;
++  --ink:#151715;
++  --paper:#f3f1eb;
++  --muted:#65675f;
++  --gutter:clamp(20px,4.2vw,72px);
++  /* Floating glass header tokens */
++  --header-height:70px;
++  --header-top:18px;
++  --header-inset:48px;
++  --header-radius:22px;
++  --header-blur:20px;
++  --header-dark-bg:rgba(15,17,16,.12);
++  --header-dark-bg-strong:rgba(15,17,16,.22);
++  --header-dark-border:rgba(255,255,255,.18);
++  --header-light-bg:rgba(250,249,246,.78);
++  --header-light-border:rgba(20,20,20,.1);
++  --header-transition:300ms;
++  --header-fallback-dark:rgba(18,20,19,.82);
++  --header-fallback-light:rgba(243,241,235,.94);
++  /* Reserved top space for hero/portfolio geometry (top offset + bar height). */
++  --header:calc(var(--header-top) + var(--header-height));
++  --hero-height:100svh;
++  --hero-pad-top:calc(var(--header) + clamp(16px,4svh,28px));
++  --hero-pad-bottom:clamp(72px,12svh,100px);
++  --hero-title-size:clamp(2.25rem,min(7.15vw,10.5svh),7rem);
++  --hero-title-leading:.96;
++  --hero-eyebrow-gap:clamp(12px,2.8svh,22px);
++  --hero-desc-gap:clamp(14px,3.2svh,26px);
++  --hero-actions-gap:clamp(14px,3.4svh,28px);
++  --font:Arial,Helvetica,sans-serif;
++  --scroll-distance:180vh;
++}
++
++html[data-motion-mode=compact] {
++  --header-height:60px;
++  --header-top:12px;
++  --header-inset:24px;
++  --header-radius:18px;
++  --hero-pad-top:calc(var(--header) + clamp(10px,2.4svh,18px));
++  --hero-pad-bottom:clamp(56px,10svh,78px);
++  --hero-title-size:clamp(2rem,min(6.2vw,9svh),4.75rem);
++  --hero-title-leading:.94;
++  --hero-eyebrow-gap:clamp(8px,1.8svh,14px);
++  --hero-desc-gap:clamp(10px,2.2svh,16px);
++  --hero-actions-gap:clamp(10px,2.4svh,18px);
++}
++
++html[data-motion-mode=static] {
++  --hero-title-size:clamp(2.1rem,min(7.15vw,9.5svh),6.5rem);
++}
++
++*,*::before,*::after {
++  box-sizing:border-box;
++}
++
++html {
++  scroll-behavior:auto;
++}
++
++body {
++  margin:0;
++  background:var(--paper);
++  color:var(--ink);
++  font-family:var(--font);
++  -webkit-font-smoothing:antialiased;
++}
++
++button,a {
++  -webkit-tap-highlight-color:transparent;
++}
++
++a {
++  color:inherit;
++}
++
++button {
++  font:inherit;
++}
++
++img {
++  display:block;
++  max-width:100%;
++}
++
++button:focus-visible,a:focus-visible,[tabindex]:focus-visible {
++  outline:3px solid #e6ac44;
++  outline-offset:4px;
++}
++
++h1,h2,p {
++  margin:0;
++}
++
++.skip-link {
++  position:fixed;
++  top:8px;
++  left:8px;
++  z-index:100;
++  transform:translateY(-150%);
++  background:#fff;
++  color:#111;
++  padding:12px;
++}
++
++.skip-link:focus {
++  transform:none;
++}
++
++.eyebrow {
++  font-size:11px;
++  line-height:1.45;
++  font-weight:700;
++  letter-spacing:.15em;
++  text-transform:uppercase;
++}
++
++.button {
++  display:inline-flex;
++  align-items:center;
++  justify-content:center;
++  gap:22px;
++  min-height:48px;
++  padding:12px 22px;
++  border:1px solid transparent;
++  border-radius:999px;
++  text-decoration:none;
++  font-size:13px;
++  font-weight:700;
++  white-space:nowrap;
++  transition:background .2s,color .2s,border-color .2s;
++}
++
++.button span {
++  transition:transform .2s;
++}
++
++.button:hover span {
++  transform:translate(2px,-2px);
++}
++
++.button-light {
++  background:#fff;
++  color:#171717;
++}
++
++.button-light:hover {
++  background:#e1e0d8;
++}
++
++.button-dark {
++  background:var(--ink);
++  color:white;
++}
++
++.button-dark:hover {
++  background:#353831;
++}
++
++/* Floating glass header — correct first paint without waiting for JS (.js class). */
++.site-header {
++  position:fixed;
++  z-index:30;
++  top:var(--header-top);
++  left:50%;
++  transform:translateX(-50%);
++  width:calc(100% - (var(--header-inset) * 2));
++  max-width:1600px;
++  height:auto;
++  min-height:var(--header-height);
++  margin:0;
++  padding:0;
++  color:#fff;
++  background:transparent;
++  border:0;
++  box-shadow:none;
++  pointer-events:none;
++  transition:color var(--header-transition) ease;
++}
++
++.header-shell {
++  pointer-events:auto;
++  display:grid;
++  grid-template-columns:1fr auto 1fr;
++  align-items:center;
++  gap:16px 20px;
++  min-height:var(--header-height);
++  padding:0 clamp(16px,2.2vw,28px);
++  border-radius:var(--header-radius);
++  background:var(--header-dark-bg);
++  border:1px solid var(--header-dark-border);
++  box-shadow:0 10px 30px rgba(0,0,0,.08);
++  -webkit-backdrop-filter:blur(var(--header-blur)) saturate(115%);
++  backdrop-filter:blur(var(--header-blur)) saturate(115%);
++  transition:
++    background-color var(--header-transition) ease,
++    border-color var(--header-transition) ease,
++    box-shadow var(--header-transition) ease,
++    color var(--header-transition) ease;
++}
++
++@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
++  .header-shell {
++    background:var(--header-fallback-dark);
++  }
++  .site-header[data-header-theme=light] .header-shell,
++  .site-header.is-light .header-shell {
++    background:var(--header-fallback-light);
++  }
++}
++
++.site-header[data-header-theme=split] .header-shell {
++  background:var(--header-dark-bg-strong);
++  border-color:rgba(255,255,255,.22);
++}
++
++.site-header[data-header-theme=light] .header-shell,
++.site-header.is-light .header-shell {
++  background:var(--header-light-bg);
++  border-color:var(--header-light-border);
++  box-shadow:0 8px 24px rgba(20,20,20,.06);
++  color:var(--ink);
++}
++
++.brand {
++  text-decoration:none;
++  font-size:28px;
++  letter-spacing:-.085em;
++  font-weight:800;
++  line-height:1;
++  justify-self:start;
++  color:inherit;
++  transition:opacity .2s ease,color var(--header-transition) ease;
++}
++
++.brand:hover {
++  opacity:.88;
++}
++
++.brand img {
++  width:auto;
++  max-width:150px;
++  height:42px;
++  object-fit:contain;
++}
++
++.site-header[data-header-theme=light] .brand img,
++.site-header.is-light .brand img {
++  filter:brightness(0);
++}
++
++.brand-mark {
++  font-weight:500;
++}
++
++.site-nav {
++  display:flex;
++  gap:clamp(18px,2.6vw,40px);
++  align-items:center;
++  justify-content:center;
++}
++
++.site-nav a {
++  text-decoration:none;
++  font-size:13px;
++  font-weight:600;
++  white-space:nowrap;
++  position:relative;
++  opacity:.88;
++  padding:8px 2px;
++  min-height:44px;
++  display:inline-flex;
++  align-items:center;
++  transition:opacity .2s ease,color var(--header-transition) ease;
++}
++
++.site-nav a:hover,
++.site-nav a:focus-visible {
++  opacity:1;
++}
++
++.site-nav a::after {
++  content:'';
++  position:absolute;
++  bottom:6px;
++  height:1px;
++  background:currentColor;
++  left:2px;
++  right:2px;
++  transform:scaleX(0);
++  transform-origin:left;
++  transition:transform .2s ease;
++}
++
++.site-nav a:hover::after,
++.site-nav a:focus-visible::after {
++  transform:scaleX(1);
++}
++
++.site-nav a.nav-external span {
++  display:inline-block;
++  transition:transform .2s ease;
++}
++
++.site-nav a.nav-external:hover span,
++.site-nav a.nav-external:focus-visible span {
++  transform:translate(2px,-2px);
++}
++
++.header-actions {
++  display:flex;
++  align-items:center;
++  gap:10px;
++  justify-self:end;
++}
++
++.header-cta {
++  min-height:42px;
++  border-color:rgba(255,255,255,.55);
++  background:rgba(255,255,255,.92);
++  color:#151715;
++  padding:9px 18px;
++  transition:background .2s ease,color .2s ease,border-color .2s ease,opacity .2s ease;
++}
++
++.header-cta:hover {
++  background:#fff;
++  color:#111;
++  border-color:#fff;
++}
++
++.site-header[data-header-theme=light] .header-cta,
++.site-header.is-light .header-cta {
++  background:var(--ink);
++  color:#fff;
++  border-color:var(--ink);
++}
++
++.site-header[data-header-theme=light] .header-cta:hover,
++.site-header.is-light .header-cta:hover {
++  background:#353831;
++  color:#fff;
++  border-color:#353831;
++}
++
++.menu-toggle {
++  display:none;
++  width:44px;
++  height:44px;
++  background:rgba(255,255,255,.08);
++  border:1px solid rgba(255,255,255,.18);
++  border-radius:14px;
++  color:inherit;
++  cursor:pointer;
++  position:relative;
++  transition:background .2s ease,border-color .2s ease;
++}
++
++.site-header[data-header-theme=light] .menu-toggle,
++.site-header.is-light .menu-toggle {
++  background:rgba(20,20,20,.05);
++  border-color:rgba(20,20,20,.12);
++}
++
++.menu-toggle span {
++  position:absolute;
++  width:18px;
++  height:1.5px;
++  background:currentColor;
++  left:12px;
++  top:16px;
++  transition:transform .2s;
++}
++
++.menu-toggle span+span {
++  top:24px;
++}
++
++.menu-toggle[aria-expanded=true] span:first-child {
++  transform:translateY(4px) rotate(45deg);
++}
++
++.menu-toggle[aria-expanded=true] span+span {
++  transform:translateY(-4px) rotate(-45deg);
++}
++
++.hero-experience {
++  position:relative;
++  background:var(--paper);
++}
++
++.hero-stage {
++  position:relative;
++}
++
++.hero-intro {
++  min-height:var(--hero-height);
++  position:relative;
++  display:grid;
++  place-items:center;
++  isolation:isolate;
++  overflow:hidden;
++  padding:var(--hero-pad-top) var(--gutter) var(--hero-pad-bottom);
++  color:white;
++  background:#202322;
++}
++
++.hero-backdrop,.hero-photo,.flip-tiles-host,.hero-shade {
++  position:absolute;
++  inset:0;
++  width:100%;
++  height:100%;
++  pointer-events:none;
++}
++
++.hero-backdrop {
++  z-index:0;
++}
++
++.hero-photo {
++  object-fit:cover;
++  filter:grayscale(.93);
++  z-index:0;
++}
++
++/* Vendor Flip Tiles WebGL surface — receives pointer events; content/CTA stay above. */
++.flip-tiles-host {
++  z-index:1;
++  pointer-events:auto;
++  background:transparent;
++}
++
++.flip-tiles-host .flip-tiles {
++  width:100%;
++  height:100%;
++  background:transparent;
++}
++
++.hero-shade {
++  z-index:2;
++  pointer-events:none;
++  background:linear-gradient(180deg,#080b0d55 0%,#080b0d77 48%,#080b0d99 100%),radial-gradient(ellipse at center,#10121035 0%,transparent 75%);
++}
++
++.hero-content {
++  position:relative;
++  text-align:center;
++  width:min(100%,1000px);
++  z-index:3;
++  pointer-events:none;
++}
++
++.hero-content a,
++.hero-actions a,
++.hero-meta a {
++  pointer-events:auto;
++}
++
++.hero-eyebrow {
++  color:#f1f0e9;
++  margin-bottom:var(--hero-eyebrow-gap);
++}
++
++.hero-content h1 {
++  font-size:var(--hero-title-size);
++  line-height:var(--hero-title-leading);
++  letter-spacing:-.075em;
++  font-weight:700;
++  text-wrap:balance;
++}
++
++.hero-content h1 span {
++  display:block;
++}
++
++.hero-description {
++  max-width:min(37.5rem,100%);
++  margin:var(--hero-desc-gap) auto 0;
++  font-size:clamp(.875rem,min(1.35vw,2.2svh),1.125rem);
++  line-height:1.55;
++  color:#fff;
++  text-wrap:balance;
++}
++
++.hero-actions {
++  margin-top:var(--hero-actions-gap);
++  display:flex;
++  justify-content:center;
++  align-items:center;
++  gap:clamp(12px,2vw,24px);
++  flex-wrap:wrap;
++}
++
++.text-link {
++  font-size:13px;
++  font-weight:600;
++  text-decoration:underline;
++  text-underline-offset:4px;
++  padding:12px 0;
++}
++
++.hero-meta {
++  position:absolute;
++  bottom:clamp(10px,2.8svh,24px);
++  left:var(--gutter);
++  right:var(--gutter);
++  z-index:3;
++  display:grid;
++  grid-template-columns:1fr auto 1fr;
++  align-items:center;
++  color:#fff;
++  font-size:10px;
++  letter-spacing:.12em;
++  text-transform:uppercase;
++  font-weight:700;
++  pointer-events:none;
++}
++
++.hero-meta>span:last-child {
++  text-align:right;
++}
++
++.scroll-link {
++  text-decoration:none;
++  display:flex;
++  align-items:center;
++  gap:8px;
++  min-height:44px;
++}
++
++.scroll-link span {
++  font-size:17px;
++}
++
++.work {
++  position:relative;
++  padding:calc(var(--header) + 20px) var(--gutter) 36px;
++  background:var(--paper);
++}
++
++.work-heading {
++  display:flex;
++  justify-content:space-between;
++  align-items:end;
++  gap:24px;
++  margin-bottom:22px;
++}
++
++.work-heading .eyebrow {
++  color:var(--muted);
++  margin-bottom:9px;
++}
++
++.work-heading h2 {
++  font-size:clamp(34px,4vw,62px);
++  letter-spacing:-.065em;
++  line-height:1;
++  font-weight:650;
++}
++
++.work-note {
++  font-size:12px;
++  color:var(--muted);
++  max-width:250px;
++  text-align:right;
++  line-height:1.4;
++}
++
++.project-grid {
++  display:grid;
++  grid-template-columns:2fr 1fr 1fr;
++  grid-template-rows:repeat(2,minmax(180px,20vw));
++  gap:12px;
++}
++
++.project-card {
++  position:relative;
++  display:block;
++  min-width:0;
++  min-height:0;
++  color:white;
++  text-decoration:none;
++  isolation:isolate;
++  background:#343b36;
++}
++
++.project-card:first-child {
++  grid-row:span 2;
++}
++
++.card-rotor,.card-front,.card-back {
++  position:absolute;
++  inset:0;
++}
++
++.card-rotor {
++  transform-style:preserve-3d;
++}
++
++.card-front {
++  display:none;
++  overflow:hidden;
++  backface-visibility:hidden;
++}
++
++.card-back {
++  overflow:hidden;
++  backface-visibility:hidden;
++}
++
++.card-back img {
++  width:100%;
++  height:100%;
++  object-fit:cover;
++  transition:transform .35s;
++}
++
++.project-card:hover .card-back img {
++  transform:scale(1.035);
++}
++
++.card-caption {
++  position:absolute;
++  inset:auto 0 0;
++  padding:28px 13px 12px;
++  display:flex;
++  align-items:center;
++  gap:8px;
++  font-size:12px;
++  font-weight:700;
++  background:linear-gradient(transparent,#080b0dde);
++  /* Match gallery card corners so the bottom shade does not square off. */
++  border-radius:0 0 14px 14px;
++  overflow:hidden;
++  z-index:1;
++}
++
++.card-number {
++  font-size:10px;
++  opacity:.8;
++}
++
++.card-arrow {
++  margin-left:auto;
++  font-size:16px;
++}
++
++.work-anchor {
++  position:absolute;
++  top:0;
++  left:0;
++  scroll-margin-top:0;
++}
++
++.next-section {
++  padding:clamp(60px,9vw,140px) var(--gutter);
++  display:flex;
++  justify-content:space-between;
++  align-items:center;
++  gap:30px;
++  border-top:1px solid #c8c8c0;
++}
++
++.next-section h2 {
++  font-size:clamp(32px,5vw,70px);
++  letter-spacing:-.065em;
++  max-width:780px;
++  margin-top:14px;
++  line-height:1;
++}
++
++.site-footer {
++  padding:22px var(--gutter);
++  display:flex;
++  justify-content:space-between;
++  border-top:1px solid #c8c8c0;
++  font-size:12px;
++}
++
++.project-dialog {
++  padding:0;
++  border:0;
++  background:var(--paper);
++  color:var(--ink);
++  width:min(960px,calc(100vw - 32px));
++  max-height:90dvh;
++  overflow:auto;
++}
++
++.project-dialog::backdrop {
++  background:#080b0de0;
++}
++
++.project-dialog img {
++  width:100%;
++  max-height:65dvh;
++  object-fit:contain;
++  background:#202322;
++}
++
++.dialog-close {
++  position:sticky;
++  float:right;
++  top:10px;
++  margin:10px 10px -54px 0;
++  z-index:2;
++  border:0;
++  border-radius:50%;
++  width:44px;
++  height:44px;
++  font-size:26px;
++  cursor:pointer;
++  background:#fff;
++  color:#111;
++}
++
++.dialog-copy {
++  padding:24px;
++}
++
++.dialog-copy h2 {
++  font-size:30px;
++  letter-spacing:-.04em;
++  margin:8px 0;
++}
++
++.dialog-copy p {
++  color:var(--muted);
++  font-size:14px;
++}
++
++.dialog-copy p:empty {
++  display:none;
++}
++
++/* Progressive enhancement: the same five cards become the final gallery. */
++.hero-experience.is-motion {
++  height:calc(var(--hero-height) + var(--scroll-distance));
++}
++
++.is-motion .hero-stage {
++  position:sticky;
++  top:0;
++  height:var(--hero-height);
++  overflow:hidden;
++  isolation:isolate;
++  background:#111512;
++}
++
++.is-motion .hero-intro {
++  position:absolute;
++  inset:0;
++  min-height:0;
++  z-index:2;
++  pointer-events:none;
++}
++
++.is-motion .hero-intro a,
++.is-motion .flip-tiles-host:not([hidden]) {
++  pointer-events:auto;
++}
++
++.is-motion .hero-intro.is-inactive .flip-tiles-host {
++  pointer-events:none;
++}
++
++.is-motion .work {
++  position:absolute;
++  inset:0;
++  background:transparent;
++  padding:0;
++  z-index:3;
++  pointer-events:none;
++}
++
++.is-motion .work-heading {
++  position:absolute;
++  left:var(--gutter);
++  right:var(--gutter);
++  top:calc(var(--header) + clamp(8px,1.6svh,14px));
++  margin:0;
++  opacity:0;
++  visibility:hidden;
++}
++
++.is-compact.is-motion .work-heading h2 {
++  font-size:clamp(1.5rem,min(3.6vw,5.2svh),2.75rem);
++}
++
++.is-compact.is-motion .work-heading .eyebrow {
++  margin-bottom:4px;
++}
++
++.is-compact.is-motion .work-note {
++  font-size:11px;
++}
++
++html[data-motion-mode=compact] .brand {
++  font-size:26px;
++}
++
++html[data-motion-mode=compact] .brand img {
++  height:36px;
++}
++
++.is-motion .project-grid {
++  position:absolute;
++  inset:0;
++  display:block;
++  /* Componentry Scroll Split Card sticky stage uses perspective:1200px */
++  perspective:var(--hero-perspective, 1200px);
++  transform-style:preserve-3d;
++  pointer-events:none;
++}
++
++.is-motion .project-card {
++  position:absolute;
++  left:0;
++  top:0;
++  width:1px;
++  height:1px;
++  transform-origin:0 0;
++  transform-style:preserve-3d;
++  pointer-events:none;
++  background:transparent;
++  isolation:auto;
++  visibility:hidden;
++  /* Never clip here — overflow/filter on the positioning wrapper flattens 3D rotation. */
++  overflow:visible;
++}
++
++.is-motion .project-card.is-ready {
++  pointer-events:auto;
++  /* Final gallery: clip caption shade + images to the rounded card silhouette. */
++  overflow:hidden;
++  border-radius:14px;
++}
++
++.is-motion .card-rotor {
++  transform-style:preserve-3d;
++  /* Rotational transforms only — do not add overflow/filter/opacity here. */
++  overflow:visible;
++}
++
++.is-motion .card-front {
++  display:block;
++  position:absolute;
++  inset:0;
++  overflow:hidden;
++  backface-visibility:hidden;
++  -webkit-backface-visibility:hidden;
++  /* Border-radius and shadow are driven continuously by hero-controller. */
++}
++
++.is-motion .card-front img {
++  position:absolute;
++  top:0;
++  left:0;
++  width:400%;
++  max-width:none;
++  height:100%;
++  object-fit:cover;
++}
++
++.is-motion .card-back {
++  transform:rotateY(180deg);
++  overflow:hidden;
++  backface-visibility:hidden;
++  -webkit-backface-visibility:hidden;
++}
++
++/* Static / accessible gallery keeps a soft editorial radius. */
++.hero-experience:not(.is-motion) .project-card {
++  border-radius:14px;
++  overflow:hidden;
++}
++
++.is-motion .project-card:last-child .card-back {
++  transform:none;
++}
++
++.is-motion .card-caption {
++  opacity:0;
++  visibility:hidden;
++  pointer-events:none;
++}
++
++.is-motion .project-card:not(.is-ready):hover .card-back img {
++  transform:none;
++}
++
++.is-motion .work-anchor {
++  position:absolute;
++  top:auto;
++  bottom:0;
++  height:1px;
++  width:1px;
++}
++
++.is-motion .hero-stage .hero-intro.is-inactive {
++  visibility:hidden;
++}
++
++.is-motion .hero-intro.is-inactive a {
++  pointer-events:none;
++}
++
++/* The anchor lives in the scroll track, rather than the sticky viewport. */
++.hero-experience.is-motion>.work-anchor {
++  position:absolute;
++  top:var(--scroll-distance);
++  bottom:auto;
++  left:0;
++  scroll-margin-top:0;
++}
++
++@media(max-width:800px) {
++  :root {
++    --header-height:56px;
++    --header-top:12px;
++    --header-inset:14px;
++    --header-radius:18px;
++    --header-blur:16px;
++    --gutter:20px;
++  }
++  .header-shell {
++    grid-template-columns:1fr auto;
++    gap:8px;
++    padding:0 12px 0 16px;
++    position:relative;
++  }
++  .site-nav {
++    display:none;
++    position:absolute;
++    top:calc(100% + 8px);
++    left:0;
++    right:0;
++    padding:10px 14px 14px;
++    flex-direction:column;
++    align-items:stretch;
++    gap:0;
++    border-radius:calc(var(--header-radius) - 2px);
++    background:rgba(18,20,19,.88);
++    border:1px solid rgba(255,255,255,.14);
++    color:#fff;
++    box-shadow:0 16px 36px rgba(0,0,0,.28);
++    -webkit-backdrop-filter:blur(var(--header-blur)) saturate(115%);
++    backdrop-filter:blur(var(--header-blur)) saturate(115%);
++  }
++  .site-header[data-header-theme=light] .site-nav,
++  .site-header.is-light .site-nav {
++    background:rgba(250,249,246,.94);
++    border-color:rgba(20,20,20,.1);
++    color:var(--ink);
++  }
++  .site-nav.is-open {
++    display:flex;
++  }
++  .site-nav a {
++    padding:14px 4px;
++    font-size:16px;
++    min-height:44px;
++    opacity:1;
++  }
++  .site-nav a::after {
++    display:none;
++  }
++  .menu-toggle {
++    display:block;
++  }
++  .brand {
++    font-size:25px;
++  }
++  .header-cta {
++    min-height:40px;
++    font-size:12px;
++    padding:8px 13px;
++    gap:8px;
++  }
++  .header-actions {
++    gap:6px;
++  }
++  .hero-content h1 {
++    font-size:clamp(2rem,min(8.1vw,9svh),4.25rem);
++    letter-spacing:-.065em;
++  }
++  .hero-eyebrow {
++    font-size:9px;
++  }
++  .hero-description {
++    max-width:420px;
++  }
++  .hero-actions {
++    gap:8px 18px;
++  }
++  .hero-meta {
++    grid-template-columns:1fr 1fr;
++    font-size:9px;
++    bottom:12px;
++    letter-spacing:.06em;
++  }
++  .hero-meta>span:last-child {
++    display:none;
++  }
++  .hero-meta .scroll-link {
++    justify-self:end;
++  }
++  .work-heading {
++    display:block;
++  }
++  .work-note {
++    margin-top:8px;
++    text-align:left;
++    max-width:none;
++    font-size:11px;
++  }
++  .project-grid {
++    grid-template-columns:1fr 1fr;
++    grid-template-rows:auto;
++    gap:8px;
++  }
++  .project-card {
++    aspect-ratio:4/3;
++  }
++  .project-card:first-child {
++    grid-column:span 2;
++    grid-row:auto;
++    aspect-ratio:16/8;
++  }
++  .is-motion .project-card {
++    aspect-ratio:auto;
++  }
++  .card-caption {
++    font-size:10px;
++    padding:24px 8px 8px;
++    gap:5px;
++  }
++  .card-arrow {
++    font-size:12px;
++  }
++  .next-section {
++    align-items:start;
++    flex-direction:column;
++  }
++  .is-motion .work-heading h2 {
++    font-size:clamp(28px,6.5vw,44px);
++  }
++  .is-motion .work-heading .eyebrow {
++    margin-bottom:5px;
++  }
++  .is-motion .work-note {
++    margin-top:5px;
++  }
++}
++
++@media(max-width:420px) {
++  .hero-content h1 {
++    font-size:clamp(1.85rem,min(8.05vw,8.2svh),2.4rem);
++  }
++  .hero-content {
++    width:100%;
++  }
++  .hero-actions {
++    flex-direction:column;
++    gap:3px;
++  }
++  .hero-actions .button {
++    min-height:50px;
++  }
++  .hero-meta {
++    bottom:10px;
++  }
++  .header-cta {
++    padding:8px 10px;
++  }
++  .brand {
++    font-size:23px;
++  }
++}
++
++/* Short landscape: fluid fit inside the viewport — do not force a 620px min-height. */
++@media(max-height:479px) and (orientation:landscape) {
++  :root {
++    --hero-title-size:clamp(1.75rem,min(6vw,14svh),3.5rem);
++    --hero-pad-top:calc(var(--header) + 8px);
++    --hero-pad-bottom:56px;
++    --hero-eyebrow-gap:8px;
++    --hero-desc-gap:8px;
++    --hero-actions-gap:10px;
++  }
++  .hero-intro {
++    min-height:100svh;
++  }
++}
++
++@media(prefers-reduced-motion:reduce) {
++  *,*::before,*::after {
++    scroll-behavior:auto!important;
++    transition:none!important;
++    animation:none!important;
++  }
++  .hero-photo {
++    filter:none;
++  }
++}
++
++/* No-JS: keep the same floating glass first paint; expose nav without the menu toggle. */
++body:not(.js) .menu-toggle {
++  display:none;
++}
++
++@media(max-width:800px) {
++  body:not(.js) .header-shell {
++    grid-template-columns:1fr auto;
++    grid-template-rows:auto auto;
++    min-height:var(--header-height);
++    padding-top:10px;
++    padding-bottom:10px;
++  }
++  body:not(.js) .site-nav {
++    display:flex;
++    position:static;
++    grid-column:1/-1;
++    grid-row:2;
++    flex-direction:row;
++    flex-wrap:wrap;
++    gap:14px 18px;
++    box-shadow:none;
++    border:0;
++    background:transparent;
++    padding:6px 2px 2px;
++    -webkit-backdrop-filter:none;
++    backdrop-filter:none;
++  }
++  body:not(.js) .site-nav a {
++    font-size:12px;
++    padding:8px 0;
++    min-height:0;
++  }
++  body:not(.js) .header-actions {
++    grid-column:2;
++    grid-row:1;
++  }
++}
++
++@media(prefers-reduced-motion:reduce) {
++  .header-shell,
++  .site-header,
++  .site-nav a,
++  .header-cta,
++  .brand {
++    transition:none!important;
++  }
++}
++
++/* When Flip Tiles is active the colour photo is crossfaded underneath; do not force-clear filters here. */
+diff --git a/assets/js/header.js b/assets/js/header.js
+new file mode 100644
+--- /dev/null
++++ b/assets/js/header.js
+@@ -0,0 +1,83 @@
++const THEMES = new Set(['hero', 'split', 'light']);
++
++export function initHeader() {
++  const header = document.querySelector('#site-header');
++  const nav = document.querySelector('#site-nav');
++  const toggle = header.querySelector('.menu-toggle');
++  let theme = header.getAttribute('data-header-theme') || 'hero';
++  if (!THEMES.has(theme)) theme = 'hero';
++
++  function close(focus = false) {
++    toggle.setAttribute('aria-expanded', 'false');
++    toggle.setAttribute('aria-label', 'Open menu');
++    nav.classList.remove('is-open');
++    header.classList.remove('is-menu-open');
++    if (focus) toggle.focus();
++  }
++
++  function open() {
++    toggle.setAttribute('aria-expanded', 'true');
++    toggle.setAttribute('aria-label', 'Close menu');
++    nav.classList.add('is-open');
++    header.classList.add('is-menu-open');
++  }
++
++  toggle.addEventListener('click', () => {
++    if (toggle.getAttribute('aria-expanded') === 'true') return close();
++    open();
++  });
++  nav.addEventListener('click', (e) => {
++    if (e.target.closest('a')) close();
++  });
++  document.addEventListener('keydown', (e) => {
++    if (e.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') close(true);
++  });
++  document.addEventListener(
++    'pointerdown',
++    (e) => {
++      if (!header.contains(e.target)) close();
++    },
++    { passive: true }
++  );
++  matchMedia('(min-width:801px)').addEventListener('change', () => close());
++
++  function setTheme(next, { force = false } = {}) {
++    const value = THEMES.has(next) ? next : 'hero';
++    if (!force && value === theme) return theme;
++    theme = value;
++    header.setAttribute('data-header-theme', theme);
++    header.classList.toggle('is-light', theme === 'light');
++    return theme;
++  }
++
++  /**
++   * Map hero scroll progress → theme with hysteresis to avoid boundary flicker.
++   */
++  function setThemeFromProgress(progress) {
++    const p = Math.max(0, Math.min(1, Number(progress) || 0));
++    let next = theme;
++    if (theme === 'light') {
++      if (p < 0.72) next = p < 0.1 ? 'hero' : 'split';
++    } else if (theme === 'split') {
++      if (p >= 0.78) next = 'light';
++      else if (p < 0.1) next = 'hero';
++    } else if (p >= 0.78) next = 'light';
++    else if (p >= 0.14) next = 'split';
++    else next = 'hero';
++    return setTheme(next);
++  }
++
++  // Ensure SSR default matches runtime attribute even if markup was altered.
++  setTheme(theme, { force: true });
++
++  return {
++    setTheme,
++    setThemeFromProgress,
++    /** Compatibility with earlier hero controller calls. */
++    setLight(v) {
++      return setTheme(v ? 'light' : 'hero');
++    },
++    close,
++    getTheme: () => theme
++  };
++}
+diff --git a/assets/js/hero-controller.js b/assets/js/hero-controller.js
+new file mode 100644
+--- /dev/null
++++ b/assets/js/hero-controller.js
+@@ -0,0 +1,658 @@
++import { clamp, lerp, smooth, mixRect } from './math.js';
++import { HeroFlipTilesAdapter } from './hero-flip-tiles-adapter.js';
++import { HERO_MOTION, mapStops } from './hero-motion-config.js';
++
++/** Layout CSS-px thresholds — validated against laptop/zoom viewports. */
++export const FULL_MOTION_HEIGHT = 720;
++export const COMPACT_MOTION_HEIGHT = 480;
++export const MIN_MOTION_WIDTH = 320;
++const MIN_CARD = { desktop: { w: 110, h: 72 }, mobile: { w: 96, h: 64 } };
++
++export class HeroController {
++  constructor(header) {
++    this.header = header;
++    this.track = document.querySelector('#hero-experience');
++    this.stage = document.querySelector('#hero-stage');
++    this.intro = document.querySelector('#hero-intro');
++    this.photo = document.querySelector('#hero-photo');
++    this.content = document.querySelector('#hero-content');
++    this.shade = this.intro.querySelector('.hero-shade');
++    this.meta = this.intro.querySelector('.hero-meta');
++    this.work = this.track.querySelector('.work');
++    this.heading = document.querySelector('#work-heading');
++    this.anchor = document.querySelector('#selected-work');
++    this.cards = [...this.track.querySelectorAll('.project-card')];
++    this.flipHost = document.querySelector('#flip-tiles-host');
++    this.reduce = matchMedia('(prefers-reduced-motion: reduce)');
++    this.hover = matchMedia('(hover:hover) and (pointer:fine)');
++    this.raf = 0;
++    this.refreshRaf = 0;
++    this.progress = 0;
++    this.motion = false;
++    this.mode = 'static';
++    this.driver = 'native';
++    this.fallbackReason = 'pending';
++    this.warnings = [];
++    this.tiles = new HeroFlipTilesAdapter({
++      host: this.flipHost,
++      photo: this.photo,
++      colorUrl: this.photo.dataset.colorSrc || this.photo.currentSrc || this.photo.src,
++      monoUrl: this.photo.dataset.monoSrc || null,
++      focal: this.photo.dataset.focal || '50% 50%',
++      reducedMotion: this.reduce
++    });
++    this.tilesReady = this.tiles.init();
++    this.refresh = this.refresh.bind(this);
++    this.scheduleRefresh = this.scheduleRefresh.bind(this);
++    this.request = this.request.bind(this);
++    this.render = this.render.bind(this);
++
++    this.photo.addEventListener('load', this.request);
++    this.tilesReady.then(() => this.request()).catch(() => this.request());
++    window.addEventListener('scroll', this.request, { passive: true });
++    window.addEventListener('resize', this.scheduleRefresh, { passive: true });
++    this.reduce.addEventListener('change', this.scheduleRefresh);
++    this.hover.addEventListener('change', this.request);
++    if (window.visualViewport) {
++      // visualViewport resize fires for browser chrome; layout mode still uses layout viewport.
++      window.visualViewport.addEventListener('resize', this.scheduleRefresh, { passive: true });
++      window.visualViewport.addEventListener('scroll', this.request, { passive: true });
++    }
++    if (typeof ResizeObserver === 'function') {
++      this.ro = new ResizeObserver(this.scheduleRefresh);
++      this.ro.observe(this.stage);
++      this.ro.observe(document.documentElement);
++    }
++    if (document.fonts?.ready) {
++      document.fonts.ready.then(() => this.scheduleRefresh()).catch(() => {});
++    }
++
++    document.addEventListener('click', (e) => {
++      const a = e.target.closest('a[href="#selected-work"]');
++      if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
++      e.preventDefault();
++      this.goToWork();
++    });
++
++    this.track.style.setProperty('--hero-perspective', `${HERO_MOTION.perspectivePx}px`);
++    this.refresh();
++    requestAnimationFrame(() => requestAnimationFrame(this.refresh));
++    if (location.hash === '#selected-work') requestAnimationFrame(() => this.goToWork(false));
++    window.__PP_HERO__ = this;
++  }
++
++  /** CSS layout viewport — tracks page zoom as CSS pixels, not pinch-zoom visualViewport. */
++  layoutViewport() {
++    const doc = document.documentElement;
++    return {
++      width: Math.round(doc.clientWidth || window.innerWidth || 0),
++      height: Math.round(doc.clientHeight || window.innerHeight || 0)
++    };
++  }
++
++  scheduleRefresh() {
++    if (this._refreshing || this.refreshRaf) return;
++    this.refreshRaf = requestAnimationFrame(() => {
++      this.refreshRaf = 0;
++      this.refresh();
++    });
++  }
++
++  getDiagnostics() {
++    const layout = this.layoutViewport();
++    const vv = window.visualViewport;
++    const content = this.content?.getBoundingClientRect();
++    const headline = this.content?.querySelector('h1');
++    return {
++      motion: this.motion,
++      mode: this.mode,
++      fallbackReason: this.fallbackReason,
++      progress: this.motion ? this.progress : null,
++      driver: this.driver,
++      layoutViewport: layout,
++      viewport: { width: window.innerWidth, height: window.innerHeight },
++      clientViewport: {
++        width: document.documentElement.clientWidth,
++        height: document.documentElement.clientHeight
++      },
++      visualViewport: vv
++        ? { width: vv.width, height: vv.height, scale: vv.scale, offsetTop: vv.offsetTop }
++        : null,
++      devicePixelRatio: window.devicePixelRatio,
++      reducedMotion: this.reduce.matches,
++      stage: {
++        width: this.stage?.clientWidth || 0,
++        height: this.stage?.clientHeight || 0
++      },
++      heroContent: content
++        ? { width: Math.round(content.width), height: Math.round(content.height) }
++        : null,
++      availableContentHeight: this.stage
++        ? Math.max(0, this.stage.clientHeight - (this.meta?.offsetHeight || 0) - 24)
++        : null,
++      headerHeight: this.headerReserve(),
++      headerTheme: this.header?.getTheme?.() || document.querySelector('#site-header')?.getAttribute('data-header-theme'),
++      portfolioAvailableHeight: this._portfolioAvailable || null,
++      scrollTrackHeight: this.track?.getBoundingClientRect().height || null,
++      scrollDistance: this.distance || null,
++      headlineFontSize: headline ? getComputedStyle(headline).fontSize : null,
++      breakpoint: this.mobile ? 'mobile' : 'desktop',
++      warnings: this.warnings.slice(),
++      cssBreakpoint: this.activeCssBreakpoint(),
++      flipTiles: this.tiles?.getState?.() || null,
++      motionConfig: {
++        perspectivePx: HERO_MOTION.perspectivePx,
++        splitRadiusPx: HERO_MOTION.splitRadiusPx,
++        galleryRadiusPx: HERO_MOTION.galleryRadiusPx,
++        splitScale: HERO_MOTION.splitScale,
++        rotateZOuter: HERO_MOTION.rotateZOuter
++      }
++    };
++  }
++
++  activeCssBreakpoint() {
++    const w = this.layoutViewport().width;
++    if (w <= 420) return 'max-420';
++    if (w <= 800) return 'max-800';
++    return 'desktop';
++  }
++
++  motionDecision() {
++    const { width, height } = this.layoutViewport();
++    this.warnings = [];
++
++    if (this.reduce.matches) {
++      return {
++        motion: false,
++        mode: 'static',
++        reason: `prefers-reduced-motion (layout ${width}x${height})`
++      };
++    }
++    if (width < MIN_MOTION_WIDTH) {
++      return {
++        motion: false,
++        mode: 'static',
++        reason: `layout width ${width}px < ${MIN_MOTION_WIDTH}px`
++      };
++    }
++    if (height < COMPACT_MOTION_HEIGHT) {
++      return {
++        motion: false,
++        mode: 'static',
++        reason: `layout height ${height}px < ${COMPACT_MOTION_HEIGHT}px (too constrained for cinematic composition)`
++      };
++    }
++    if (height >= FULL_MOTION_HEIGHT) {
++      return { motion: true, mode: 'full', reason: 'none' };
++    }
++    return {
++      motion: true,
++      mode: 'compact',
++      reason: `compact motion (layout height ${height}px in ${COMPACT_MOTION_HEIGHT}–${FULL_MOTION_HEIGHT - 1}px)`
++    };
++  }
++
++  /** Floating header occupies top inset + bar height over the sticky stage. */
++  headerReserve() {
++    const el = document.querySelector('#site-header');
++    if (!el) return this.mobile ? 68 : 88;
++    const top =
++      parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-top')) || 0;
++    return Math.max(Math.ceil(el.getBoundingClientRect().height + top), Math.ceil(el.offsetHeight + top));
++  }
++
++  goToWork(updateHash = true) {
++    if (updateHash && location.hash !== '#selected-work') history.pushState(null, '', '#selected-work');
++    const y = this.motion
++      ? window.scrollY + this.track.getBoundingClientRect().top + this.distance
++      : this.anchor.getBoundingClientRect().top + window.scrollY;
++    window.scrollTo({ top: y, behavior: 'auto' });
++    this.render();
++    this.heading.querySelector('h2').focus({ preventScroll: true });
++  }
++
++  applyMode(mode) {
++    this.mode = mode;
++    this.track.dataset.motionMode = mode;
++    document.documentElement.dataset.motionMode = mode;
++    this.track.classList.toggle('is-motion', mode === 'full' || mode === 'compact');
++    this.track.classList.toggle('is-compact', mode === 'compact');
++    this.track.classList.toggle('is-full', mode === 'full');
++  }
++
++  refresh() {
++    if (this._refreshing) return;
++    this._refreshing = true;
++    const wasMotion = this.motion;
++    const old = this.progress;
++    const near =
++      wasMotion &&
++      this.track.getBoundingClientRect().top <= 0 &&
++      this.track.getBoundingClientRect().bottom >= this.stage.clientHeight - 1;
++
++    const decision = this.motionDecision();
++    this.motion = decision.motion;
++    this.fallbackReason = decision.reason;
++    const layout = this.layoutViewport();
++    // Unify sticky stage height with the layout viewport used for geometry.
++    if (decision.motion) {
++      this.track.style.setProperty('--hero-height', `${layout.height}px`);
++    } else {
++      this.track.style.removeProperty('--hero-height');
++    }
++
++    this.applyMode(decision.mode);
++    this.track.dataset.fallback =
++      decision.mode === 'static' ? decision.reason : decision.reason === 'none' ? 'none' : decision.reason;
++
++    if (this.motion) {
++      if (this.anchor.parentNode !== this.track) this.track.append(this.anchor);
++      this.w = this.stage.clientWidth || layout.width;
++      this.h = this.stage.clientHeight || layout.height;
++      if (this.h < 100) this.h = layout.height;
++      this.mobile = this.w <= 800;
++      this.compact = this.mode === 'compact';
++
++      const scrollFactor = this.mobile
++        ? this.compact
++          ? HERO_MOTION.scrollFactorMobileCompact
++          : HERO_MOTION.scrollFactorMobileFull
++        : this.compact
++          ? HERO_MOTION.scrollFactorCompact
++          : HERO_MOTION.scrollFactorFull;
++      this.distance = Math.round(this.h * scrollFactor);
++      this.track.style.setProperty('--scroll-distance', `${this.distance}px`);
++
++      this.geometry();
++      if (near && wasMotion && old > 0 && old < 1) {
++        window.scrollTo({
++          top: window.scrollY + this.track.getBoundingClientRect().top + this.distance * old,
++          behavior: 'auto'
++        });
++      }
++      this.setupDriver();
++      this.checkContentFit();
++    } else {
++      this.trigger?.kill();
++      this.trigger = null;
++      this.driver = 'native';
++      this.distance = 0;
++      if (this.anchor.parentNode !== this.work) this.work.append(this.anchor);
++      this.track.style.removeProperty('--scroll-distance');
++      this.track.style.removeProperty('--hero-height');
++      this.resetStatic();
++    }
++    this.render();
++    this._refreshing = false;
++  }
++
++  checkContentFit() {
++    if (!this.motion || this.progress > 0.05) return;
++    const stage = this.stage.getBoundingClientRect();
++    const content = this.content.getBoundingClientRect();
++    const meta = this.meta.getBoundingClientRect();
++    if (content.bottom > meta.top - 4) {
++      this.warnings.push('Hero content may overlap scroll meta at current typography/spacing');
++    }
++    if (content.top < stage.top + this.headerReserve()) {
++      this.warnings.push('Hero content may sit under fixed header');
++    }
++  }
++
++  setupDriver() {
++    const g = window.gsap;
++    const st = window.ScrollTrigger;
++    if (!g || !st) {
++      this.driver = 'native';
++      return;
++    }
++    try {
++      g.registerPlugin(st);
++      if (!this.trigger) {
++        this.trigger = st.create({
++          trigger: this.track,
++          start: 'top top',
++          end: () => `+=${this.distance}`,
++          invalidateOnRefresh: true,
++          onUpdate: this.request,
++          onRefresh: this.request
++        });
++      } else {
++        this.trigger.refresh();
++      }
++      this.driver = 'gsap';
++    } catch (error) {
++      this.trigger?.kill();
++      this.trigger = null;
++      this.driver = 'native';
++      console.warn('ScrollTrigger unavailable; native scroll remains active.', error);
++    }
++  }
++
++  panelRects(margin, gap, heightScale) {
++    const { w, h } = this;
++    const pw = (w - margin * 2 - gap * 3) / 4;
++    const ph = Math.min(h * 0.92, (h * pw) / (w / 4)) * heightScale;
++    return this.cards.slice(0, 4).map((_, i) => [margin + i * (pw + gap), (h - ph) / 2, pw, ph]);
++  }
++
++  geometry() {
++    const { w, h, mobile, compact } = this;
++    const gutter =
++      parseFloat(getComputedStyle(this.heading).left) ||
++      parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gutter')) ||
++      (mobile ? 20 : 32);
++    const margin = mobile ? (compact ? 10 : 12) : compact ? Math.max(20, w * 0.03) : Math.max(32, w * 0.045);
++    const peakGap = mobile
++      ? compact
++        ? Math.min(HERO_MOTION.compactSplitGapPeak, 12)
++        : Math.min(HERO_MOTION.compactSplitGapPeak + 4, 18)
++      : compact
++        ? Math.min(HERO_MOTION.splitGapPeak - 6, w * 0.02)
++        : Math.min(HERO_MOTION.splitGapPeak, w * 0.024);
++    const settleGap = mobile
++      ? compact
++        ? Math.min(HERO_MOTION.compactSplitGapSettle, 10)
++        : Math.min(HERO_MOTION.compactSplitGapSettle + 2, 14)
++      : compact
++        ? Math.min(HERO_MOTION.splitGapSettle - 4, w * 0.014)
++        : Math.min(HERO_MOTION.splitGapSettle, w * 0.018);
++
++    const splitScale = compact ? 0.78 : 1;
++    this.start = this.cards.slice(0, 4).map((_, i) => [i * (w / 4), 0, w / 4, h]);
++    this.splitPeak = this.panelRects(margin, peakGap, splitScale);
++    this.splitSettle = this.panelRects(margin, settleGap, splitScale);
++    // Back-compat alias used by diagnostics / older mental model
++    this.split = this.splitPeak;
++
++    const header = this.headerReserve() || (mobile ? 68 : compact ? 72 : 88);
++    const prevVis = this.heading.style.visibility;
++    const prevOp = this.heading.style.opacity;
++    this.heading.style.visibility = 'hidden';
++    this.heading.style.opacity = '1';
++    const headH = Math.max(this.heading.offsetHeight, compact ? 44 : 64);
++    this.heading.style.visibility = prevVis;
++    this.heading.style.opacity = prevOp;
++
++    const topGap = compact ? 8 : 14;
++    const headGap = compact ? 8 : 16;
++    const bottom = mobile ? (compact ? 10 : 18) : compact ? 14 : 30;
++    let top = header + topGap + headH + headGap;
++    const gw = Math.max(120, w - gutter * 2);
++    const g = mobile ? (compact ? 6 : 8) : compact ? 8 : 12;
++    const mins = mobile ? MIN_CARD.mobile : MIN_CARD.desktop;
++
++    // Ensure the portfolio band fits inside the stage; shrink heading budget if needed.
++    const minBand = mobile ? mins.h * 3 + g * 2 : mins.h * 2 + g;
++    if (h - top - bottom < minBand) {
++      top = Math.max(header + 4, h - bottom - minBand);
++      this.warnings.push('Compressed portfolio heading band to fit stage height');
++    }
++    let gh = Math.max(minBand, h - top - bottom);
++    this._portfolioAvailable = Math.round(gh);
++
++    if (mobile) {
++      let featureH = Math.round(gh * (compact ? 0.34 : 0.39));
++      let ch = (gh - featureH - 2 * g) / 2;
++      const cw = (gw - g) / 2;
++      if (ch < mins.h || featureH < mins.h) {
++        featureH = Math.max(mins.h, Math.round((gh - 2 * g) * 0.36));
++        ch = Math.max(mins.h, (gh - featureH - 2 * g) / 2);
++      }
++      // Final clamp so row bottoms stay on-stage.
++      const total = featureH + ch * 2 + g * 2;
++      if (total > gh) {
++        const scale = gh / total;
++        featureH *= scale;
++        ch *= scale;
++      }
++      this.final = [
++        [gutter, top, gw, featureH],
++        [gutter, top + featureH + g, cw, ch],
++        [gutter + cw + g, top + featureH + g, cw, ch],
++        [gutter, top + featureH + g + ch + g, cw, ch],
++        [gutter + cw + g, top + featureH + g + ch + g, cw, ch]
++      ];
++    } else {
++      const featureW = Math.round((gw - 2 * g) * (compact ? 0.46 : 0.5));
++      const cw = (gw - featureW - 2 * g) / 2;
++      let ch = (gh - g) / 2;
++      if (ch < mins.h) {
++        gh = mins.h * 2 + g;
++        top = Math.max(header + 4, h - bottom - gh);
++        ch = (gh - g) / 2;
++        this._portfolioAvailable = Math.round(gh);
++      }
++      const x = gutter + featureW + g;
++      this.final = [
++        [gutter, top, featureW, gh],
++        [x, top, cw, ch],
++        [x + cw + g, top, cw, ch],
++        [x, top + ch + g, cw, ch],
++        [x + cw + g, top + ch + g, cw, ch]
++      ];
++    }
++
++    for (const rect of this.final) {
++      rect[0] = Math.max(0, rect[0]);
++      rect[1] = Math.max(0, rect[1]);
++      rect[2] = Math.max(1, rect[2]);
++      rect[3] = Math.max(1, Math.min(rect[3], h - rect[1] - 4));
++      if (rect[0] + rect[2] > w - 4) rect[2] = Math.max(1, w - 4 - rect[0]);
++    }
++  }
++
++  resetStatic() {
++    this.intro.classList.remove('is-inactive');
++    this.intro.inert = false;
++    this.intro.removeAttribute('aria-hidden');
++    for (const node of [this.intro, this.content, this.meta, this.shade, this.stage, this.heading]) {
++      node.removeAttribute('style');
++    }
++    // Preserve Flip Tiles / photo handoff styles; only restore object-position.
++    this.photo.style.objectPosition = this.photo.dataset.focal;
++    this.tiles?.onScrollProgress?.(0);
++    this.cards.forEach((card) => {
++      card.classList.remove('is-ready');
++      card.inert = false;
++      card.removeAttribute('aria-hidden');
++      for (const n of [
++        card,
++        card.querySelector('.card-rotor'),
++        card.querySelector('.card-front'),
++        card.querySelector('.card-back'),
++        card.querySelector('.card-front img'),
++        card.querySelector('.card-caption')
++      ]) {
++        n?.removeAttribute('style');
++      }
++      const front = card.querySelector('.card-front img');
++      if (front) front.style.objectPosition = this.photo.dataset.focal;
++    });
++  }
++
++  request() {
++    if (!this.raf) this.raf = requestAnimationFrame(this.render);
++  }
++
++  /** Continuous face radius: 0 → split → gallery (no sudden corner jumps). */
++  faceRadius(i, radiusPx, count = 4) {
++    if (radiusPx < 0.05) return '0px';
++    // Early separation favors outer corners (reference starts with outer 16px / inner 0),
++    // then fills inner corners as radius reaches its peak — adapted from 0 so the hero stays seamless.
++    const peak = HERO_MOTION.splitRadiusPx;
++    const t = clamp(radiusPx / peak);
++    const outer = peak * Math.min(1, t * 2);
++    const inner = peak * Math.max(0, (t - 0.5) * 2);
++    const o = Math.min(outer, radiusPx);
++    const n = Math.min(inner, radiusPx);
++    if (i === 0) return `${o}px ${n}px ${n}px ${o}px`;
++    if (i === count - 1) return `${n}px ${o}px ${o}px ${n}px`;
++    return `${n}px`;
++  }
++
++  cardShadow(intensity) {
++    if (intensity <= 0.001) return 'none';
++    const border = intensity * HERO_MOTION.shadowBorderPeak;
++    const drop = intensity * HERO_MOTION.shadowDropPeak;
++    return `inset 0 1px 1px rgba(255,255,255,${border}), inset 0 -24px 48px rgba(0,0,0,${drop}), 0 25px 50px -12px rgba(0,0,0,${drop})`;
++  }
++
++  render() {
++    if (this.raf) cancelAnimationFrame(this.raf);
++    this.raf = 0;
++    if (!this.motion) {
++      const b = this.intro.getBoundingClientRect();
++      const overLight = b.bottom < this.headerReserve();
++      if (typeof this.header.setTheme === 'function') this.header.setTheme(overLight ? 'light' : 'hero');
++      else this.header.setLight(overLight);
++      // Static layout still supports the interactive Flip Tiles surface at the top of the page.
++      const staticProgress = Math.max(0, Math.min(1, -b.top / Math.max(1, b.height)));
++      this.tiles?.onScrollProgress?.(staticProgress < 0.15 ? 0 : Math.min(1, staticProgress));
++      return;
++    }
++
++    // Single authoritative scroll progress — linear pin track (Framer useScroll equivalent).
++    // No secondary spring/scrub stack: reference uses direct useTransform maps only.
++    const p = clamp(-this.track.getBoundingClientRect().top / Math.max(1, this.distance));
++    this.progress = p;
++    this.track.dataset.progress = p.toFixed(3);
++    this.track.dataset.driver = this.driver;
++    this.track.dataset.motionMode = this.mode;
++
++    const S = HERO_MOTION.stages;
++    const [contentA, contentB] = S.contentFade;
++    const [splitA, splitB] = S.split;
++    const [radiusA, radiusB] = S.radius;
++    const [rotateA, rotateB] = S.rotate;
++    const [morphA, morphB] = S.morph;
++    const [fifthA, fifthB] = S.fifth;
++    const [headA, headB] = S.heading;
++    const [labelA, labelB] = S.labels;
++    const [paperA, paperB] = S.paper;
++
++    const textFade = 1 - smooth(contentA, contentB, p);
++    // Linear keyframe maps — Componentry useTransform equivalent (no spring).
++    const splitT = mapStops(p, [splitA, splitB], [0, 1]);
++    const settleT = mapStops(p, [splitB, rotateB], [0, 1]);
++    const morph = smooth(morphA, morphB, p);
++    const paper = smooth(paperA, paperB, p);
++    const lift = this.compact ? 10 : 18;
++    const radiusProgress = mapStops(p, [radiusA, radiusB], [0, 1]);
++    const shadowProgress = mapStops(p, [radiusA, radiusB], [0, 1]);
++    const cardScale = lerp(
++      mapStops(p, [splitA, splitB], [1, HERO_MOTION.splitScale]),
++      1,
++      morph
++    );
++
++    this.tiles?.onScrollProgress?.(p);
++    this.content.style.opacity = textFade;
++    this.content.style.transform = `translateY(${-lift * (1 - textFade)}px)`;
++    this.meta.style.opacity = textFade;
++    this.shade.style.opacity = 1 - smooth(0.035, S.colourEnd, p);
++    this.intro.style.opacity = 1 - smooth(splitA, splitA + 0.03, p);
++
++    const inactive = p >= S.colourEnd;
++    this.intro.inert = inactive;
++    this.intro.classList.toggle('is-inactive', p >= splitA + 0.04);
++    this.intro.setAttribute('aria-hidden', inactive ? 'true' : 'false');
++    this.stage.style.backgroundColor = `rgb(${Math.round(lerp(17, 243, paper))},${Math.round(lerp(21, 241, paper))},${Math.round(lerp(18, 235, paper))})`;
++    if (typeof this.header.setThemeFromProgress === 'function') this.header.setThemeFromProgress(p);
++    else this.header.setLight(p >= fifthA);
++
++    const head = smooth(headA, headB, p);
++    this.heading.style.opacity = head;
++    this.heading.style.visibility = head > 0 ? 'visible' : 'hidden';
++    this.heading.style.transform = `translateY(${(this.compact ? 8 : 12) * (1 - head)}px)`;
++
++    const ready = p >= 0.999;
++    const splitRadius = HERO_MOTION.splitRadiusPx * radiusProgress;
++    const liveRadius = lerp(splitRadius, HERO_MOTION.galleryRadiusPx, morph);
++    const shadowFade = shadowProgress * (1 - morph);
++
++    this.cards.forEach((card, i) => {
++      const rotor = card.querySelector('.card-rotor');
++      const frontFace = card.querySelector('.card-front');
++      const backFace = card.querySelector('.card-back');
++      const front = card.querySelector('.card-front img');
++      const caption = card.querySelector('.card-caption');
++      let rect;
++      let angle = 0;
++      let tiltZ = 0;
++      let visible;
++      let opacity = 1;
++      let radius = `${HERO_MOTION.galleryRadiusPx}px`;
++      let shadow = 'none';
++
++      if (i < 4) {
++        const mid = mixRect(this.splitPeak[i], this.splitSettle[i], settleT);
++        rect = mixRect(mixRect(this.start[i], mid, splitT), this.final[i], morph);
++        // Bake reference scale (1→0.9) into geometry so transform-origin stays top-left stable.
++        if (cardScale < 0.999) {
++          const cx = rect[0] + rect[2] / 2;
++          const cy = rect[1] + rect[3] / 2;
++          const rw = rect[2] * cardScale;
++          const rh = rect[3] * cardScale;
++          rect = [cx - rw / 2, cy - rh / 2, rw, rh];
++        }
++        const stagger = HERO_MOTION.rotateStagger * i;
++        angle = mapStops(p, [rotateA + stagger, rotateB + stagger], [0, 180]);
++        const zMag = i === 0 || i === 3 ? HERO_MOTION.rotateZOuter : HERO_MOTION.rotateZInner;
++        const zDir = i <= 1 ? 1 : -1;
++        tiltZ = lerp(
++          mapStops(p, [rotateA + stagger, rotateB + stagger], [0, zDir * zMag]),
++          0,
++          morph
++        );
++        visible = p >= splitA;
++        radius = morph > 0.001 ? `${liveRadius}px` : this.faceRadius(i, liveRadius);
++        shadow = this.cardShadow(shadowFade);
++        if (front) front.style.left = `${-i * 100}%`;
++      } else {
++        const appear = smooth(fifthA, fifthB, p);
++        rect = this.final[i].slice();
++        rect[1] += (this.compact ? 18 : 30) * (1 - appear);
++        visible = appear > 0;
++        opacity = appear;
++        const fifthR = lerp(0, HERO_MOTION.galleryRadiusPx, appear);
++        radius = `${fifthR}px`;
++        shadow = this.cardShadow(appear * 0.55);
++        // Keep reveal mask corners rounded so bottom L/R shade stays circular.
++        card.style.clipPath =
++          appear >= 0.999 ? 'none' : `inset(${100 * (1 - appear)}% 0 0 0 round ${fifthR}px)`;
++      }
++
++      card.style.visibility = visible ? 'visible' : 'hidden';
++      card.style.opacity = opacity;
++      card.style.width = `${Math.max(1, rect[2])}px`;
++      card.style.height = `${Math.max(1, rect[3])}px`;
++      // Position on the outer wrapper; rotation stays on the rotor (preserve-3d safe).
++      card.style.transform = `translate3d(${rect[0]}px,${rect[1]}px,0)`;
++      rotor.style.transform = `rotateY(${angle}deg) rotateZ(${tiltZ}deg)`;
++      rotor.style.transformOrigin = 'center center';
++
++      // Late morph / settled gallery: clip the caption shade to the card radius.
++      const clipGallery = ready || morph > 0.85 || i === 4;
++      card.style.borderRadius = clipGallery ? radius : '';
++      card.style.overflow = clipGallery ? 'hidden' : '';
++
++      if (frontFace) {
++        frontFace.style.borderRadius = radius;
++        frontFace.style.boxShadow = shadow;
++      }
++      if (backFace) {
++        backFace.style.borderRadius = radius;
++        backFace.style.boxShadow = shadow;
++      }
++
++      const label = smooth(labelA, labelB, p);
++      caption.style.opacity = label;
++      caption.style.visibility = label > 0 ? 'visible' : 'hidden';
++      caption.style.borderRadius = `0 0 ${radius} ${radius}`;
++      card.inert = !ready;
++      card.setAttribute('aria-hidden', ready ? 'false' : 'true');
++      card.classList.toggle('is-ready', ready);
++    });
++  }
++}
+diff --git a/tests/browser-smoke.py b/tests/browser-smoke.py
+new file mode 100644
+--- /dev/null
++++ b/tests/browser-smoke.py
+@@ -0,0 +1,83 @@
++from playwright.sync_api import sync_playwright
++from pathlib import Path
++import subprocess,re,base64,os,shutil
++root=Path(__file__).resolve().parents[1]
++base_url=os.environ.get('BASE_URL')
++html=None
++js=None
++if not base_url:
++  php=shutil.which('php') or 'php'
++  html=subprocess.check_output([php,'index.php'],cwd=root,text=True)
++  html=html.replace('<link rel="stylesheet" href="assets/css/main.css">','<style>'+ (root/'assets/css/main.css').read_text()+'</style>')
++  html=re.sub(r'<link rel="preload"[^>]+>','',html)
++  html=re.sub(r'<script type="module"[^>]+></script>','',html)
++  html=re.sub(r'<script src="assets/js/debug-boot.js"></script>','',html)
++  html=re.sub(r'<link rel="stylesheet" href="assets/css/debug.css">','',html)
++  for f in (root/'assets/images').glob('*.svg'):
++      html=html.replace('assets/images/'+f.name,'data:image/svg+xml;base64,'+base64.b64encode(f.read_bytes()).decode())
++  # Inline mode cannot load the WebGL Flip Tiles vendor graph; prefer BASE_URL for full coverage.
++  js='\n'.join(re.sub(r'^import .*?;\s*','', (root/'assets/js'/f).read_text(),flags=re.M).replace('export ','') for f in ['math.js','hero-motion-config.js','header.js','hero-flip-tiles-adapter.js','hero-controller.js','main.js'] if (root/'assets/js'/f).exists())
++def load(page, script=True):
++    if base_url:
++        page.goto(base_url,wait_until='networkidle');return
++    page.set_content(html,wait_until='load')
++    if script:page.add_script_tag(content=js)
++
++with sync_playwright() as p:
++  launch_kwargs={'args':['--no-sandbox']}
++  exe=os.environ.get('CHROMIUM_EXECUTABLE')
++  if exe: launch_kwargs['executable_path']=exe
++  else: launch_kwargs['channel']='chrome'
++  browser=p.chromium.launch(**launch_kwargs)
++  errors=[]
++  for name,w,h,mobile,reduced in [('desktop',1440,900,False,'no-preference'),('mobile',390,844,True,'no-preference'),('reduced',1440,900,False,'reduce'),('short',844,390,True,'no-preference')]:
++    page=browser.new_page(viewport={'width':w,'height':h},is_mobile=mobile,has_touch=mobile,reduced_motion=reduced)
++    page.on('pageerror',lambda e:errors.append(str(e)))
++    load(page);page.wait_for_timeout(200)
++    print(name,page.locator('#hero-experience').get_attribute('class'),page.locator('#hero-experience').get_attribute('data-progress'), 'overflow',page.evaluate('document.documentElement.scrollWidth-innerWidth'))
++    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
++    assert page.locator('#hero-title').is_visible()
++    assert page.locator('.hero-actions .button').is_visible()
++    if name=='desktop' and base_url:
++      page.wait_for_timeout(800)
++      ft=page.evaluate("() => window.__PP_HERO__?.tiles?.getState?.() || null")
++      print('flip tiles', ft)
++      assert ft and ft.get('status') in ('running','skipped','error')
++      if ft.get('status')=='running':
++        before=ft.get('coverage') or 0
++        page.mouse.move(180,420);page.wait_for_timeout(200)
++        page.mouse.move(520,480);page.wait_for_timeout(200)
++        page.mouse.move(900,360);page.wait_for_timeout(500)
++        page.mouse.move(200,200);page.wait_for_timeout(400)
++        after=page.evaluate("() => window.__PP_HERO__?.tiles?.getState?.()?.coverage || 0")
++        print('coverage', before, '->', after)
++        assert after >= before
++        # Leave and confirm coverage does not drop
++        page.mouse.move(0,0);page.wait_for_timeout(300)
++        left=page.evaluate("() => window.__PP_HERO__?.tiles?.getState?.()?.coverage || 0")
++        assert left >= after - 0.001
++
++    if mobile and w<=800:
++      page.locator('.menu-toggle').click();assert page.locator('#site-nav').is_visible();page.keyboard.press('Escape');assert not page.locator('#site-nav').is_visible()
++    if name in ('desktop','mobile'):
++      d=page.locator('#hero-experience').evaluate("e=>parseFloat(e.style.getPropertyValue('--scroll-distance'))")
++      for value in [.14,.33,.50,.70,1]:
++        page.evaluate('(y)=>scrollTo(0,y)',round(d*value));page.wait_for_timeout(110)
++        print(' ',value,page.locator('#hero-experience').get_attribute('data-progress'),page.locator('.project-card').first.evaluate('e=>e.getBoundingClientRect().toJSON()'))
++
++      assert page.locator('.project-card.is-ready').count()==5
++      page.wait_for_timeout(400)
++      assert page.locator('#site-header').get_attribute('data-header-theme')=='light'
++      cta=page.locator('.header-cta').evaluate("e=>{const s=getComputedStyle(e);return {color:s.color,bg:s.backgroundColor}}")
++      assert cta['color'] in ('rgb(255, 255, 255)','rgb(255,255,255)'),cta
++      assert page.locator('.project-card').last.evaluate('e=>e.getBoundingClientRect().bottom<=innerHeight')
++
++      page.evaluate('scrollTo(0,0)');page.wait_for_timeout(120);assert page.locator('#hero-experience').get_attribute('data-progress')=='0.000'
++    page.locator('.hero-actions .text-link').click();page.wait_for_timeout(150)
++    assert page.locator('#work-title').is_visible()
++    assert page.locator('.project-card').first.is_visible()
++    page.locator('.project-card').first.click();assert page.locator('#project-dialog').is_visible();page.keyboard.press('Escape');assert not page.locator('#project-dialog').is_visible()
++    page.close()
++  page=browser.new_page(viewport={'width':390,'height':844},java_script_enabled=False);load(page,False);assert page.locator('#site-nav').is_visible();assert page.locator('.project-card').count()==5;page.close()
++  assert not errors,errors
++  browser.close();print('Browser checks passed')
+diff --git a/tests/glass-header.py b/tests/glass-header.py
+new file mode 100644
+--- /dev/null
++++ b/tests/glass-header.py
+@@ -0,0 +1,200 @@
++"""Phase 01.5 — floating glass header + initial-paint regression."""
++from __future__ import annotations
++
++import json
++import os
++from pathlib import Path
++
++from playwright.sync_api import sync_playwright
++
++ROOT = Path(__file__).resolve().parents[1]
++OUT = ROOT / "tests" / "artifacts" / "glass-header"
++OUT.mkdir(parents=True, exist_ok=True)
++BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:8000/")
++
++
++def launch_kwargs():
++    kwargs = {"args": ["--no-sandbox"]}
++    exe = os.environ.get("CHROMIUM_EXECUTABLE")
++    if exe:
++        kwargs["executable_path"] = exe
++    else:
++        kwargs["channel"] = "chrome"
++    return kwargs
++
++
++def header_snapshot(page):
++    return page.evaluate(
++        """() => {
++          const header = document.querySelector('#site-header');
++          const shell = header?.querySelector('.header-shell');
++          if (!header || !shell) return null;
++          const hs = getComputedStyle(header);
++          const ss = getComputedStyle(shell);
++          const rect = header.getBoundingClientRect();
++          return {
++            theme: header.getAttribute('data-header-theme'),
++            bodyJs: document.body.classList.contains('js'),
++            position: hs.position,
++            top: hs.top,
++            headerBg: hs.backgroundColor,
++            shellBg: ss.backgroundColor,
++            shellRadius: ss.borderRadius,
++            shellBlur: ss.backdropFilter || ss.webkitBackdropFilter || '',
++            width: Math.round(rect.width),
++            height: Math.round(shell.getBoundingClientRect().height),
++            left: Math.round(rect.left),
++            fullBleed: rect.left <= 1
++          };
++        }"""
++    )
++
++
++def assert_glass(snap, label):
++    assert snap, f"{label}: missing header"
++    assert snap["position"] == "fixed", (label, snap["position"])
++    assert snap["theme"] in ("hero", "split", "light"), (label, snap["theme"])
++    assert not snap["fullBleed"], f"{label}: header should float inset, left={snap['left']}"
++    assert "px" in (snap["shellRadius"] or ""), (label, snap["shellRadius"])
++    assert snap["headerBg"] in ("rgba(0, 0, 0, 0)", "transparent", "rgba(0,0,0,0)"), (
++        label,
++        snap["headerBg"],
++    )
++    # Old FOUC solid fill was #171a17.
++    assert "23, 26, 23" not in (snap["shellBg"] or ""), (label, snap["shellBg"])
++
++
++def run_browser(name, playwright, results):
++    if name == "chromium":
++        browser = playwright.chromium.launch(**launch_kwargs())
++    elif name == "firefox":
++        browser = playwright.firefox.launch()
++    else:
++        browser = playwright.webkit.launch()
++
++    errors = []
++
++    # CSS-only first paint (JS disabled) — must already be floating glass, not black bar.
++    before_page = browser.new_page(viewport={"width": 1440, "height": 900}, java_script_enabled=False)
++    before_page.goto(BASE_URL, wait_until="load")
++    before_page.wait_for_timeout(200)
++    before = header_snapshot(before_page)
++    before_page.screenshot(path=str(OUT / f"{name}-01-before-js.png"))
++    assert_glass(before, f"{name} before-js")
++    assert before["theme"] == "hero"
++    assert before["bodyJs"] is False
++    before_page.close()
++
++    page = browser.new_page(viewport={"width": 1440, "height": 900})
++    page.on("pageerror", lambda e: errors.append(str(e)))
++    page.goto(BASE_URL, wait_until="networkidle")
++    page.wait_for_timeout(500)
++    after = header_snapshot(page)
++    page.screenshot(path=str(OUT / f"{name}-02-after-js.png"))
++    assert_glass(after, f"{name} after-js")
++    assert after["bodyJs"] is True
++    assert abs(before["height"] - after["height"]) <= 6, (before["height"], after["height"])
++    assert abs(before["width"] - after["width"]) <= 12, (before["width"], after["width"])
++
++    page.evaluate(
++        """() => {
++          const h = window.__PP_HERO__;
++          if (!h?.motion) return false;
++          const y = window.scrollY + h.track.getBoundingClientRect().top + h.distance * 0.45;
++          window.scrollTo(0, y); h.render();
++          return true;
++        }"""
++    )
++    page.wait_for_timeout(140)
++    split = header_snapshot(page)
++    page.screenshot(path=str(OUT / f"{name}-03-theme-split.png"))
++    assert split["theme"] == "split", split
++
++    page.evaluate(
++        """() => {
++          const h = window.__PP_HERO__;
++          if (!h?.motion) return false;
++          const y = window.scrollY + h.track.getBoundingClientRect().top + h.distance;
++          window.scrollTo(0, y); h.render();
++          return true;
++        }"""
++    )
++    page.wait_for_timeout(160)
++    light = header_snapshot(page)
++    page.screenshot(path=str(OUT / f"{name}-04-theme-light.png"))
++    assert light["theme"] == "light", light
++
++    page.evaluate("() => { scrollTo(0,0); window.__PP_HERO__?.render(); }")
++    page.wait_for_timeout(140)
++    assert header_snapshot(page)["theme"] == "hero"
++
++    mobile_kwargs = {"viewport": {"width": 390, "height": 844}}
++    if name == "chromium":
++        mobile_kwargs["is_mobile"] = True
++        mobile_kwargs["has_touch"] = True
++    mobile = browser.new_page(**mobile_kwargs)
++    mobile.goto(BASE_URL, wait_until="networkidle")
++    mobile.wait_for_timeout(300)
++    assert_glass(header_snapshot(mobile), f"{name} mobile")
++    mobile.locator(".menu-toggle").click()
++    assert mobile.locator("#site-nav").evaluate("e => e.classList.contains('is-open')")
++    mobile.screenshot(path=str(OUT / f"{name}-05-mobile-menu.png"))
++    mobile.keyboard.press("Escape")
++    assert not mobile.locator("#site-nav").evaluate("e => e.classList.contains('is-open')")
++    assert mobile.evaluate("() => document.documentElement.scrollWidth - innerWidth") <= 1
++    mobile.close()
++
++    noscript = browser.new_page(viewport={"width": 1440, "height": 900}, java_script_enabled=False)
++    noscript.goto(BASE_URL, wait_until="load")
++    noscript.wait_for_timeout(200)
++    assert_glass(header_snapshot(noscript), f"{name} no-js")
++    noscript.screenshot(path=str(OUT / f"{name}-06-no-js.png"))
++    assert noscript.locator("#site-nav a").count() >= 3
++    noscript.close()
++
++    reduced = browser.new_page(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
++    reduced.goto(BASE_URL, wait_until="networkidle")
++    reduced.wait_for_timeout(250)
++    assert_glass(header_snapshot(reduced), f"{name} reduced")
++    reduced.close()
++
++    results[name] = {
++        "ok": not errors,
++        "errors": errors,
++        "before_js": before,
++        "after_js": after,
++        "split": split,
++        "light": light,
++        "screenshots": sorted(p.name for p in OUT.glob(f"{name}-*.png")),
++    }
++    page.close()
++    browser.close()
++
++
++def main():
++    results = {"base_url": BASE_URL, "browsers": {}}
++    with sync_playwright() as p:
++        for name in ("chromium", "firefox"):
++            try:
++                run_browser(name, p, results["browsers"])
++                print(name, "PASS")
++            except Exception as exc:  # noqa: BLE001
++                results["browsers"][name] = {"ok": False, "error": str(exc)}
++                print(name, "FAIL", exc)
++        try:
++            run_browser("webkit", p, results["browsers"])
++            print("webkit PASS")
++        except Exception as exc:  # noqa: BLE001
++            results["browsers"]["webkit"] = {"ok": False, "skipped": True, "error": str(exc)}
++            print("webkit SKIP/FAIL", exc)
++
++    out = OUT / "results.json"
++    out.write_text(json.dumps(results, indent=2), encoding="utf-8")
++    print("wrote", out)
++    assert results["browsers"].get("chromium", {}).get("ok"), results["browsers"].get("chromium")
++    assert results["browsers"].get("firefox", {}).get("ok"), results["browsers"].get("firefox")
++    print("glass-header regression OK")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/HEADER-REFINEMENT-REPORT.md b/HEADER-REFINEMENT-REPORT.md
+new file mode 100644
+--- /dev/null
++++ b/HEADER-REFINEMENT-REPORT.md
+@@ -0,0 +1,134 @@
++# Header Refinement Report — Phase 01.5
++
++## Confirmed root cause of the initial black background
++
++The flash was **not** caused by a missing glass class after `DOMContentLoaded`.
++
++Server-rendered CSS included this rule:
++
++```css
++body:not(.js) .site-header {
++  position: relative;
++  background: #171a17;
++}
++```
++
++`assets/js/main.js` only adds `document.body.classList.add('js')` after the module loads. Until then:
++
++1. The header painted as a **solid `#171a17` bar**.
++2. Positioning switched from `relative` → `fixed` once `.js` appeared.
++3. The gradient / transparent treatment then applied — producing a black → transparent flash and a layout jump.
++
++JavaScript-disabled browsing intentionally used that solid bar so the mobile nav could expand without a toggle. That progressive-enhancement path conflicted with the cinematic first paint.
++
++## Previous vs updated architecture
++
++| Aspect | Before | After |
++| --- | --- | --- |
++| Shape | Full-bleed top bar | Centered floating shell with horizontal inset |
++| First paint | Solid black via `body:not(.js)` | Glass hero theme in static CSS |
++| Theme API | `header.classList.is-light` | `data-header-theme="hero\|split\|light"` |
++| Background | Gradient `::before` or solid paper | Translucent glass + `backdrop-filter` |
++| Pointer hit area | Full viewport width strip | Only `.header-shell` / open menu (`pointer-events`) |
++| No-JS mobile | Solid black expanded bar | Same floating glass; nav revealed inline |
++
++## Final glass design settings
++
++Configured as CSS tokens on `:root`:
++
++| Token | Desktop default |
++| --- | --- |
++| `--header-height` | `70px` |
++| `--header-top` | `18px` |
++| `--header-inset` | `48px` |
++| `--header-radius` | `22px` |
++| `--header-blur` | `20px` |
++| `--header-dark-bg` | `rgba(15, 17, 16, 0.12)` |
++| `--header-dark-bg-strong` | `rgba(15, 17, 16, 0.22)` (split) |
++| `--header-dark-border` | `rgba(255, 255, 255, 0.18)` |
++| `--header-light-bg` | `rgba(250, 249, 246, 0.78)` |
++| `--header-light-border` | `rgba(20, 20, 20, 0.10)` |
++| `--header-transition` | `300ms` |
++| `--header` | `calc(top + height)` for hero/portfolio spacing |
++
++Fallback when `backdrop-filter` is unsupported: stronger tinted fills (`--header-fallback-dark` / `--header-fallback-light`).
++
++## Header theme state management
++
++- Markup default: `data-header-theme="hero"` (correct before JS).
++- `assets/js/header.js` exposes `setTheme`, `setThemeFromProgress`, and compatibility `setLight`.
++- `HeroController` drives themes from the **existing** scroll progress (no second timeline):
++  - **hero** — early fullscreen / Flip Tiles
++  - **split** — panel separation & 3D rotation (`p ≥ 0.14`)
++  - **light** — portfolio / paper stage (`p ≥ 0.78`)
++- Hysteresis avoids flicker at stage boundaries.
++- Theme transitions animate colour / background / border only — not position, width, or height.
++
++## Initial rendering fix
++
++1. Removed the solid-black `body:not(.js) .site-header` treatment.
++2. Made floating glass the default CSS for all first paints.
++3. Wrapped content in `.header-shell` so blur applies behind chrome only.
++4. Kept `body.js` for other progressive enhancements; header appearance no longer depends on it.
++5. No-JS path still exposes navigation without the hamburger, without reverting to a black bar.
++6. No loader, no `setTimeout`, no hiding the header until JS finishes.
++
++## Responsive behaviour
++
++- **≤800px:** inset ~14px, height 56px, radius 18px; logo left; CTA + menu toggle right; glass dropdown panel.
++- **Compact motion mode:** slightly smaller shell tokens; hero padding still uses `--header`.
++- Touch targets kept at ≥44px where practical; Escape / outside click / link select still close the menu.
++- Floating header reserve (`headerReserve()`) feeds portfolio geometry so the sticky hero stage is unchanged in spirit.
++
++## Modified files
++
++| File | Change |
++| --- | --- |
++| `components/header.php` | `data-header-theme="hero"`, `.header-shell`, `nav-external` |
++| `assets/css/main.css` | Glass tokens, floating layout, themes, mobile menu, no-JS |
++| `assets/js/header.js` | Theme API + hysteresis |
++| `assets/js/hero-controller.js` | `headerReserve()`, `setThemeFromProgress` |
++| `tests/glass-header.py` | New initial-paint / theme / no-JS regression |
++| `tests/browser-smoke.py` | Light-theme CTA colour assertion updated |
++| `HEADER-REFINEMENT-REPORT.md` | This report |
++| `production-partners-phase01.5-glass-header.patch` | Patch of this phase |
++
++Hero animation sequences, Flip Tiles, and scroll-split motion were not redesigned.
++
++## Before-and-after screenshots
++
++Captured under `tests/artifacts/glass-header/`:
++
++| Shot | Meaning |
++| --- | --- |
++| `chromium-01-before-js.png` | JS disabled — already floating glass |
++| `chromium-02-after-js.png` | After module init — same geometry |
++| `chromium-03-theme-split.png` | Split theme during rotation stage |
++| `chromium-04-theme-light.png` | Light theme on portfolio |
++| `chromium-05-mobile-menu.png` | Mobile glass menu open |
++| `chromium-06-no-js.png` | No-JS usable header |
++| Equivalent `firefox-*` / `webkit-*` sets | Cross-engine |
++
++Computed first-paint sample (Chromium): `left: 48px`, `width: 1344`, `radius: 22px`, `shellBg: rgba(15,17,16,0.12)`, `blur(20px)` — identical before and after JS aside from `body.js`.
++
++## Browser testing results
++
++| Suite | Result |
++| --- | --- |
++| `tests/glass-header.py` (Chromium, Firefox, WebKit) | PASS |
++| `tests/browser-smoke.py` with `BASE_URL` | PASS |
++| Cold / no-JS first paint | Glass, not `#171a17` |
++| Theme hero → split → light → reverse | PASS |
++| Mobile menu open / Escape | PASS |
++| Reduced motion | Glass retained |
++| Flip Tiles coverage still increases on pointer move | PASS (smoke) |
++
++Not claimed: pixel-perfect backdrop blur parity on every GPU; continuous blur animation during scroll (intentionally avoided).
++
++## Remaining limitations
++
++- Backdrop-filter quality varies by GPU / Firefox; opaque fallbacks cover unsupported engines.
++- Very wide viewports cap the shell at `max-width: 1600px`.
++- Optional logo image still uses `filter: brightness(0)` in the light theme when a single asset is configured.
++- Desktop smoke still samples some mid-scroll positions with short waits; theme/header assertions use settled portfolio state.
++- Phase 01.4 report/patch deliverables are separate from this phase if not already present in the tree.

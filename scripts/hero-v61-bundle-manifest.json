@@ -1,0 +1,13 @@
+{
+  "assets": {
+    "assets/media/hero/hero-desktop-v6.1-web.mp4": "29b90217d9e3ab1aa07b5493f3cbff7889e01d042140a2becadd33f6dc22c640",
+    "assets/media/hero/hero-mobile-v6.1-lite.mp4": "47a0a7ea2f3b4f214f5ab9f821e45768c6ddab53080528d34d80d54f0a1307a8",
+    "assets/media/hero/hero-desktop-v6.1-poster.webp": "4d78d93c7f48a36ca9c0ef2e74ca5e63d9b85864bad6917f4e52b2f30e27141c",
+    "assets/media/hero/hero-mobile-v6.1-poster.webp": "f64a96430bf3d500d410608fe86852c364c364f7305bccca56d6470f77aaebf4",
+    "config/hero-previews.php": "2b7bd57ff62e4a26433bd4ad5b6945b8ec36fc2f62602d1db1af19f7ec8fb8f0"
+  },
+  "masters": {
+    "assets/media/hero/hero-desktop-v6.1.mp4": "c711d68c8d83b9e876788b5856224127ef65952c278e2dee9585b182ada4da3d",
+    "assets/media/hero/hero-mobile-v6.1.mp4": "20e8130abd20cd9690b3e7a3176b6145e22d60d6617bf28f759069d05a19dfd3"
+  }
+}

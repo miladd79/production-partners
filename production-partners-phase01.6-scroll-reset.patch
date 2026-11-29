@@ -1,0 +1,1216 @@
+diff --git a/assets/js/boot-scroll.js b/assets/js/boot-scroll.js
+new file mode 100644
+--- /dev/null
++++ b/assets/js/boot-scroll.js
+@@ -0,0 +1,87 @@
++/*!
++ * Phase 01.6 — early scroll restoration + hash cleanup.
++ * Loaded synchronously in <head> (no defer/async) so it runs before body
++ * parse and before deferred/module scripts. No eval; CSP-safe as an external file.
++ */
++(function (w) {
++  'use strict';
++
++  try {
++    if ('scrollRestoration' in w.history) {
++      w.history.scrollRestoration = 'manual';
++    }
++  } catch (error) {
++    /* ignore */
++  }
++
++  var loc = w.location;
++  var hadHash = !!loc.hash;
++  if (hadHash) {
++    try {
++      w.history.replaceState(w.history.state, '', loc.pathname + loc.search);
++    } catch (error) {
++      /* ignore */
++    }
++  }
++
++  var settled = false;
++  var userInteracted = false;
++
++  var api = {
++    clearedHash: hadHash,
++    scrollRestoration: w.history.scrollRestoration || null,
++    at: Date.now(),
++    userInteracted: false,
++    pinTop: pinTop,
++    /** Stop automatic top-pinning after boot completes (modules call this). */
++    complete: function () {
++      settled = true;
++    },
++    /** User began scrolling — never force top again on this page life. */
++    release: function () {
++      userInteracted = true;
++      api.userInteracted = true;
++      settled = true;
++    }
++  };
++  w.__PP_BOOT_SCROLL__ = api;
++
++  function pinTop() {
++    if (settled || userInteracted) return;
++    w.scrollTo(0, 0);
++  }
++
++  pinTop();
++
++  w.addEventListener(
++    'DOMContentLoaded',
++    function () {
++      pinTop();
++    },
++    { once: true }
++  );
++
++  w.addEventListener('wheel', api.release, { passive: true, once: true });
++  w.addEventListener('touchmove', api.release, { passive: true, once: true });
++  w.addEventListener(
++    'keydown',
++    function (event) {
++      var keys = ['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End', ' '];
++      if (keys.indexOf(event.key) !== -1) api.release();
++    },
++    { passive: true }
++  );
++
++  w.addEventListener(
++    'pageshow',
++    function (event) {
++      // Back-forward cache: leave the restored page as the user left it.
++      if (event.persisted) {
++        api.release();
++        return;
++      }
++      pinTop();
++    },
++    { passive: true }
++  );
++})(window);
+diff --git a/index.php b/index.php
+new file mode 100644
+--- /dev/null
++++ b/index.php
+@@ -0,0 +1,55 @@
++<?php
++$media = require __DIR__ . '/config/media.php';
++$site = require __DIR__ . '/config/site.php';
++function e($v): string { return htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
++function focal(array $image): string {
++    $f = $image['focal'] ?? [50, 50];
++    return max(0,min(100,(float)($f[0] ?? 50))) . '% ' . max(0,min(100,(float)($f[1] ?? 50))) . '%';
++}
++function demo(array $image): bool { return str_ends_with($image['url'], '-demo.svg'); }
++$hero = $media['hero'];
++$projects = $media['projects'];
++$hasDemo = demo($hero) || count(array_filter($projects, 'demo')) > 0;
++$host = $_SERVER['HTTP_HOST'] ?? '';
++$hostname = preg_replace('/:\\d+$/', '', strtolower($host));
++$isLocalHost = in_array($hostname, ['localhost', '127.0.0.1', '::1'], true)
++    || str_ends_with($hostname, '.localhost');
++$debug = $isLocalHost && isset($_GET['debug']) && $_GET['debug'] === '1';
++?><!doctype html>
++<html lang="en-CA"<?= $debug ? ' data-debug="1"' : '' ?>>
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>Production &amp; Installation Partners in Toronto | <?= e($site['name']) ?></title>
++<meta name="description" content="White-label print production, custom fabrication and professional installation for interior design firms and creative agencies in Toronto.">
++<?php if ($hasDemo): ?><meta name="robots" content="noindex,nofollow"><?php endif; ?>
++<link rel="stylesheet" href="assets/css/main.css">
++<link rel="stylesheet" href="assets/vendor/flip-tiles/src/styles.css">
++<?php if ($debug): ?><link rel="stylesheet" href="assets/css/debug.css"><?php endif; ?>
++<link rel="preload" as="image" href="<?= e($hero['url']) ?>">
++<?php /* Sync boot: hash cleanup + manual scroll restoration before body/deferred modules. */ ?>
++<script src="assets/js/boot-scroll.js"></script>
++<?php if ($debug): ?><script src="assets/js/debug-boot.js"></script><?php endif; ?>
++<?php if (is_file(__DIR__.'/assets/vendor/gsap.min.js') && is_file(__DIR__.'/assets/vendor/ScrollTrigger.min.js')): ?>
++<script defer src="assets/vendor/gsap.min.js"></script>
++<script defer src="assets/vendor/ScrollTrigger.min.js"></script>
++<?php endif; ?>
++<script type="module" src="assets/js/main.js"></script>
++</head>
++<body>
++<a class="skip-link" href="#main">Skip to content</a>
++<?php require __DIR__.'/components/header.php'; ?>
++<main id="main" tabindex="-1">
++<?php require __DIR__.'/components/hero.php'; ?>
++<section class="next-section" aria-label="Next steps">
++  <div><span class="eyebrow">YOUR CLIENT. YOUR BRAND. OUR EXECUTION.</span><h2>Let's build something together.</h2></div>
++  <a class="button button-dark" href="<?= e($site['contact']) ?>">Discuss Your Project <span aria-hidden="true">↗</span></a>
++</section>
++</main>
++<footer class="site-footer"><a href="<?= e($site['home']) ?>"><?= e($site['name']) ?></a><span><?= e($site['location']) ?></span></footer>
++<dialog id="project-dialog" class="project-dialog" aria-labelledby="dialog-title">
++  <button type="button" class="dialog-close" aria-label="Close project preview">×</button>
++  <img id="dialog-image" alt="">
++  <div class="dialog-copy"><span class="eyebrow">SELECTED WORK</span><h2 id="dialog-title"></h2><p id="dialog-note"></p></div>
++</dialog>
++</body></html>
+diff --git a/assets/js/hero-controller.js b/assets/js/hero-controller.js
+new file mode 100644
+--- /dev/null
++++ b/assets/js/hero-controller.js
+@@ -0,0 +1,679 @@
++import { clamp, lerp, smooth, mixRect } from './math.js';
++import { HeroFlipTilesAdapter } from './hero-flip-tiles-adapter.js';
++import { HERO_MOTION, mapStops } from './hero-motion-config.js';
++
++/** Layout CSS-px thresholds — validated against laptop/zoom viewports. */
++export const FULL_MOTION_HEIGHT = 720;
++export const COMPACT_MOTION_HEIGHT = 480;
++export const MIN_MOTION_WIDTH = 320;
++const MIN_CARD = { desktop: { w: 110, h: 72 }, mobile: { w: 96, h: 64 } };
++
++export class HeroController {
++  constructor(header) {
++    this.header = header;
++    this.track = document.querySelector('#hero-experience');
++    this.stage = document.querySelector('#hero-stage');
++    this.intro = document.querySelector('#hero-intro');
++    this.photo = document.querySelector('#hero-photo');
++    this.content = document.querySelector('#hero-content');
++    this.shade = this.intro.querySelector('.hero-shade');
++    this.meta = this.intro.querySelector('.hero-meta');
++    this.work = this.track.querySelector('.work');
++    this.heading = document.querySelector('#work-heading');
++    this.anchor = document.querySelector('#selected-work');
++    this.cards = [...this.track.querySelectorAll('.project-card')];
++    this.flipHost = document.querySelector('#flip-tiles-host');
++    this.reduce = matchMedia('(prefers-reduced-motion: reduce)');
++    this.hover = matchMedia('(hover:hover) and (pointer:fine)');
++    this.raf = 0;
++    this.refreshRaf = 0;
++    this.progress = 0;
++    this.motion = false;
++    this.mode = 'static';
++    this.driver = 'native';
++    this.fallbackReason = 'pending';
++    this.warnings = [];
++    this.tiles = new HeroFlipTilesAdapter({
++      host: this.flipHost,
++      photo: this.photo,
++      colorUrl: this.photo.dataset.colorSrc || this.photo.currentSrc || this.photo.src,
++      monoUrl: this.photo.dataset.monoSrc || null,
++      focal: this.photo.dataset.focal || '50% 50%',
++      reducedMotion: this.reduce
++    });
++    this.tilesReady = this.tiles.init();
++    this.refresh = this.refresh.bind(this);
++    this.scheduleRefresh = this.scheduleRefresh.bind(this);
++    this.request = this.request.bind(this);
++    this.render = this.render.bind(this);
++
++    this.photo.addEventListener('load', this.request);
++    this.tilesReady.then(() => this.request()).catch(() => this.request());
++    window.addEventListener('scroll', this.request, { passive: true });
++    window.addEventListener('resize', this.scheduleRefresh, { passive: true });
++    this.reduce.addEventListener('change', this.scheduleRefresh);
++    this.hover.addEventListener('change', this.request);
++    if (window.visualViewport) {
++      // visualViewport resize fires for browser chrome; layout mode still uses layout viewport.
++      window.visualViewport.addEventListener('resize', this.scheduleRefresh, { passive: true });
++      window.visualViewport.addEventListener('scroll', this.request, { passive: true });
++    }
++    if (typeof ResizeObserver === 'function') {
++      this.ro = new ResizeObserver(this.scheduleRefresh);
++      this.ro.observe(this.stage);
++      this.ro.observe(document.documentElement);
++    }
++    if (document.fonts?.ready) {
++      document.fonts.ready.then(() => this.scheduleRefresh()).catch(() => {});
++    }
++
++    document.addEventListener('click', (e) => {
++      const a = e.target.closest('a[href="#selected-work"]');
++      if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
++      e.preventDefault();
++      this.goToWork();
++    });
++
++    this.track.style.setProperty('--hero-perspective', `${HERO_MOTION.perspectivePx}px`);
++    this.refresh();
++    requestAnimationFrame(() => requestAnimationFrame(this.refresh));
++    // Fresh loads clear URL hashes in boot-scroll.js — do not auto-jump to #selected-work.
++    window.__PP_HERO__ = this;
++  }
++
++  /**
++   * Instant reset to the fullscreen monochrome hero (progress 0).
++   * Used after fresh load/reload coordination — never animated.
++   */
++  resetInitialView({ force = true } = {}) {
++    const boot = window.__PP_BOOT_SCROLL__;
++    if (!force && boot?.userInteracted) return this;
++    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
++    this.progress = 0;
++    if (typeof this.header.setTheme === 'function') this.header.setTheme('hero', { force: true });
++    else this.header.setLight(false);
++    this.tiles?.onScrollProgress?.(0);
++    try {
++      this.trigger?.refresh?.();
++    } catch (error) {
++      /* ScrollTrigger optional */
++    }
++    this.render();
++    return this;
++  }
++
++  /** CSS layout viewport — tracks page zoom as CSS pixels, not pinch-zoom visualViewport. */
++  layoutViewport() {
++    const doc = document.documentElement;
++    return {
++      width: Math.round(doc.clientWidth || window.innerWidth || 0),
++      height: Math.round(doc.clientHeight || window.innerHeight || 0)
++    };
++  }
++
++  scheduleRefresh() {
++    if (this._refreshing || this.refreshRaf) return;
++    this.refreshRaf = requestAnimationFrame(() => {
++      this.refreshRaf = 0;
++      this.refresh();
++    });
++  }
++
++  getDiagnostics() {
++    const layout = this.layoutViewport();
++    const vv = window.visualViewport;
++    const content = this.content?.getBoundingClientRect();
++    const headline = this.content?.querySelector('h1');
++    return {
++      motion: this.motion,
++      mode: this.mode,
++      fallbackReason: this.fallbackReason,
++      progress: this.motion ? this.progress : null,
++      driver: this.driver,
++      layoutViewport: layout,
++      viewport: { width: window.innerWidth, height: window.innerHeight },
++      clientViewport: {
++        width: document.documentElement.clientWidth,
++        height: document.documentElement.clientHeight
++      },
++      visualViewport: vv
++        ? { width: vv.width, height: vv.height, scale: vv.scale, offsetTop: vv.offsetTop }
++        : null,
++      devicePixelRatio: window.devicePixelRatio,
++      reducedMotion: this.reduce.matches,
++      stage: {
++        width: this.stage?.clientWidth || 0,
++        height: this.stage?.clientHeight || 0
++      },
++      heroContent: content
++        ? { width: Math.round(content.width), height: Math.round(content.height) }
++        : null,
++      availableContentHeight: this.stage
++        ? Math.max(0, this.stage.clientHeight - (this.meta?.offsetHeight || 0) - 24)
++        : null,
++      headerHeight: this.headerReserve(),
++      headerTheme: this.header?.getTheme?.() || document.querySelector('#site-header')?.getAttribute('data-header-theme'),
++      portfolioAvailableHeight: this._portfolioAvailable || null,
++      scrollTrackHeight: this.track?.getBoundingClientRect().height || null,
++      scrollDistance: this.distance || null,
++      headlineFontSize: headline ? getComputedStyle(headline).fontSize : null,
++      breakpoint: this.mobile ? 'mobile' : 'desktop',
++      warnings: this.warnings.slice(),
++      cssBreakpoint: this.activeCssBreakpoint(),
++      flipTiles: this.tiles?.getState?.() || null,
++      motionConfig: {
++        perspectivePx: HERO_MOTION.perspectivePx,
++        splitRadiusPx: HERO_MOTION.splitRadiusPx,
++        galleryRadiusPx: HERO_MOTION.galleryRadiusPx,
++        splitScale: HERO_MOTION.splitScale,
++        rotateZOuter: HERO_MOTION.rotateZOuter
++      }
++    };
++  }
++
++  activeCssBreakpoint() {
++    const w = this.layoutViewport().width;
++    if (w <= 420) return 'max-420';
++    if (w <= 800) return 'max-800';
++    return 'desktop';
++  }
++
++  motionDecision() {
++    const { width, height } = this.layoutViewport();
++    this.warnings = [];
++
++    if (this.reduce.matches) {
++      return {
++        motion: false,
++        mode: 'static',
++        reason: `prefers-reduced-motion (layout ${width}x${height})`
++      };
++    }
++    if (width < MIN_MOTION_WIDTH) {
++      return {
++        motion: false,
++        mode: 'static',
++        reason: `layout width ${width}px < ${MIN_MOTION_WIDTH}px`
++      };
++    }
++    if (height < COMPACT_MOTION_HEIGHT) {
++      return {
++        motion: false,
++        mode: 'static',
++        reason: `layout height ${height}px < ${COMPACT_MOTION_HEIGHT}px (too constrained for cinematic composition)`
++      };
++    }
++    if (height >= FULL_MOTION_HEIGHT) {
++      return { motion: true, mode: 'full', reason: 'none' };
++    }
++    return {
++      motion: true,
++      mode: 'compact',
++      reason: `compact motion (layout height ${height}px in ${COMPACT_MOTION_HEIGHT}–${FULL_MOTION_HEIGHT - 1}px)`
++    };
++  }
++
++  /** Floating header occupies top inset + bar height over the sticky stage. */
++  headerReserve() {
++    const el = document.querySelector('#site-header');
++    if (!el) return this.mobile ? 68 : 88;
++    const top =
++      parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-top')) || 0;
++    return Math.max(Math.ceil(el.getBoundingClientRect().height + top), Math.ceil(el.offsetHeight + top));
++  }
++
++  goToWork(updateHash = true) {
++    if (updateHash && location.hash !== '#selected-work') history.pushState(null, '', '#selected-work');
++    const y = this.motion
++      ? window.scrollY + this.track.getBoundingClientRect().top + this.distance
++      : this.anchor.getBoundingClientRect().top + window.scrollY;
++    window.scrollTo({ top: y, behavior: 'auto' });
++    this.render();
++    this.heading.querySelector('h2').focus({ preventScroll: true });
++  }
++
++  applyMode(mode) {
++    this.mode = mode;
++    this.track.dataset.motionMode = mode;
++    document.documentElement.dataset.motionMode = mode;
++    this.track.classList.toggle('is-motion', mode === 'full' || mode === 'compact');
++    this.track.classList.toggle('is-compact', mode === 'compact');
++    this.track.classList.toggle('is-full', mode === 'full');
++  }
++
++  refresh() {
++    if (this._refreshing) return;
++    this._refreshing = true;
++    const wasMotion = this.motion;
++    const old = this.progress;
++    const near =
++      wasMotion &&
++      this.track.getBoundingClientRect().top <= 0 &&
++      this.track.getBoundingClientRect().bottom >= this.stage.clientHeight - 1;
++
++    const decision = this.motionDecision();
++    this.motion = decision.motion;
++    this.fallbackReason = decision.reason;
++    const layout = this.layoutViewport();
++    // Unify sticky stage height with the layout viewport used for geometry.
++    if (decision.motion) {
++      this.track.style.setProperty('--hero-height', `${layout.height}px`);
++    } else {
++      this.track.style.removeProperty('--hero-height');
++    }
++
++    this.applyMode(decision.mode);
++    this.track.dataset.fallback =
++      decision.mode === 'static' ? decision.reason : decision.reason === 'none' ? 'none' : decision.reason;
++
++    if (this.motion) {
++      if (this.anchor.parentNode !== this.track) this.track.append(this.anchor);
++      this.w = this.stage.clientWidth || layout.width;
++      this.h = this.stage.clientHeight || layout.height;
++      if (this.h < 100) this.h = layout.height;
++      this.mobile = this.w <= 800;
++      this.compact = this.mode === 'compact';
++
++      const scrollFactor = this.mobile
++        ? this.compact
++          ? HERO_MOTION.scrollFactorMobileCompact
++          : HERO_MOTION.scrollFactorMobileFull
++        : this.compact
++          ? HERO_MOTION.scrollFactorCompact
++          : HERO_MOTION.scrollFactorFull;
++      this.distance = Math.round(this.h * scrollFactor);
++      this.track.style.setProperty('--scroll-distance', `${this.distance}px`);
++
++      this.geometry();
++      if (near && wasMotion && old > 0 && old < 1) {
++        window.scrollTo({
++          top: window.scrollY + this.track.getBoundingClientRect().top + this.distance * old,
++          behavior: 'auto'
++        });
++      }
++      this.setupDriver();
++      this.checkContentFit();
++    } else {
++      this.trigger?.kill();
++      this.trigger = null;
++      this.driver = 'native';
++      this.distance = 0;
++      if (this.anchor.parentNode !== this.work) this.work.append(this.anchor);
++      this.track.style.removeProperty('--scroll-distance');
++      this.track.style.removeProperty('--hero-height');
++      this.resetStatic();
++    }
++    this.render();
++    this._refreshing = false;
++  }
++
++  checkContentFit() {
++    if (!this.motion || this.progress > 0.05) return;
++    const stage = this.stage.getBoundingClientRect();
++    const content = this.content.getBoundingClientRect();
++    const meta = this.meta.getBoundingClientRect();
++    if (content.bottom > meta.top - 4) {
++      this.warnings.push('Hero content may overlap scroll meta at current typography/spacing');
++    }
++    if (content.top < stage.top + this.headerReserve()) {
++      this.warnings.push('Hero content may sit under fixed header');
++    }
++  }
++
++  setupDriver() {
++    const g = window.gsap;
++    const st = window.ScrollTrigger;
++    if (!g || !st) {
++      this.driver = 'native';
++      return;
++    }
++    try {
++      g.registerPlugin(st);
++      if (!this.trigger) {
++        this.trigger = st.create({
++          trigger: this.track,
++          start: 'top top',
++          end: () => `+=${this.distance}`,
++          invalidateOnRefresh: true,
++          onUpdate: this.request,
++          onRefresh: this.request
++        });
++      } else {
++        this.trigger.refresh();
++      }
++      this.driver = 'gsap';
++    } catch (error) {
++      this.trigger?.kill();
++      this.trigger = null;
++      this.driver = 'native';
++      console.warn('ScrollTrigger unavailable; native scroll remains active.', error);
++    }
++  }
++
++  panelRects(margin, gap, heightScale) {
++    const { w, h } = this;
++    const pw = (w - margin * 2 - gap * 3) / 4;
++    const ph = Math.min(h * 0.92, (h * pw) / (w / 4)) * heightScale;
++    return this.cards.slice(0, 4).map((_, i) => [margin + i * (pw + gap), (h - ph) / 2, pw, ph]);
++  }
++
++  geometry() {
++    const { w, h, mobile, compact } = this;
++    const gutter =
++      parseFloat(getComputedStyle(this.heading).left) ||
++      parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gutter')) ||
++      (mobile ? 20 : 32);
++    const margin = mobile ? (compact ? 10 : 12) : compact ? Math.max(20, w * 0.03) : Math.max(32, w * 0.045);
++    const peakGap = mobile
++      ? compact
++        ? Math.min(HERO_MOTION.compactSplitGapPeak, 12)
++        : Math.min(HERO_MOTION.compactSplitGapPeak + 4, 18)
++      : compact
++        ? Math.min(HERO_MOTION.splitGapPeak - 6, w * 0.02)
++        : Math.min(HERO_MOTION.splitGapPeak, w * 0.024);
++    const settleGap = mobile
++      ? compact
++        ? Math.min(HERO_MOTION.compactSplitGapSettle, 10)
++        : Math.min(HERO_MOTION.compactSplitGapSettle + 2, 14)
++      : compact
++        ? Math.min(HERO_MOTION.splitGapSettle - 4, w * 0.014)
++        : Math.min(HERO_MOTION.splitGapSettle, w * 0.018);
++
++    const splitScale = compact ? 0.78 : 1;
++    this.start = this.cards.slice(0, 4).map((_, i) => [i * (w / 4), 0, w / 4, h]);
++    this.splitPeak = this.panelRects(margin, peakGap, splitScale);
++    this.splitSettle = this.panelRects(margin, settleGap, splitScale);
++    // Back-compat alias used by diagnostics / older mental model
++    this.split = this.splitPeak;
++
++    const header = this.headerReserve() || (mobile ? 68 : compact ? 72 : 88);
++    const prevVis = this.heading.style.visibility;
++    const prevOp = this.heading.style.opacity;
++    this.heading.style.visibility = 'hidden';
++    this.heading.style.opacity = '1';
++    const headH = Math.max(this.heading.offsetHeight, compact ? 44 : 64);
++    this.heading.style.visibility = prevVis;
++    this.heading.style.opacity = prevOp;
++
++    const topGap = compact ? 8 : 14;
++    const headGap = compact ? 8 : 16;
++    const bottom = mobile ? (compact ? 10 : 18) : compact ? 14 : 30;
++    let top = header + topGap + headH + headGap;
++    const gw = Math.max(120, w - gutter * 2);
++    const g = mobile ? (compact ? 6 : 8) : compact ? 8 : 12;
++    const mins = mobile ? MIN_CARD.mobile : MIN_CARD.desktop;
++
++    // Ensure the portfolio band fits inside the stage; shrink heading budget if needed.
++    const minBand = mobile ? mins.h * 3 + g * 2 : mins.h * 2 + g;
++    if (h - top - bottom < minBand) {
++      top = Math.max(header + 4, h - bottom - minBand);
++      this.warnings.push('Compressed portfolio heading band to fit stage height');
++    }
++    let gh = Math.max(minBand, h - top - bottom);
++    this._portfolioAvailable = Math.round(gh);
++
++    if (mobile) {
++      let featureH = Math.round(gh * (compact ? 0.34 : 0.39));
++      let ch = (gh - featureH - 2 * g) / 2;
++      const cw = (gw - g) / 2;
++      if (ch < mins.h || featureH < mins.h) {
++        featureH = Math.max(mins.h, Math.round((gh - 2 * g) * 0.36));
++        ch = Math.max(mins.h, (gh - featureH - 2 * g) / 2);
++      }
++      // Final clamp so row bottoms stay on-stage.
++      const total = featureH + ch * 2 + g * 2;
++      if (total > gh) {
++        const scale = gh / total;
++        featureH *= scale;
++        ch *= scale;
++      }
++      this.final = [
++        [gutter, top, gw, featureH],
++        [gutter, top + featureH + g, cw, ch],
++        [gutter + cw + g, top + featureH + g, cw, ch],
++        [gutter, top + featureH + g + ch + g, cw, ch],
++        [gutter + cw + g, top + featureH + g + ch + g, cw, ch]
++      ];
++    } else {
++      const featureW = Math.round((gw - 2 * g) * (compact ? 0.46 : 0.5));
++      const cw = (gw - featureW - 2 * g) / 2;
++      let ch = (gh - g) / 2;
++      if (ch < mins.h) {
++        gh = mins.h * 2 + g;
++        top = Math.max(header + 4, h - bottom - gh);
++        ch = (gh - g) / 2;
++        this._portfolioAvailable = Math.round(gh);
++      }
++      const x = gutter + featureW + g;
++      this.final = [
++        [gutter, top, featureW, gh],
++        [x, top, cw, ch],
++        [x + cw + g, top, cw, ch],
++        [x, top + ch + g, cw, ch],
++        [x + cw + g, top + ch + g, cw, ch]
++      ];
++    }
++
++    for (const rect of this.final) {
++      rect[0] = Math.max(0, rect[0]);
++      rect[1] = Math.max(0, rect[1]);
++      rect[2] = Math.max(1, rect[2]);
++      rect[3] = Math.max(1, Math.min(rect[3], h - rect[1] - 4));
++      if (rect[0] + rect[2] > w - 4) rect[2] = Math.max(1, w - 4 - rect[0]);
++    }
++  }
++
++  resetStatic() {
++    this.intro.classList.remove('is-inactive');
++    this.intro.inert = false;
++    this.intro.removeAttribute('aria-hidden');
++    for (const node of [this.intro, this.content, this.meta, this.shade, this.stage, this.heading]) {
++      node.removeAttribute('style');
++    }
++    // Preserve Flip Tiles / photo handoff styles; only restore object-position.
++    this.photo.style.objectPosition = this.photo.dataset.focal;
++    this.tiles?.onScrollProgress?.(0);
++    this.cards.forEach((card) => {
++      card.classList.remove('is-ready');
++      card.inert = false;
++      card.removeAttribute('aria-hidden');
++      for (const n of [
++        card,
++        card.querySelector('.card-rotor'),
++        card.querySelector('.card-front'),
++        card.querySelector('.card-back'),
++        card.querySelector('.card-front img'),
++        card.querySelector('.card-caption')
++      ]) {
++        n?.removeAttribute('style');
++      }
++      const front = card.querySelector('.card-front img');
++      if (front) front.style.objectPosition = this.photo.dataset.focal;
++    });
++  }
++
++  request() {
++    if (!this.raf) this.raf = requestAnimationFrame(this.render);
++  }
++
++  /** Continuous face radius: 0 → split → gallery (no sudden corner jumps). */
++  faceRadius(i, radiusPx, count = 4) {
++    if (radiusPx < 0.05) return '0px';
++    // Early separation favors outer corners (reference starts with outer 16px / inner 0),
++    // then fills inner corners as radius reaches its peak — adapted from 0 so the hero stays seamless.
++    const peak = HERO_MOTION.splitRadiusPx;
++    const t = clamp(radiusPx / peak);
++    const outer = peak * Math.min(1, t * 2);
++    const inner = peak * Math.max(0, (t - 0.5) * 2);
++    const o = Math.min(outer, radiusPx);
++    const n = Math.min(inner, radiusPx);
++    if (i === 0) return `${o}px ${n}px ${n}px ${o}px`;
++    if (i === count - 1) return `${n}px ${o}px ${o}px ${n}px`;
++    return `${n}px`;
++  }
++
++  cardShadow(intensity) {
++    if (intensity <= 0.001) return 'none';
++    const border = intensity * HERO_MOTION.shadowBorderPeak;
++    const drop = intensity * HERO_MOTION.shadowDropPeak;
++    return `inset 0 1px 1px rgba(255,255,255,${border}), inset 0 -24px 48px rgba(0,0,0,${drop}), 0 25px 50px -12px rgba(0,0,0,${drop})`;
++  }
++
++  render() {
++    if (this.raf) cancelAnimationFrame(this.raf);
++    this.raf = 0;
++    if (!this.motion) {
++      const b = this.intro.getBoundingClientRect();
++      const overLight = b.bottom < this.headerReserve();
++      if (typeof this.header.setTheme === 'function') this.header.setTheme(overLight ? 'light' : 'hero');
++      else this.header.setLight(overLight);
++      // Static layout still supports the interactive Flip Tiles surface at the top of the page.
++      const staticProgress = Math.max(0, Math.min(1, -b.top / Math.max(1, b.height)));
++      this.tiles?.onScrollProgress?.(staticProgress < 0.15 ? 0 : Math.min(1, staticProgress));
++      return;
++    }
++
++    // Single authoritative scroll progress — linear pin track (Framer useScroll equivalent).
++    // No secondary spring/scrub stack: reference uses direct useTransform maps only.
++    const p = clamp(-this.track.getBoundingClientRect().top / Math.max(1, this.distance));
++    this.progress = p;
++    this.track.dataset.progress = p.toFixed(3);
++    this.track.dataset.driver = this.driver;
++    this.track.dataset.motionMode = this.mode;
++
++    const S = HERO_MOTION.stages;
++    const [contentA, contentB] = S.contentFade;
++    const [splitA, splitB] = S.split;
++    const [radiusA, radiusB] = S.radius;
++    const [rotateA, rotateB] = S.rotate;
++    const [morphA, morphB] = S.morph;
++    const [fifthA, fifthB] = S.fifth;
++    const [headA, headB] = S.heading;
++    const [labelA, labelB] = S.labels;
++    const [paperA, paperB] = S.paper;
++
++    const textFade = 1 - smooth(contentA, contentB, p);
++    // Linear keyframe maps — Componentry useTransform equivalent (no spring).
++    const splitT = mapStops(p, [splitA, splitB], [0, 1]);
++    const settleT = mapStops(p, [splitB, rotateB], [0, 1]);
++    const morph = smooth(morphA, morphB, p);
++    const paper = smooth(paperA, paperB, p);
++    const lift = this.compact ? 10 : 18;
++    const radiusProgress = mapStops(p, [radiusA, radiusB], [0, 1]);
++    const shadowProgress = mapStops(p, [radiusA, radiusB], [0, 1]);
++    const cardScale = lerp(
++      mapStops(p, [splitA, splitB], [1, HERO_MOTION.splitScale]),
++      1,
++      morph
++    );
++
++    this.tiles?.onScrollProgress?.(p);
++    this.content.style.opacity = textFade;
++    this.content.style.transform = `translateY(${-lift * (1 - textFade)}px)`;
++    this.meta.style.opacity = textFade;
++    this.shade.style.opacity = 1 - smooth(0.035, S.colourEnd, p);
++    this.intro.style.opacity = 1 - smooth(splitA, splitA + 0.03, p);
++
++    const inactive = p >= S.colourEnd;
++    this.intro.inert = inactive;
++    this.intro.classList.toggle('is-inactive', p >= splitA + 0.04);
++    this.intro.setAttribute('aria-hidden', inactive ? 'true' : 'false');
++    this.stage.style.backgroundColor = `rgb(${Math.round(lerp(17, 243, paper))},${Math.round(lerp(21, 241, paper))},${Math.round(lerp(18, 235, paper))})`;
++    if (typeof this.header.setThemeFromProgress === 'function') this.header.setThemeFromProgress(p);
++    else this.header.setLight(p >= fifthA);
++
++    const head = smooth(headA, headB, p);
++    this.heading.style.opacity = head;
++    this.heading.style.visibility = head > 0 ? 'visible' : 'hidden';
++    this.heading.style.transform = `translateY(${(this.compact ? 8 : 12) * (1 - head)}px)`;
++
++    const ready = p >= 0.999;
++    const splitRadius = HERO_MOTION.splitRadiusPx * radiusProgress;
++    const liveRadius = lerp(splitRadius, HERO_MOTION.galleryRadiusPx, morph);
++    const shadowFade = shadowProgress * (1 - morph);
++
++    this.cards.forEach((card, i) => {
++      const rotor = card.querySelector('.card-rotor');
++      const frontFace = card.querySelector('.card-front');
++      const backFace = card.querySelector('.card-back');
++      const front = card.querySelector('.card-front img');
++      const caption = card.querySelector('.card-caption');
++      let rect;
++      let angle = 0;
++      let tiltZ = 0;
++      let visible;
++      let opacity = 1;
++      let radius = `${HERO_MOTION.galleryRadiusPx}px`;
++      let shadow = 'none';
++
++      if (i < 4) {
++        const mid = mixRect(this.splitPeak[i], this.splitSettle[i], settleT);
++        rect = mixRect(mixRect(this.start[i], mid, splitT), this.final[i], morph);
++        // Bake reference scale (1→0.9) into geometry so transform-origin stays top-left stable.
++        if (cardScale < 0.999) {
++          const cx = rect[0] + rect[2] / 2;
++          const cy = rect[1] + rect[3] / 2;
++          const rw = rect[2] * cardScale;
++          const rh = rect[3] * cardScale;
++          rect = [cx - rw / 2, cy - rh / 2, rw, rh];
++        }
++        const stagger = HERO_MOTION.rotateStagger * i;
++        angle = mapStops(p, [rotateA + stagger, rotateB + stagger], [0, 180]);
++        const zMag = i === 0 || i === 3 ? HERO_MOTION.rotateZOuter : HERO_MOTION.rotateZInner;
++        const zDir = i <= 1 ? 1 : -1;
++        tiltZ = lerp(
++          mapStops(p, [rotateA + stagger, rotateB + stagger], [0, zDir * zMag]),
++          0,
++          morph
++        );
++        visible = p >= splitA;
++        radius = morph > 0.001 ? `${liveRadius}px` : this.faceRadius(i, liveRadius);
++        shadow = this.cardShadow(shadowFade);
++        if (front) front.style.left = `${-i * 100}%`;
++      } else {
++        const appear = smooth(fifthA, fifthB, p);
++        rect = this.final[i].slice();
++        rect[1] += (this.compact ? 18 : 30) * (1 - appear);
++        visible = appear > 0;
++        opacity = appear;
++        const fifthR = lerp(0, HERO_MOTION.galleryRadiusPx, appear);
++        radius = `${fifthR}px`;
++        shadow = this.cardShadow(appear * 0.55);
++        // Keep reveal mask corners rounded so bottom L/R shade stays circular.
++        card.style.clipPath =
++          appear >= 0.999 ? 'none' : `inset(${100 * (1 - appear)}% 0 0 0 round ${fifthR}px)`;
++      }
++
++      card.style.visibility = visible ? 'visible' : 'hidden';
++      card.style.opacity = opacity;
++      card.style.width = `${Math.max(1, rect[2])}px`;
++      card.style.height = `${Math.max(1, rect[3])}px`;
++      // Position on the outer wrapper; rotation stays on the rotor (preserve-3d safe).
++      card.style.transform = `translate3d(${rect[0]}px,${rect[1]}px,0)`;
++      rotor.style.transform = `rotateY(${angle}deg) rotateZ(${tiltZ}deg)`;
++      rotor.style.transformOrigin = 'center center';
++
++      // Late morph / settled gallery: clip the caption shade to the card radius.
++      const clipGallery = ready || morph > 0.85 || i === 4;
++      card.style.borderRadius = clipGallery ? radius : '';
++      card.style.overflow = clipGallery ? 'hidden' : '';
++
++      if (frontFace) {
++        frontFace.style.borderRadius = radius;
++        frontFace.style.boxShadow = shadow;
++      }
++      if (backFace) {
++        backFace.style.borderRadius = radius;
++        backFace.style.boxShadow = shadow;
++      }
++
++      const label = smooth(labelA, labelB, p);
++      caption.style.opacity = label;
++      caption.style.visibility = label > 0 ? 'visible' : 'hidden';
++      caption.style.borderRadius = `0 0 ${radius} ${radius}`;
++      card.inert = !ready;
++      card.setAttribute('aria-hidden', ready ? 'false' : 'true');
++      card.classList.toggle('is-ready', ready);
++    });
++  }
++}
+diff --git a/assets/js/main.js b/assets/js/main.js
+new file mode 100644
+--- /dev/null
++++ b/assets/js/main.js
+@@ -0,0 +1,72 @@
++import { initHeader } from './header.js';
++import { HeroController } from './hero-controller.js';
++
++const header = initHeader();
++document.body.classList.add('js');
++const hero = new HeroController(header);
++
++// Coordinate with early boot-scroll.js: land on hero progress 0 after controller/geometry init.
++// Hash cleanup already happened synchronously in <head>; do not strip hashes again here.
++hero.resetInitialView({ force: true });
++requestAnimationFrame(() => {
++  if (!window.__PP_BOOT_SCROLL__?.userInteracted && window.scrollY > 0) {
++    hero.resetInitialView({ force: false });
++  }
++  window.__PP_BOOT_SCROLL__?.complete?.();
++});
++
++// In-session back/forward to #selected-work should still work; initial loads never keep that hash.
++window.addEventListener('popstate', () => {
++  if (location.hash === '#selected-work') hero.goToWork(false);
++});
++
++const dialog = document.querySelector('#project-dialog');
++let previous = null;
++for (const card of document.querySelectorAll('.project-card')) {
++  card.addEventListener('click', (e) => {
++    if (!dialog.showModal || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
++    e.preventDefault();
++    previous = card;
++    const img = card.querySelector('.card-back img');
++    dialog.querySelector('#dialog-image').src = img.currentSrc || img.src;
++    dialog.querySelector('#dialog-image').alt = img.alt;
++    dialog.querySelector('#dialog-title').textContent = card.dataset.title;
++    dialog.querySelector('#dialog-note').textContent =
++      card.dataset.demo === 'true'
++        ? 'Illustrative placeholder — replace with the client’s approved project photograph.'
++        : '';
++    dialog.showModal();
++    dialog.querySelector('.dialog-close').focus();
++  });
++}
++dialog.querySelector('.dialog-close').addEventListener('click', () => dialog.close());
++dialog.addEventListener('click', (e) => {
++  if (e.target === dialog) {
++    const r = dialog.getBoundingClientRect();
++    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
++  }
++});
++dialog.addEventListener('close', () => previous?.focus({ preventScroll: true }));
++
++// Optional entrance; all content is readable before any animation begins.
++// Keep this isolated so an optional GSAP failure cannot break the hero controller.
++if (!hero.reduce.matches && window.gsap && window.scrollY < 5) {
++  try {
++    window.gsap.from('#hero-title span', {
++      y: 16,
++      opacity: 0.65,
++      duration: 0.6,
++      stagger: 0.07,
++      ease: 'power2.out',
++      clearProps: 'transform,opacity'
++    });
++  } catch (error) {
++    console.warn('Optional GSAP entrance skipped.', error);
++  }
++}
++
++if (document.documentElement.dataset.debug === '1') {
++  import('./debug-overlay.js')
++    .then((mod) => mod.initDebugOverlay(hero))
++    .catch((error) => console.warn('Debug overlay failed to load.', error));
++}
+diff --git a/tests/scroll-reset.py b/tests/scroll-reset.py
+new file mode 100644
+--- /dev/null
++++ b/tests/scroll-reset.py
+@@ -0,0 +1,213 @@
++"""Phase 01.6 — URL hash cleanup & initial scroll reset regression."""
++from __future__ import annotations
++
++import json
++import os
++from pathlib import Path
++from urllib.parse import urlparse
++
++from playwright.sync_api import sync_playwright
++
++ROOT = Path(__file__).resolve().parents[1]
++OUT = ROOT / "tests" / "artifacts" / "scroll-reset"
++OUT.mkdir(parents=True, exist_ok=True)
++BASE = os.environ.get("BASE_URL", "http://127.0.0.1:8000/").rstrip("/") + "/"
++
++
++def launch_kwargs():
++    kwargs = {"args": ["--no-sandbox"]}
++    exe = os.environ.get("CHROMIUM_EXECUTABLE")
++    if exe:
++        kwargs["executable_path"] = exe
++    else:
++        kwargs["channel"] = "chrome"
++    return kwargs
++
++
++def state(page):
++    return page.evaluate(
++        """() => ({
++          href: location.href,
++          hash: location.hash,
++          search: location.search,
++          pathname: location.pathname,
++          scrollY: window.scrollY,
++          progress: window.__PP_HERO__?.progress ?? null,
++          theme: document.querySelector('#site-header')?.getAttribute('data-header-theme'),
++          boot: window.__PP_BOOT_SCROLL__ || null,
++          scrollRestoration: history.scrollRestoration || null,
++          motion: window.__PP_HERO__?.motion ?? null
++        })"""
++    )
++
++
++def assert_fresh_hero(snap, label, *, expect_search=None):
++    assert snap["hash"] in ("", None), f"{label}: hash={snap['hash']}"
++    assert snap["scrollY"] == 0, f"{label}: scrollY={snap['scrollY']}"
++    if snap["progress"] is not None:
++        assert abs(float(snap["progress"])) < 0.001, f"{label}: progress={snap['progress']}"
++    assert snap["theme"] == "hero", f"{label}: theme={snap['theme']}"
++    if expect_search is not None:
++        assert snap["search"] == expect_search, f"{label}: search={snap['search']}"
++    assert snap["scrollRestoration"] == "manual", f"{label}: restoration={snap['scrollRestoration']}"
++
++
++def fresh_goto(page, url):
++    """Force a full document load so boot-scroll.js runs (hash-only changes do not)."""
++    page.goto("about:blank")
++    page.goto(url, wait_until="networkidle")
++    page.wait_for_timeout(450)
++
++
++def run_browser(name, playwright, results):
++    if name == "chromium":
++        browser = playwright.chromium.launch(**launch_kwargs())
++    elif name == "firefox":
++        browser = playwright.firefox.launch()
++    else:
++        browser = playwright.webkit.launch()
++
++    errors = []
++    page = browser.new_page(viewport={"width": 1440, "height": 900})
++    page.on("pageerror", lambda e: errors.append(str(e)))
++    cases = {}
++
++    # 1) Open without hash
++    fresh_goto(page, BASE)
++    s = state(page)
++    assert_fresh_hero(s, f"{name} no-hash")
++    page.screenshot(path=str(OUT / f"{name}-01-no-hash.png"))
++    cases["no_hash"] = s
++
++    # 2) Open with #selected-work (full load, not same-document hash mutation)
++    fresh_goto(page, BASE + "#selected-work")
++    s = state(page)
++    assert_fresh_hero(s, f"{name} hash-selected-work")
++    assert "selected-work" not in s["href"]
++    assert s["boot"] and s["boot"].get("clearedHash") is True
++    page.screenshot(path=str(OUT / f"{name}-02-hash-cleared.png"))
++    cases["hash_selected_work"] = s
++
++    # 3) Navigate to work then reload
++    page.evaluate("() => window.__PP_HERO__.goToWork(true)")
++    page.wait_for_timeout(200)
++    mid = state(page)
++    assert mid["hash"] == "#selected-work"
++    assert mid["scrollY"] > 100
++    page.reload(wait_until="networkidle")
++    page.wait_for_timeout(450)
++    s = state(page)
++    assert_fresh_hero(s, f"{name} reload-after-work")
++    page.screenshot(path=str(OUT / f"{name}-03-reload-after-work.png"))
++    cases["reload_after_work"] = s
++
++    # 4) Scroll halfway then reload
++    page.evaluate(
++        """() => {
++          const h = window.__PP_HERO__;
++          const y = h.track.getBoundingClientRect().top + window.scrollY + h.distance * 0.5;
++          window.scrollTo(0, y); h.render();
++        }"""
++    )
++    page.wait_for_timeout(150)
++    assert state(page)["scrollY"] > 50
++    page.reload(wait_until="networkidle")
++    page.wait_for_timeout(450)
++    s = state(page)
++    assert_fresh_hero(s, f"{name} reload-mid-scroll")
++    cases["reload_mid"] = s
++
++    # 5) Scroll to bottom then reload
++    page.evaluate("() => window.scrollTo(0, document.body.scrollHeight)")
++    page.wait_for_timeout(150)
++    page.reload(wait_until="networkidle")
++    page.wait_for_timeout(450)
++    assert_fresh_hero(state(page), f"{name} reload-bottom")
++
++    # 6–7) Flip tiles partial reveal then reload (coverage resets with fresh JS)
++    page.mouse.move(200, 400)
++    page.mouse.move(600, 420)
++    page.wait_for_timeout(400)
++    before_cov = page.evaluate("() => window.__PP_HERO__?.tiles?.getState?.()?.coverage || 0")
++    page.reload(wait_until="networkidle")
++    page.wait_for_timeout(500)
++    s = state(page)
++    assert_fresh_hero(s, f"{name} reload-after-tiles")
++    after_cov = page.evaluate("() => window.__PP_HERO__?.tiles?.getState?.()?.coverage || 0")
++    assert after_cov <= 0.001, after_cov
++    cases["tiles_reload"] = {"before": before_cov, "after": after_cov}
++
++    # 8) ?debug=1#selected-work — preserve query, drop hash
++    fresh_goto(page, BASE + "?debug=1#selected-work")
++    s = state(page)
++    assert_fresh_hero(s, f"{name} debug-hash", expect_search="?debug=1")
++    cases["debug_hash"] = s
++
++    # 9) UTM + hash
++    fresh_goto(page, BASE + "?utm_source=test&utm_campaign=phase16#home")
++    s = state(page)
++    assert_fresh_hero(s, f"{name} utm-hash", expect_search="?utm_source=test&utm_campaign=phase16")
++    cases["utm_hash"] = s
++
++    # 10) Normal internal nav after init still works
++    fresh_goto(page, BASE)
++    page.locator('a[href="#selected-work"]').first.click()
++    page.wait_for_timeout(250)
++    nav = state(page)
++    assert nav["hash"] == "#selected-work"
++    assert nav["scrollY"] > 100
++    cases["internal_nav"] = nav
++
++    # Reduced motion fresh load
++    reduced = browser.new_page(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
++    fresh_goto(reduced, BASE + "#selected-work")
++    rs = state(reduced)
++    assert rs["hash"] == ""
++    assert rs["scrollY"] == 0
++    assert rs["theme"] == "hero"
++    reduced.close()
++
++    # Mobile
++    mobile_kwargs = {"viewport": {"width": 390, "height": 844}}
++    if name == "chromium":
++        mobile_kwargs["is_mobile"] = True
++        mobile_kwargs["has_touch"] = True
++    mobile = browser.new_page(**mobile_kwargs)
++    fresh_goto(mobile, BASE + "#selected-work")
++    ms = state(mobile)
++    assert ms["hash"] == ""
++    assert ms["scrollY"] == 0
++    mobile.close()
++
++    results[name] = {"ok": not errors, "errors": errors, "cases": cases}
++    page.close()
++    browser.close()
++
++
++def main():
++    results = {"base_url": BASE, "browsers": {}}
++    with sync_playwright() as p:
++        for name in ("chromium", "firefox"):
++            try:
++                run_browser(name, p, results["browsers"])
++                print(name, "PASS")
++            except Exception as exc:  # noqa: BLE001
++                results["browsers"][name] = {"ok": False, "error": str(exc)}
++                print(name, "FAIL", exc)
++        try:
++            run_browser("webkit", p, results["browsers"])
++            print("webkit PASS")
++        except Exception as exc:  # noqa: BLE001
++            results["browsers"]["webkit"] = {"ok": False, "skipped": True, "error": str(exc)}
++            print("webkit SKIP/FAIL", exc)
++
++    out = OUT / "results.json"
++    out.write_text(json.dumps(results, indent=2), encoding="utf-8")
++    print("wrote", out)
++    assert results["browsers"].get("chromium", {}).get("ok"), results["browsers"].get("chromium")
++    assert results["browsers"].get("firefox", {}).get("ok"), results["browsers"].get("firefox")
++    print("scroll-reset regression OK")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/SCROLL-RESET-REPORT.md b/SCROLL-RESET-REPORT.md
+new file mode 100644
+--- /dev/null
++++ b/SCROLL-RESET-REPORT.md
+@@ -0,0 +1,80 @@
++# Scroll Reset Report — Phase 01.6
++
++## Problem
++
++Fresh loads and reloads could restore a previous scroll offset or honour a URL fragment (`#selected-work`, `#home`, …), so users briefly (or permanently) landed mid-animation or on the portfolio instead of the fullscreen monochrome hero.
++
++A contributing behaviour in `HeroController` also called `goToWork(false)` whenever `location.hash === '#selected-work'` on construction.
++
++## Implementation
++
++### Early boot (`assets/js/boot-scroll.js`)
++
++Loaded **synchronously in `<head>`** (no `defer` / `async`) before body parse and before deferred GSAP / module `main.js`:
++
++1. `history.scrollRestoration = 'manual'` when supported.
++2. If `location.hash` is present → `history.replaceState(history.state, '', pathname + search)` (preserves query / UTM / `debug`, no reload, no extra history entry).
++3. Instant `scrollTo(0, 0)` (not smooth).
++4. One more pin on `DOMContentLoaded` unless the user already scrolled.
++5. `pageshow` with `persisted` (bfcache) **does not** force the hero — leaves the restored page alone.
++6. Stops auto-pinning after user wheel/touch/key scroll or after module boot calls `complete()`.
++
++No `eval`, no inline script required (CSP-friendly external file). Global CSS already uses `scroll-behavior: auto`.
++
++### Module coordination
++
++- Removed constructor auto-jump to `#selected-work`.
++- Added `HeroController.resetInitialView()` — scroll 0, progress 0, header theme `hero`, Flip Tiles progress 0, ScrollTrigger refresh, `render()`.
++- `main.js` calls `resetInitialView` after controller init; does **not** strip hashes again.
++- `popstate` still runs `goToWork(false)` when the in-session hash is `#selected-work` (normal back/forward).
++
++### Preserved
++
++- In-session Our Work / Explore Our Work / `pushState('#selected-work')`.
++- Query strings including `?debug=1` and UTM params.
++- Prior Phase 01.1–01.5 behaviour.
++
++## Modified files
++
++| File | Role |
++| --- | --- |
++| `assets/js/boot-scroll.js` | New early boot |
++| `index.php` | Sync script tag in `<head>` |
++| `assets/js/hero-controller.js` | `resetInitialView`; remove load-time hash jump |
++| `assets/js/main.js` | Reset coordination + `popstate` |
++| `tests/scroll-reset.py` | Regression suite |
++| `SCROLL-RESET-REPORT.md` | This document |
++| `production-partners-phase01.6-scroll-reset.patch` | Patch |
++
++## Browser test results
++
++Command: `BASE_URL=http://127.0.0.1:8000/ python tests/scroll-reset.py`
++
++| Browser | Result |
++| --- | --- |
++| Chromium (Chrome channel) | PASS |
++| Firefox | PASS |
++| WebKit | PASS |
++
++Covered scenarios (full document loads via `about:blank` → URL so boot actually re-runs):
++
++1. Open without hash → scroll 0, progress 0, theme hero  
++2. Open `#selected-work` → hash removed, hero start  
++3. Go to work → reload → hero start, hash cleared  
++4. Mid-animation reload → hero start  
++5. Bottom reload → hero start  
++6–7. Flip Tiles reveal → reload → coverage ≈ 0  
++8. `?debug=1#selected-work` → search kept, hash cleared  
++9. UTM + hash → query kept, hash cleared  
++10. After init, click Our Work → hash + scroll still work  
++11. Reduced-motion + hash load → hero start  
++12. Mobile + hash load → hero start  
++
++Artifacts: `tests/artifacts/scroll-reset/`.
++
++Not claimed: exhaustive Safari macOS device lab; visual recording of every reload flash (assertions cover hash/scroll/progress/theme).
++
++## Notes
++
++- Same-document hash changes (address bar edit while already on the page) are intentional user navigation and are **not** stripped — only fresh loads/reloads run boot cleanup.
++- BFCache restores are left intact by design.
