@@ -17,6 +17,7 @@ def run():
         page = browser.new_page(viewport={'width': 1440, 'height': 900}, reduced_motion='no-preference')
         page.goto(BASE, wait_until='domcontentloaded')
         page.wait_for_function('() => window.__PP_HERO__?.stageScroll?.getDiagnostics().enabled')
+        page.evaluate('document.fonts.ready.then(() => true)')
         page.mouse.move(500, 300)
 
         def state():
@@ -34,6 +35,7 @@ def run():
         def at(progress):
             page.wait_for_function('''p => {
                 const h = window.__PP_HERO__;
+                if (p === 1 && Math.abs(scrollY-Math.ceil(h.distance))>1) return false;
                 return !h.stageScroll.getDiagnostics().running && Math.abs(h.progress-p)<.003;
             }''', arg=progress, timeout=12000)
 
@@ -80,6 +82,7 @@ def run():
         fresh(); wheel(500)
         page.wait_for_timeout(300)
         assert state()['y'] > y, 'native scroll after gallery did not release'
+        page.wait_for_function('!__PP_HERO__.stageScroll.getDiagnostics().running && scrollY >= Math.ceil(__PP_HERO__.distance) + __PP_HERO__.galleryOverlap - 1')
         auto(-5000, 1)
         auto(-5000, .736)
         auto(-90, 0)

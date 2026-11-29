@@ -38,7 +38,11 @@ window.addEventListener('popstate', () => {
 // The explorer owns its native dialog and scroll lock; the hero keeps its timeline.
 initPortfolio(hero);
 
-if (document.documentElement.dataset.debug === '1') {
+if (document.documentElement.dataset.performanceDebug === '1') {
+  import('./performance-inspector.js')
+    .then((mod) => mod.initPerformanceInspector(hero))
+    .catch((error) => console.warn('Performance Inspector failed to load.', error));
+} else if (document.documentElement.dataset.debug === '1') {
   import('./debug-overlay.js')
     .then((mod) => mod.initDebugOverlay(hero))
     .catch((error) => console.warn('Debug overlay failed to load.', error));

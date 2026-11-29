@@ -1644,7 +1644,7 @@ body[data-hero-mode="video"] #site-header:not([data-header-theme="light"]) .head
 
 /* Phase 05.3 — compact tablet/mobile navigation with the contact action inside the menu. */
 .site-nav .header-cta--menu {display:none;}
-@media(max-width:1024px) {
+@media(max-width:1024px), (pointer:coarse) and (max-width:1366px) {
   :root {
     --header-height:56px;
     --header-top:12px;
@@ -1708,17 +1708,17 @@ body[data-hero-mode="video"] #site-header:not([data-header-theme="light"]) .head
   .site-nav .header-cta--menu .button-icon {width:32px;height:32px;}
   .menu-toggle {display:block;}
 }
-@media(min-width:801px) and (max-width:1024px) {
+@media(min-width:801px) and (max-width:1024px), (min-width:801px) and (pointer:coarse) and (max-width:1366px) {
   :root {
     --header-height:60px;
     --header-top:14px;
     --header-inset:clamp(18px,2.4vw,24px);
   }
 }
-@media(max-width:1024px) and (orientation:landscape) {
+@media(max-width:1024px) and (orientation:landscape), (pointer:coarse) and (max-width:1366px) and (orientation:landscape) {
   .site-nav {max-height:calc(100svh - var(--header) - 24px);overflow-y:auto;}
 }
-@media(max-width:1024px) {
+@media(max-width:1024px), (pointer:coarse) and (max-width:1366px) {
   html:not(.js) body:not(.js) .header-shell {
     grid-template-columns:minmax(0,1fr) auto;
     grid-template-rows:auto auto;

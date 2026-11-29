@@ -109,7 +109,12 @@
   .portfolio-shell[data-view=immersive] .portfolio-stage {height:clamp(180px,49dvh,540px);}
   .portfolio-copy h2 {font-size:clamp(28px,5vw,40px);}
   .portfolio-dialog .portfolio-copy {padding:0;}
-  .portfolio-tags {margin:16px 0;}
+  .portfolio-tags {
+    margin:16px 0;min-width:0;max-width:100%;flex-wrap:nowrap;
+    overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;
+  }
+  .portfolio-tags::-webkit-scrollbar {display:none;}
+  .portfolio-tags li {flex:none;white-space:nowrap;}
   .portfolio-collection {grid-template-columns:repeat(2,minmax(0,1fr));}
 }
 @media(any-pointer:coarse) {

@@ -39,7 +39,8 @@ export function initHeader() {
     },
     { passive: true }
   );
-  matchMedia('(min-width:1025px)').addEventListener('change', () => close());
+  matchMedia('(max-width:1024px), (pointer:coarse) and (max-width:1366px)')
+    .addEventListener('change', () => close());
 
   function setTheme(next, { force = false } = {}) {
     const value = THEMES.has(next) ? next : 'hero';

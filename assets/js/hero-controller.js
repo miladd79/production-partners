@@ -25,6 +25,7 @@ export class HeroController {
     this.meta = this.intro.querySelector('.hero-meta');
     this.work = this.track.querySelector('.work');
     this.beyond = this.track.nextElementSibling?.matches('#beyond-design') ? this.track.nextElementSibling : null;
+    this.beyondShell = this.beyond?.querySelector('.bd-shell');
     this.heading = document.querySelector('#work-heading');
     this.anchor = document.querySelector('#selected-work');
     this.cards = [...this.track.querySelectorAll('.project-card')];
@@ -565,8 +566,8 @@ export class HeroController {
     if (depth === this._galleryDepth) return;
     this._galleryDepth = depth;
     this.track.toggleAttribute('data-stack-depth', depth > 0);
-    if (depth > 0) this.track.style.setProperty('--stack-depth', String(depth));
-    else this.track.style.removeProperty('--stack-depth');
+    if (depth > 0) this.work.style.setProperty('--stack-depth', String(depth));
+    else this.work.style.removeProperty('--stack-depth');
 
     // Keep the covering surface opaque. Only its contents soften on entry,
     // reaching full clarity early, before the main text reaches the reading zone.
@@ -574,8 +575,8 @@ export class HeroController {
     this.beyond?.toggleAttribute('data-stack-entering', entering);
     if (entering) {
       const clarity = smooth(0, .60, depth);
-      this.beyond.style.setProperty('--stack-clarity', String(clarity));
-    } else this.beyond?.style.removeProperty('--stack-clarity');
+      this.beyondShell?.style.setProperty('--stack-clarity', String(clarity));
+    } else this.beyondShell?.style.removeProperty('--stack-clarity');
   }
 
   panelRects(margin, gap) {

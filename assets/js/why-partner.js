@@ -133,8 +133,19 @@ export function initWhyPartner(root) {
   if (!tabs.length || tabs.length!==panels.length) return;
   const mq=reduced(); let active=0, animation=null;
   const list=root.querySelector('.wp-tabs');
-  const horizontalTabs=matchMedia('(max-width:1024px)');
-  const syncTabOrientation=()=>list.setAttribute('aria-orientation',horizontalTabs.matches?'horizontal':'vertical');
+  const horizontalTabs=matchMedia('(max-width:1024px), (pointer:coarse) and (max-width:1366px)');
+  function revealTab(tab, animate=false) {
+    if (!horizontalTabs.matches) return;
+    const listRect=list.getBoundingClientRect(),tabRect=tab.getBoundingClientRect(),edge=10;
+    let delta=0;
+    if(tabRect.left<listRect.left+edge) delta=tabRect.left-listRect.left-edge;
+    else if(tabRect.right>listRect.right-edge) delta=tabRect.right-listRect.right+edge;
+    if(delta) list.scrollBy({left:delta,behavior:animate&&motionEnabled(mq)?'smooth':'auto'});
+  }
+  const syncTabOrientation=()=>{
+    list.setAttribute('aria-orientation',horizontalTabs.matches?'horizontal':'vertical');
+    revealTab(tabs.includes(document.activeElement)?document.activeElement:tabs[active]);
+  };
   list.setAttribute('role','tablist'); syncTabOrientation();
   horizontalTabs.addEventListener?.('change',syncTabOrientation);
   function activate(i, animate=true) {
@@ -142,6 +153,7 @@ export function initWhyPartner(root) {
     animation?.cancel(); animation=null; active=i;
     tabs.forEach((tab,j)=>{tab.setAttribute('aria-selected',String(j===i));tab.tabIndex=j===i?0:-1;});
     panels.forEach((panel,j)=>{panel.hidden=j!==i;panel.dispatchEvent(new Event('pp-slider-visibility'));});
+    if (animate) revealTab(tabs[i],true);
     if (animate && motionEnabled(mq) && !document.hidden && panels[i].animate) {
       // Animate the visual only, not the controls or the fixed frame geometry.
       const visual=panels[i].querySelector('.bd-photo-visual');
@@ -162,13 +174,7 @@ export function initWhyPartner(root) {
       e.preventDefault(); const next=nextTab(i,e.key,tabs.length,orientation);
       tabs.forEach((t,j)=>t.tabIndex=j===next?0:-1);
       tabs[next].focus({preventScroll:true});
-      if (orientation==='horizontal') {
-        const listRect=list.getBoundingClientRect(),tabRect=tabs[next].getBoundingClientRect(),edge=10;
-        let delta=0;
-        if(tabRect.left<listRect.left+edge) delta=tabRect.left-listRect.left-edge;
-        else if(tabRect.right>listRect.right-edge) delta=tabRect.right-listRect.right+edge;
-        if(delta) list.scrollBy({left:delta,behavior:motionEnabled(mq)?'smooth':'auto'});
-      }
+      revealTab(tabs[next],true);
     });
   });
   activate(0,false);

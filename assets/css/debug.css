@@ -21,6 +21,11 @@
   overflow: hidden;
 }
 
+#pp-debug-overlay[data-performance-inspector] {
+  background: #111814;
+  contain: layout paint;
+}
+
 #pp-debug-overlay.is-collapsed .pp-debug-body {
   display: none;
 }

@@ -49,13 +49,25 @@ $heroMediaConfig = [
 ];
 $hasDemo = demo($hero) || count(array_filter($projects, static fn($p) => $p['placeholder'] || demo($p))) > 0;
 $host = $_SERVER['HTTP_HOST'] ?? '';
-$hostname = preg_replace('/:\\d+$/', '', strtolower($host));
+$hostname = trim(preg_replace('/:\\d+$/', '', strtolower($host)), '[]');
 $isLocalHost = in_array($hostname, ['localhost', '127.0.0.1', '::1'], true)
     || str_ends_with($hostname, '.localhost');
 $debug = $isLocalHost && isset($_GET['debug']) && $_GET['debug'] === '1';
+$performanceDebug = false;
+if (($_GET['debug'] ?? null) === '1' && ($_GET['perf'] ?? null) === '1') {
+    $remote = $_SERVER['REMOTE_ADDR'] ?? '';
+    $performanceDebug = $isLocalHost && in_array($remote, ['127.0.0.1', '::1', '::ffff:127.0.0.1'], true);
+    if (!$performanceDebug && PHP_SAPI === 'cli-server') {
+        $devHost = getenv('PP_PERF_DEV_HOST');
+        $devClient = getenv('PP_PERF_DEV_CLIENT');
+        $performanceDebug = filter_var($devHost, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
+            && filter_var($devClient, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
+            && $hostname === $devHost && $remote === $devClient;
+    }
+}
 require __DIR__ . '/components/icons.php';
 ?><!doctype html>
-<html lang="en-CA" data-hero-mode="<?= e($heroMode) ?>"<?= $debug ? ' data-debug="1"' : '' ?>>
+<html lang="en-CA" data-hero-mode="<?= e($heroMode) ?>"<?= $debug ? ' data-debug="1"' : '' ?><?= $performanceDebug ? ' data-performance-debug="1"' : '' ?>>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -75,14 +87,14 @@ require __DIR__ . '/components/icons.php';
 <link rel="stylesheet" href="assets/css/layout-system.css">
 <link rel="stylesheet" href="assets/css/why-partner.css">
 <link rel="stylesheet" href="assets/css/portfolio.css">
-<?php if ($debug): ?><link rel="stylesheet" href="assets/css/debug.css"><?php endif; ?>
+<?php if ($debug || $performanceDebug): ?><link rel="stylesheet" href="assets/css/debug.css"><?php endif; ?>
 <link rel="preload" as="image" href="<?= e($hero['url']) ?>"<?= $heroMode === 'video' ? ' media="not all and (max-width: ' . max(1, (int)$heroMediaConfig['video']['mobile_max_width']) . 'px)"' : '' ?>>
 <?php if ($heroMode === 'video' && !empty($heroVideo['mobile_poster'])): ?>
 <link rel="preload" as="image" href="<?= e($heroVideo['mobile_poster']) ?>" media="(max-width: <?= max(1, (int)$heroMediaConfig['video']['mobile_max_width']) ?>px)">
 <?php endif; ?>
 <?php /* Sync boot: hash cleanup + manual scroll restoration before body/deferred modules. */ ?>
 <script id="boot-scroll"><?php readfile(__DIR__ . '/assets/js/boot-scroll.js'); ?></script>
-<?php if ($debug): ?><script src="assets/js/debug-boot.js"></script><?php endif; ?>
+<?php if ($debug && !$performanceDebug): ?><script src="assets/js/debug-boot.js"></script><?php endif; ?>
 <script type="module" src="assets/js/theme.js"></script>
 <script type="module" src="assets/js/main.js"></script>
 <script type="module" src="assets/js/beyond-design.js"></script>

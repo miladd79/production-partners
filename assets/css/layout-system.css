@@ -115,6 +115,8 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible {outline-color:var
 /* Phase 03.1 — Balanced depth on the settled gallery only. The stage and
  * covering paper stay opaque, so neither theme exposes the old hero/video.
  * No filter on the 3D card wrappers, no backdrop-filter, no CSS transition lag. */
+@property --stack-depth {syntax:'<number>';inherits:false;initial-value:0;}
+@property --stack-clarity {syntax:'<number>';inherits:false;initial-value:1;}
 @media (prefers-reduced-motion:no-preference) {
   :root:not([data-motion=off]) .hero-experience.is-motion[data-stack-depth] .work {
     --stack-blur-max:8px;

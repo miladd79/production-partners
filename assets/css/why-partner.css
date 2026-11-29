@@ -105,7 +105,7 @@
 .wp-navigation-slot .bd-slide-dots {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;max-width:70%;}
 .wp-navigation-slot .bd-slide-dot {width:32px;}
 .wp-media-caption {font:600 11px/1.5 var(--font-body);color:var(--muted);margin:0 4px;}
-@media(max-width:1024px) {
+@media(max-width:1024px), (pointer:coarse) and (max-width:1366px) {
   .wp-capabilities {grid-template-columns:minmax(0,1fr);}
   .wp-menu {margin-bottom:0;}
   .wp-tabs {
