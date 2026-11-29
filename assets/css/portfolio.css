@@ -26,24 +26,18 @@
 /* Modal is in the native top layer, not in any sticky/3D/filtered ancestor. */
 :root[data-portfolio-open] {overflow:hidden;scrollbar-gutter:stable;overscroll-behavior:none;}
 :root[data-portfolio-open] .bd-reflection,:root[data-portfolio-open] .wp-metric-motion {animation-play-state:paused!important;}
-.portfolio-dialog {position:fixed;inset:0;margin:auto;width:min(1200px,calc(100% - 48px));max-width:none;max-height:none;height:fit-content;overflow:visible;padding:0;border:0;border-radius:24px;background:var(--paper);color:var(--ink);font-family:var(--font-body);}
-.portfolio-dialog:is([data-opening],[data-closing],[data-dragging]) {background:transparent;}
-.portfolio-dialog::backdrop {background:rgba(10,16,13,.78);}
-.portfolio-dialog[data-opening]::backdrop {animation:portfolioBackdropIn .28s ease both;}
-.portfolio-dialog[data-closing]::backdrop {animation:portfolioBackdropOut .28s ease both;}
-@keyframes portfolioBackdropIn {from{opacity:0}to{opacity:1}}
-@keyframes portfolioBackdropOut {from{opacity:1}to{opacity:0}}
+.portfolio-dialog {position:fixed;inset:0;margin:auto;width:min(1200px,calc(100% - 48px));max-width:none;max-height:none;height:fit-content;overflow:visible;padding:0;border:0;border-radius:24px;background:transparent;color:var(--ink);font-family:var(--font-body);}
+.portfolio-dialog::backdrop {background:rgba(10,16,13,.78);opacity:1;transition:opacity .24s ease;}
+.portfolio-dialog[data-closing]::backdrop {opacity:0;}
+@starting-style { .portfolio-dialog[open]::backdrop {opacity:0;} }
 .portfolio-shell {display:flex;flex-direction:column;max-height:90dvh;border:1px solid var(--color-ui-border);border-radius:inherit;background:var(--paper);overflow:hidden;box-shadow:0 28px 90px #0005;}
-.portfolio-toolbar {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px;padding:16px 26px 12px;flex:none;}
+.portfolio-toolbar {display:grid;grid-template-columns:1fr auto;align-items:center;gap:16px;padding:16px 26px 12px;flex:none;}
 .portfolio-kicker,.portfolio-detail-label {font:650 10px/1.4 var(--font-body);letter-spacing:.13em;color:var(--muted);}
 .portfolio-kicker {display:flex;align-items:center;gap:8px;}
 .portfolio-kicker>span {width:6px;height:6px;background:var(--color-accent);border-radius:50%;flex:none;}
-.portfolio-modes {display:flex;align-items:center;gap:3px;padding:4px;background:var(--color-ui-surface);border:1px solid var(--color-ui-border);border-radius:999px;}
 .portfolio-dialog button {font-family:inherit;cursor:pointer;}
 .portfolio-dialog button:disabled {cursor:default;opacity:.4;}
 .portfolio-dialog button[hidden],.portfolio-dialog [hidden] {display:none!important;}
-.portfolio-modes button {display:flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:12px;font-weight:650;min-height:36px;padding:0 12px;}
-.portfolio-modes button[aria-pressed=true] {background:var(--ink);color:var(--color-on-primary);}
 .portfolio-dialog svg:not(.pp-icon) {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round;flex:none;}
 /* Compact visual close control, with an independent touch target. */
 .portfolio-dialog .dialog-close {float:none;position:relative;top:auto;justify-self:end;margin:0;padding:0;width:36px;height:36px;border:0;isolation:isolate;color:var(--ink);background:transparent;}
@@ -54,21 +48,29 @@
 .portfolio-body {min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px 26px 26px;}
 .portfolio-layout {display:grid;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);gap:clamp(20px,2.4vw,32px);align-items:start;}
 .portfolio-visual {min-width:0;}
-.portfolio-stage {position:relative;height:clamp(220px,51dvh,570px);background:#101713;border-radius:14px;overflow:hidden;touch-action:pan-y pinch-zoom;}
-.portfolio-image-space {position:absolute;inset:0;overflow:hidden;}
+.portfolio-stage {position:relative;height:clamp(220px,51dvh,570px);background:#101713;border-radius:14px;overflow:hidden;touch-action:pan-y;}
+.portfolio-image-space {position:absolute;inset:0;overflow:hidden;touch-action:pan-y;user-select:none;}
+.portfolio-stage[data-zoomed],.portfolio-stage[data-zoomed] .portfolio-image-space {touch-action:none;}
+.portfolio-image-space:focus-visible {outline:2px solid var(--color-accent);outline-offset:-3px;}
+.portfolio-stage[data-zoomed] #dialog-image {cursor:grab;transform-origin:center center;}
+.portfolio-stage[data-panning] #dialog-image {cursor:grabbing;}
 .portfolio-dialog .portfolio-image-space img {position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain;background:#101713;}
 .portfolio-incoming {opacity:0;pointer-events:none;}
 .portfolio-empty {position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;color:#c8d5ca;font-size:13px;text-align:center;padding:16px;}
 .portfolio-empty svg:not(.pp-icon) {width:48px;height:48px;opacity:.7;}
-.portfolio-expand,.portfolio-zoom {position:absolute;right:12px;bottom:12px;z-index:2;display:flex;align-items:center;justify-content:center;gap:7px;min-width:44px;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid #ffffff35;background:#17241fe8;color:#fff;font-size:12px;}
-.portfolio-zoom {right:12px;top:12px;bottom:auto;}
+.portfolio-zoom {position:absolute;right:12px;bottom:12px;z-index:2;display:flex;align-items:center;justify-content:center;gap:7px;min-width:44px;min-height:44px;padding:0 12px;border-radius:999px;border:1px solid #ffffff35;background:#17241fe8;color:#fff;font-size:12px;}
+.portfolio-zoom[aria-pressed=true] .portfolio-zoom-plus {display:none;}
 .portfolio-navigation {display:flex;align-items:center;gap:12px;margin-top:12px;min-height:64px;}
 .portfolio-thumbs {display:flex;min-width:0;flex:1;gap:7px;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;padding:3px;}
 .portfolio-thumbs button {flex:0 0 72px;height:56px;padding:2px;border-radius:8px;border:1px solid var(--color-ui-border);background:var(--color-ui-surface);overflow:hidden;}
 .portfolio-thumbs button[aria-current=true] {border:2px solid var(--color-accent-text);padding:1px;}
-.portfolio-dialog .portfolio-thumbs img,.portfolio-dialog .portfolio-collection img {width:100%;height:100%;object-fit:cover;max-height:none;background:#20352b;border-radius:5px;}
+.portfolio-dialog .portfolio-thumbs img {width:100%;height:100%;object-fit:cover;max-height:none;background:#20352b;border-radius:5px;}
 .portfolio-paging {display:flex;align-items:center;gap:7px;flex:none;}
-.portfolio-paging button {width:44px;height:44px;border-radius:50%;border:1px solid var(--color-ui-border);background:var(--color-ui-surface);color:var(--ink);font-size:20px;}
+.portfolio-paging button {position:relative;display:grid;place-items:center;isolation:isolate;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--ink);border-radius:50%;transition:color var(--ui-motion);}
+.portfolio-paging button::before {content:"";position:absolute;inset:6px;border-radius:50%;border:1px solid var(--color-ui-border);background:var(--color-ui-surface);z-index:-1;transition:background var(--ui-motion),border-color var(--ui-motion);}
+.portfolio-paging button svg:not(.pp-icon) {width:18px;height:18px;stroke-width:1.5;pointer-events:none;}
+.portfolio-paging button:not(:disabled):is(:hover,:focus-visible) {color:var(--color-accent-text);}
+.portfolio-paging button:not(:disabled):is(:hover,:focus-visible)::before {border-color:var(--color-accent-text);}
 .portfolio-count {white-space:nowrap;font:600 11px/1.4 var(--font-body);font-variant-numeric:tabular-nums;color:var(--muted);}
 .portfolio-dialog .portfolio-copy {padding:clamp(16px,2vw,28px) 0 0;min-width:0;}
 .portfolio-copy h2 {font:600 clamp(30px,3.4vw,48px)/1.06 var(--font-display);letter-spacing:-.045em;margin:14px 0 16px;overflow-wrap:anywhere;}
@@ -76,37 +78,17 @@
 .portfolio-tags {display:flex;gap:7px;flex-wrap:wrap;list-style:none;padding:0;margin:22px 0 30px;}
 .portfolio-tags li {border-radius:999px;background:var(--color-ui-surface);border:1px solid var(--color-ui-border);padding:7px 11px;font:600 11px/1.35 var(--font-body);color:var(--muted);}
 .portfolio-contact {display:inline-flex;align-items:center;gap:10px;min-height:44px;color:var(--color-accent-text);font-weight:650;font-size:14px;text-decoration:none;border-bottom:1px solid var(--color-accent);}
-.portfolio-collection {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-top:20px;}
-.portfolio-collection button {display:grid;gap:8px;text-align:left;min-width:0;padding:0;border:0;background:none;color:var(--muted);font-size:12px;}
-.portfolio-collection button img {aspect-ratio:4/3;height:auto;object-fit:cover;border-radius:10px;}
-.portfolio-collection button:hover img {outline:2px solid var(--color-accent);outline-offset:2px;}
-.portfolio-shell[data-view=collection] .portfolio-layout,.portfolio-shell[data-view=immersive] .portfolio-layout {display:flex;flex-direction:column;gap:10px;}
-.portfolio-shell[data-view=collection] .portfolio-copy,.portfolio-shell[data-view=immersive] .portfolio-copy {order:-1;padding:0;width:100%;}
-.portfolio-shell[data-view=collection] .portfolio-copy h2,.portfolio-shell[data-view=immersive] .portfolio-copy h2 {font-size:clamp(26px,2.7vw,40px);margin:4px 0 8px;}
-.portfolio-shell[data-view=collection] .portfolio-copy .portfolio-tags,.portfolio-shell[data-view=immersive] .portfolio-copy :is(p,.portfolio-tags,.portfolio-contact,.portfolio-detail-label) {display:none;}
-.portfolio-shell[data-view=collection] .portfolio-copy .portfolio-contact {margin-top:8px;}
-.portfolio-shell[data-view=collection] .portfolio-visual {display:none;}
-.portfolio-shell[data-view=immersive] .portfolio-visual {width:100%;}
-.portfolio-shell[data-view=immersive] .portfolio-stage {height:clamp(220px,59dvh,680px);}
-.portfolio-shell[data-view=immersive] .portfolio-expand {display:none;}
-.portfolio-stage[data-zoomed] {touch-action:auto;}
-.portfolio-stage[data-zoomed] .portfolio-image-space {overflow:auto;overscroll-behavior:contain;}
-.portfolio-stage[data-zoomed] .portfolio-image-space img {width:200%;height:200%;max-width:none;}
 .portfolio-grab {display:none;}
-.portfolio-dialog .portfolio-ghost {position:fixed;z-index:4;pointer-events:none;max-width:none;max-height:none;object-fit:cover;border-radius:12px;margin:0;transform-origin:top left;}
 @media(max-width:1024px), (pointer:coarse) and (max-width:1366px) {
   .portfolio-dialog {inset:auto 0 0;margin:0 auto;width:min(100%,850px);height:auto;max-height:none;border-radius:24px 24px 0 0;background:transparent;}
   .portfolio-shell {max-height:94dvh;padding-bottom:env(safe-area-inset-bottom,0px);border-bottom:0;}
   .portfolio-grab {display:flex;flex:none;align-items:center;justify-content:center;height:26px;touch-action:none;cursor:grab;}
   .portfolio-grab span {width:40px;height:5px;background:var(--muted);opacity:.45;border-radius:999px;}
   .portfolio-toolbar {padding:0 20px 10px;grid-template-columns:1fr auto;gap:8px 12px;}
-  .portfolio-modes {grid-row:2;grid-column:1/-1;justify-self:center;}
-  .portfolio-modes button {min-height:40px;}
   .portfolio-dialog .dialog-close {grid-row:1;grid-column:2;width:44px;height:44px;}
   .portfolio-body {padding:8px 20px 22px;}
   .portfolio-layout {grid-template-columns:minmax(0,1fr);gap:16px;}
   .portfolio-stage {height:clamp(180px,40dvh,440px);}
-  .portfolio-shell[data-view=immersive] .portfolio-stage {height:clamp(180px,49dvh,540px);}
   .portfolio-copy h2 {font-size:clamp(28px,5vw,40px);}
   .portfolio-dialog .portfolio-copy {padding:0;}
   .portfolio-tags {
@@ -115,7 +97,6 @@
   }
   .portfolio-tags::-webkit-scrollbar {display:none;}
   .portfolio-tags li {flex:none;white-space:nowrap;}
-  .portfolio-collection {grid-template-columns:repeat(2,minmax(0,1fr));}
 }
 @media(any-pointer:coarse) {
   .portfolio-dialog .dialog-close {width:44px;height:44px;}
@@ -123,8 +104,6 @@
 @media(max-width:480px) {
   .portfolio-toolbar {padding-inline:14px;}
   .portfolio-body {padding-inline:14px;}
-  .portfolio-modes button {gap:4px;padding:0 9px;font-size:11px;}
-  .portfolio-modes svg:not(.pp-icon) {width:15px;height:15px;}
   .portfolio-navigation {gap:5px;min-height:54px;}
   .portfolio-thumbs button {flex-basis:54px;height:44px;}
   .portfolio-paging {gap:3px;}

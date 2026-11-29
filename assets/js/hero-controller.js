@@ -711,6 +711,9 @@ export class HeroController {
   }
 
   request() {
+    // The automatic stage driver renders in its own RAF. Scroll/video events
+    // will be reflected by that tick, avoiding redundant rendering callbacks.
+    if (this.stageScroll?.target != null) return;
     if (!this.raf) this.raf = requestAnimationFrame(this.render);
   }
 
