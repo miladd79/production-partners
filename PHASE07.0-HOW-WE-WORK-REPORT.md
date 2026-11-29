@@ -59,3 +59,16 @@ A user-provided browser recording was reviewed frame-by-frame (1920×624, 30 fps
 Only the How We Work component, its isolated stylesheet, its focused tests, and this report are changed. No layout, content copy, source imagery, global design tokens, scheduler timing, other landing-page sections, or dependencies are changed. No continuous animation loop, canvas, WebGL, scroll interception, or new library is introduced.
 
 Ten focused Node tests now cover the sequence, visible-stage scheduling, A2 callout readability, A3 material/QC sequencing, A4 installation sequence, and static accessibility fallback. The tests and isolated Playwright runner still need to be executed from the actual project checkout; this GitHub-only editing session cannot truthfully claim a local browser render or full landing-page regression. Do not treat this patch as a deployment or main-branch merge.
+
+
+## Phase 07.0.3 — Review of the 23.23-second follow-up recording
+
+The follow-up recording was inspected at 1920×608, 30 fps (23.23 seconds). Three visual defects were confirmed and corrected:
+
+- **Rail pulse clipping:** the active node's expanding ring was clipped by `.hww-rail { overflow:hidden }` and had insufficient clearance at the bottom of `.hww-art`. The rail now allows its pulse/shadow to render outside its own box, and the artwork receives a 9px bottom safety area. The parent artwork remains clipped to preserve its rounded outer edge.
+- **A2 callout legibility:** enlarged the SVG callout type from 14 to 18 viewBox units and increased each label plate to 40 units high. Repositioned the four plates and their leader endpoints to preserve clear spacing and alignment at the 4-column desktop size.
+- **A3 tag width:** removed the forced 90px minimum width. Material tags now use content-sized width with tighter horizontal padding and letter spacing; the mobile variant is tighter still. Leader stems and anchor dots remain centered on each tag.
+
+The scheduler, 3s/4s/3s/4s stage durations, two-second rest, A1–A4 artwork, A4 installation animation, page layout, global tokens and other landing-page sections remain unchanged.
+
+An additional focused Node test covers pulse overflow and artwork clearance. The focused Node/Playwright suites still need to be run in the actual local checkout; this GitHub editing pass does not claim a local browser render or production deployment.

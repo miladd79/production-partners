@@ -31,36 +31,36 @@ $hwwSteps = [
                 <circle cx="144" cy="218" r="18"/>
                 <circle cx="144" cy="218" r="4" fill="currentColor"/>
                 <path d="M144 200V156H122"/>
-                <g class="hww-callout" transform="translate(42 122)">
-                  <rect width="108" height="34" rx="4"/>
-                  <text x="12" y="22">BACKER</text>
+                <g class="hww-callout" transform="translate(42 116)">
+                  <rect width="112" height="40" rx="4"/>
+                  <text x="12" y="26">BACKER</text>
                 </g>
               </g>
               <g class="hww-probe hww-probe-2">
                 <circle cx="226" cy="194" r="18"/>
                 <circle cx="226" cy="194" r="4" fill="currentColor"/>
                 <path d="M226 176V122H250"/>
-                <g class="hww-callout" transform="translate(190 88)">
-                  <rect width="132" height="34" rx="4"/>
-                  <text x="12" y="22">MOUNT RAIL</text>
+                <g class="hww-callout" transform="translate(172 82)">
+                  <rect width="146" height="40" rx="4"/>
+                  <text x="12" y="26">MOUNT RAIL</text>
                 </g>
               </g>
               <g class="hww-probe hww-probe-3">
                 <circle cx="332" cy="183" r="18"/>
                 <circle cx="332" cy="183" r="4" fill="currentColor"/>
                 <path d="M332 165V120H380"/>
-                <g class="hww-callout" transform="translate(318 86)">
-                  <rect width="126" height="34" rx="4"/>
-                  <text x="12" y="22">CORE PANEL</text>
+                <g class="hww-callout" transform="translate(326 80)">
+                  <rect width="142" height="40" rx="4"/>
+                  <text x="12" y="26">CORE PANEL</text>
                 </g>
               </g>
               <g class="hww-probe hww-probe-4">
                 <circle cx="488" cy="196" r="18"/>
                 <circle cx="488" cy="196" r="4" fill="currentColor"/>
-                <path d="M488 178V154H500"/>
-                <g class="hww-callout" transform="translate(422 120)">
-                  <rect width="150" height="34" rx="4"/>
-                  <text x="12" y="22">PRINTED FACE</text>
+                <path d="M488 178V156H500"/>
+                <g class="hww-callout" transform="translate(398 116)">
+                  <rect width="172" height="40" rx="4"/>
+                  <text x="12" y="26">PRINTED FACE</text>
                 </g>
               </g>
             </svg>

@@ -23,7 +23,8 @@ test('A2 engineering artwork exposes four readable, correctly named callouts', (
   for (const label of ['BACKER', 'MOUNT RAIL', 'CORE PANEL', 'PRINTED FACE']) {
     assert.ok(component.includes('>' + label + '<'));
   }
-  assert.ok(component.includes('width="150" height="34"'));
+  assert.ok(component.includes('width="172" height="40"'));
+  assert.ok(styles.includes('font:750 18px/1 var(--font-body)'));
 });
 
 test('A2 leaders and callouts draw sequentially and leave a readable completed state', () => {
@@ -39,6 +40,7 @@ test('A3 material captions are independently anchored to their corresponding swa
   assert.ok(styles.includes('.hww-caption-sage {left:33.3%;top:83.5%;}'));
   assert.ok(styles.includes('.hww-caption-paper {left:54.2%;top:83.5%;}'));
   assert.ok(styles.includes('.hww-caption-red {left:77.1%;top:75.5%;}'));
+  assert.ok(styles.includes('width:max-content;min-width:0;max-width:calc(100% - 12px);'));
 });
 
 test('A3 captions connect to samples and the quality-control mark draws after production', () => {
@@ -76,4 +78,10 @@ test('reduced-motion and motion-off modes retain a static, readable A4 installat
 test('active stage state and rail progress are bound to the same stage duration', () => {
   assert.ok(styles.includes('.hww-step[data-hww-active] .hww-rail::after {animation:hww-rail-progress var(--hww-stage-duration,3000ms)'));
   assert.ok(styles.includes('.hww-step[data-hww-state=past] .hww-rail::after'));
+});
+
+test('active rail pulse is no longer clipped by its rail or the artwork bottom edge', () => {
+  assert.ok(styles.includes('overflow:visible;}'));
+  assert.ok(styles.includes('overflow:hidden;padding:12px 6px 9px;'));
+  assert.ok(styles.includes('0 0 0 12px var(--hww-pulse)'));
 });
