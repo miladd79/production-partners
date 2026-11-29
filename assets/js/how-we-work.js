@@ -25,11 +25,26 @@ export function initHowWeWork(root) {
   const allowed = () => !destroyed && !suspended && !document.hidden && !reduce.matches
     && html.dataset.motion !== 'off' && !html.hasAttribute('data-portfolio-open')
     && !document.querySelector('dialog[open]') && visible.size > 0;
+  function paint(index = -1) {
+    steps.forEach((step, stepIndex) => {
+      step.removeAttribute('data-hww-active');
+      if (index < 0) {
+        step.removeAttribute('data-hww-state');
+        return;
+      }
+      if (stepIndex < index) step.dataset.hwwState = 'past';
+      else if (stepIndex === index) {
+        step.dataset.hwwState = 'active';
+        step.setAttribute('data-hww-active', '');
+      } else step.dataset.hwwState = 'upcoming';
+    });
+  }
+
   function clear() {
     if (timer !== null) clearTimeout(timer);
     timer = null;
-    if (active !== -1) steps[active].removeAttribute('data-hww-active');
     active = -1;
+    paint(-1);
   }
   function tick() {
     clear();
@@ -41,7 +56,7 @@ export function initHowWeWork(root) {
       return;
     }
     active = i; cursor = i + 1;
-    steps[i].setAttribute('data-hww-active', '');
+    paint(i);
     timer = setTimeout(tick, HWW_DURATIONS[i]);
   }
   function sync() {

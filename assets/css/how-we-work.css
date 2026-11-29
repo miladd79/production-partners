@@ -1,8 +1,9 @@
-/* Phase 07.0 — Editorial architectural blueprint; no new global tokens. */
+/* Phase 07.0.1 — Motion enrichment for the architectural blueprint section. */
 .hww {
   --hww-board:color-mix(in srgb,var(--color-glass-light) 72%,var(--paper));
   --hww-grid:color-mix(in srgb,var(--color-glass-ink) 8%,transparent);
   --hww-technical:color-mix(in srgb,var(--color-glass-ink) 60%,transparent);
+  --hww-pulse:color-mix(in srgb,var(--color-accent) 26%,transparent);
   background:var(--paper);color:var(--ink);padding:var(--section-space) var(--section-inset);
   scroll-margin-top:calc(var(--header) + 20px);
 }
@@ -10,6 +11,7 @@
   --hww-board:var(--color-ui-surface);
   --hww-grid:color-mix(in srgb,var(--color-text) 9%,transparent);
   --hww-technical:color-mix(in srgb,var(--color-text) 66%,transparent);
+  --hww-pulse:color-mix(in srgb,var(--color-accent-light) 34%,transparent);
 }
 .hww-shell {width:100%;container-type:inline-size;}
 .hww-intro {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px clamp(24px,5cqi,80px);align-items:end;}
@@ -24,51 +26,119 @@
 .hww-art {position:relative;isolation:isolate;overflow:hidden;padding:12px 6px 0;background-color:var(--hww-board);background-image:linear-gradient(var(--hww-grid) 1px,transparent 1px),linear-gradient(90deg,var(--hww-grid) 1px,transparent 1px);background-size:18px 18px;border-block:1px solid var(--color-border);}
 .hww-step:first-child .hww-art {border-inline-start:1px solid var(--color-border);border-radius:var(--gallery-radius) 0 0 var(--gallery-radius);}
 .hww-step:last-child .hww-art {border-inline-end:1px solid var(--color-border);border-radius:0 var(--gallery-radius) var(--gallery-radius) 0;}
-.hww-stage-id {position:relative;z-index:1;display:inline-block;margin-inline-start:9px;color:var(--hww-technical);font:650 10px/1.4 var(--font-body);letter-spacing:.1em;}
+.hww-stage-id {
+  position:relative;z-index:1;display:inline-flex;align-items:center;gap:8px;
+  margin-inline-start:9px;padding:4px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--hww-technical) 25%,transparent);
+  background:color-mix(in srgb,var(--paper) 42%,transparent);color:var(--hww-technical);
+  font:650 10px/1.4 var(--font-body);letter-spacing:.1em;backdrop-filter:blur(8px);
+}
 .hww-visual {position:relative;aspect-ratio:4/3;}
 .hww-image,.hww-swatch,.hww-overlay {position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;}
 .hww-image {filter:drop-shadow(0 5px 5px #14241c20);}
 .hww-swatch {filter:drop-shadow(0 3px 3px #14241c25);}
 .hww-dimension {stroke:var(--hww-technical);stroke-width:1.4;}
-.hww-scan,.hww-probe,.hww-light {opacity:0;}
-.hww-probe {color:var(--color-accent-text);stroke:currentColor;stroke-width:2.2;}
+.hww-scan,.hww-probe,.hww-light,.hww-sign {opacity:0;}
+.hww-probe {color:var(--color-accent-text);stroke:currentColor;stroke-width:2.2;transform-origin:center;}
+.hww-callout rect {fill:color-mix(in srgb,var(--paper) 88%,transparent);stroke:currentColor;stroke-width:1.3;}
+.hww-callout text {
+  fill:currentColor;stroke:none;font:650 10px/1 var(--font-body);letter-spacing:.08em;
+  text-transform:uppercase;
+}
+.hww-caption-strip {
+  position:absolute;inset:0;z-index:2;pointer-events:none;
+}
+.hww-caption {
+  position:absolute;display:inline-flex;align-items:center;justify-content:center;min-width:min(90px,100%);
+  padding:6px 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--hww-technical) 22%,transparent);
+  background:color-mix(in srgb,var(--paper) 88%,transparent);color:var(--hww-technical);
+  font:650 10px/1.2 var(--font-body);letter-spacing:.11em;text-transform:uppercase;opacity:.74;
+  transform:translate(-50%,6px);
+}
+.hww-caption-sage {left:33.3%;top:83.5%;}
+.hww-caption-paper {left:54.2%;top:83.5%;}
+.hww-caption-red {left:77.1%;top:75.5%;}
 .hww-qc {color:var(--hww-technical);opacity:.65;}
-.hww-rail {position:relative;height:25px;display:grid;place-items:center;}
-.hww-rail::before {content:"";position:absolute;inset-inline:-6px;top:50%;height:1px;background:var(--color-border);}
-.hww-step:first-child .hww-rail::before {inset-inline-start:50%;}
-.hww-step:last-child .hww-rail::before {inset-inline-end:50%;}
-.hww-rail>span {position:relative;width:7px;height:7px;border-radius:50%;background:var(--color-accent);box-shadow:0 0 0 4px var(--hww-board);}
+.hww-sign {filter:drop-shadow(0 0 5px #fff1cd88);}
+.hww-rail {position:relative;height:28px;display:grid;place-items:center;overflow:hidden;}
+.hww-rail::before,
+.hww-rail::after {content:"";position:absolute;top:50%;height:1px;inset-inline:-6px;transform:translateY(-50%);}
+.hww-rail::before {background:var(--color-border);}
+.hww-rail::after {
+  background:linear-gradient(90deg,transparent 0%,color-mix(in srgb,var(--color-accent) 65%,transparent) 22%,var(--color-accent) 56%,transparent 100%);
+  transform:translateY(-50%) scaleX(0);transform-origin:left center;opacity:0;
+}
+.hww-step:first-child .hww-rail::before,
+.hww-step:first-child .hww-rail::after {inset-inline-start:50%;}
+.hww-step:last-child .hww-rail::before,
+.hww-step:last-child .hww-rail::after {inset-inline-end:50%;}
+.hww-rail>span {
+  position:relative;width:8px;height:8px;border-radius:50%;background:var(--color-accent);
+  box-shadow:0 0 0 4px var(--hww-board);transition:transform .28s ease, box-shadow .28s ease, background-color .28s ease;
+}
+.hww-rail>span::before {
+  content:"";position:absolute;inset:-6px;border-radius:999px;border:1px solid transparent;opacity:0;
+}
 .hww-copy {padding:clamp(14px,1.8cqi,24px) clamp(10px,1.5cqi,20px) 0;}
 .hww-step:first-child .hww-copy {padding-inline-start:0;}
 .hww-copy h3 {display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;margin:0;font:650 clamp(19px,2cqi,26px)/1.2 var(--font-display);color:var(--color-accent-text);text-transform:uppercase;letter-spacing:-.025em;}
 .hww-number {color:var(--ink);font-size:.73em;font-variant-numeric:tabular-nums;}
 .hww-copy p {margin:9px 0 0;max-width:32ch;color:var(--muted);font-size:clamp(15px,1.2cqi,17px);line-height:1.5;}
+.hww-step[data-hww-state=past] .hww-stage-id {color:var(--color-accent-text);border-color:color-mix(in srgb,var(--color-accent) 24%,transparent);}
+.hww-step[data-hww-state=past] .hww-rail::after {transform:translateY(-50%) scaleX(1);opacity:.34;}
+.hww-step[data-hww-state=active] .hww-stage-id {
+  color:var(--color-accent-text);border-color:color-mix(in srgb,var(--color-accent) 34%,transparent);
+  box-shadow:0 0 0 10px color-mix(in srgb,var(--color-accent) 8%,transparent);
+}
+.hww-step[data-hww-state=active] .hww-rail>span {
+  transform:scale(1.16);box-shadow:0 0 0 4px var(--hww-board),0 0 0 12px var(--hww-pulse);
+}
+.hww-step[data-hww-state=active] .hww-rail>span::before {border-color:color-mix(in srgb,var(--color-accent) 38%,transparent);opacity:1;}
 /* Only the current, visible stage receives animations. Static artwork is the default. */
 @media (prefers-reduced-motion:no-preference) {
-  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-rail>span {animation:hww-node 1s ease-in-out 2;}
+  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-rail::after {animation:hww-rail-progress var(--hww-stage-duration,3000ms) linear both;}
+  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-rail>span {animation:hww-node 1.2s ease-in-out 2;}
   :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-scan {animation:hww-scan 3s ease-in-out both;}
-  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-probe {animation:hww-probe 1.25s ease-in-out both;}
-  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-probe-2 {animation-delay:1.15s;}
-  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-probe-3 {animation-delay:2.3s;}
-  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-swatch {animation:hww-lift 1.5s ease-in-out both;}
-  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-swatch-paper {animation-delay:.35s;}
-  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-swatch-red {animation-delay:.7s;}
+  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-probe {animation:hww-probe 1s ease-in-out both;}
+  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-probe-2 {animation-delay:.68s;}
+  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-probe-3 {animation-delay:1.36s;}
+  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-probe-4 {animation-delay:2.04s;}
+  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-swatch {animation:hww-lift 1.45s ease-in-out both;}
+  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-swatch-paper {animation-delay:.3s;}
+  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-swatch-red {animation-delay:.6s;}
+  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-caption {animation:hww-caption .9s ease-in-out both;}
+  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-caption-paper {animation-delay:.28s;}
+  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-caption-red {animation-delay:.56s;}
   :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-qc {animation:hww-check 1s 1.85s ease-in-out both;}
   :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-light {animation:hww-light 4s ease-in-out both;}
+  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-sign {animation:hww-signage 4s ease-in-out both;}
 }
-@keyframes hww-node {0%,100%{transform:scale(1)}50%{transform:scale(1.5)}}
+@keyframes hww-rail-progress {
+  0% {transform:translateY(-50%) scaleX(0);opacity:0;}
+  10% {opacity:.95;}
+  100% {transform:translateY(-50%) scaleX(1);opacity:.62;}
+}
+@keyframes hww-node {0%,100%{transform:scale(1.16)}50%{transform:scale(1.56)}}
 @keyframes hww-scan {0%,100%{opacity:0;transform:translateY(0)}10%,90%{opacity:.9}50%{opacity:1;transform:translateY(231px)}}
-@keyframes hww-probe {0%,100%{opacity:0}30%,70%{opacity:1}}
+@keyframes hww-probe {
+  0% {opacity:0;transform:translateY(6px) scale(.985)}
+  24% {opacity:1}
+  42%,72% {opacity:1;transform:translateY(0) scale(1)}
+  100% {opacity:.16;transform:translateY(0) scale(1)}
+}
 @keyframes hww-lift {0%,100%{transform:translateY(0)}45%{transform:translateY(-9px)}}
+@keyframes hww-caption {0%{opacity:0;transform:translate(-50%,10px)}35%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:.74;transform:translate(-50%,0)}}
 @keyframes hww-check {0%,100%{opacity:.65}40%,70%{opacity:1;color:var(--color-accent-text)}}
-@keyframes hww-light {0%,100%{opacity:0}40%,65%{opacity:.85}}
+@keyframes hww-light {0%,100%{opacity:0}40%,65%{opacity:.82}}
+@keyframes hww-signage {0%,100%{opacity:0}24%{opacity:.1}46%,72%{opacity:.92}85%{opacity:.45}}
 @media (max-width:1024px), (pointer:coarse) and (max-width:1366px) {
   .hww-board {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:28px;}
   .hww-step:nth-child(odd) .hww-art {border-inline-start:1px solid var(--color-border);border-radius:var(--gallery-radius) 0 0 var(--gallery-radius);}
   .hww-step:nth-child(even) .hww-art {border-inline-end:1px solid var(--color-border);border-radius:0 var(--gallery-radius) var(--gallery-radius) 0;}
   .hww-step:nth-child(odd) .hww-copy {padding-inline-start:0;}
-  .hww-step:nth-child(odd) .hww-rail::before {inset-inline-start:50%;}
-  .hww-step:nth-child(even) .hww-rail::before {inset-inline-end:50%;}
+  .hww-step:nth-child(odd) .hww-rail::before,
+  .hww-step:nth-child(odd) .hww-rail::after {inset-inline-start:50%;}
+  .hww-step:nth-child(even) .hww-rail::before,
+  .hww-step:nth-child(even) .hww-rail::after {inset-inline-end:50%;}
 }
 @media (max-width:600px) {
   .hww-intro {grid-template-columns:minmax(0,1fr);gap:12px;}
@@ -77,7 +147,13 @@
   .hww-board {grid-template-columns:minmax(0,1fr);row-gap:25px;}
   .hww-step:nth-child(n) .hww-art {border:1px solid var(--color-border);border-radius:var(--gallery-radius);}
   .hww-step:nth-child(n) .hww-copy {padding:12px 0 0;}
-  .hww-step:nth-child(n) .hww-rail::before {inset-inline:8px;}
+  .hww-step:nth-child(n) .hww-rail::before,
+  .hww-step:nth-child(n) .hww-rail::after {inset-inline:8px;}
   .hww-copy p {max-width:45ch;}
+  .hww-caption {min-width:0;padding:5px 8px;font-size:9px;letter-spacing:.07em;}
 }
-@media (forced-colors:active) {.hww-art{border:1px solid CanvasText}.hww-rail>span{background:Highlight;}}
+@media (forced-colors:active) {
+  .hww-art{border:1px solid CanvasText}
+  .hww-rail>span{background:Highlight}
+  .hww-callout rect,.hww-caption{forced-color-adjust:auto}
+}
