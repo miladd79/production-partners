@@ -40,3 +40,22 @@ php -S localhost:8000
 ```
 
 The isolated Python test requires Playwright with Chromium and PHP CLI. Run the existing project-specific full browser and PHP tests as well. A2 true exploded motion remains a future artwork task requiring independent transparent layers / reconstructed occluded surfaces. Do not mark the full production QA or Phase 06.3 complete based on this report.
+
+
+## Phase 07.0.2 — Recorded-motion review and refinement
+
+A user-provided browser recording was reviewed frame-by-frame (1920×624, 30 fps, 16.87 seconds). The original 3s / 4s / 3s / 4s stage timing and 2s rest slot are retained; the scheduler and lifecycle integration are unchanged.
+
+### Findings addressed
+
+- **A1 / Align:** retained the architectural measurement scan; added a controlled glow so the scan reads as a technical inspection rather than a thin red line.
+- **A2 / Engineer:** enlarged the four component labels for the four-column desktop layout, aligned each leader with its assembly point, animated leader/ring drawing in sequence, and increased the completed-callout opacity so earlier annotations no longer disappear into faint ghost text.
+- **A3 / Produce:** changed the material labels from rounded tooltip-like pills to compact blueprint tags with stems and anchor dots. The swatches lift with a clearer depth shadow; the QC frame and check mark draw in sequence after the samples.
+- **A4 / Deliver:** replaced the opacity-only logo frame with a distinct installation sequence: warm LED tracing along the existing ceiling-light geometry, a blueprint outline and four corner registrations around the existing sign, a red level sweep, a target lock, and an **INSTALLED** verification stamp. The artwork and logo themselves remain unchanged.
+- **Accessibility:** reduced-motion and the shared motion-off preference retain a static version of the A2/A4 annotations instead of hiding the technical overlays.
+
+### Scope and verification
+
+Only the How We Work component, its isolated stylesheet, its focused tests, and this report are changed. No layout, content copy, source imagery, global design tokens, scheduler timing, other landing-page sections, or dependencies are changed. No continuous animation loop, canvas, WebGL, scroll interception, or new library is introduced.
+
+Ten focused Node tests now cover the sequence, visible-stage scheduling, A2 callout readability, A3 material/QC sequencing, A4 installation sequence, and static accessibility fallback. The tests and isolated Playwright runner still need to be executed from the actual project checkout; this GitHub-only editing session cannot truthfully claim a local browser render or full landing-page regression. Do not treat this patch as a deployment or main-branch merge.

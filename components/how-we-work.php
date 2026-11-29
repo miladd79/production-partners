@@ -30,37 +30,37 @@ $hwwSteps = [
               <g class="hww-probe hww-probe-1">
                 <circle cx="144" cy="218" r="18"/>
                 <circle cx="144" cy="218" r="4" fill="currentColor"/>
-                <path d="M144 200V144H112"/>
+                <path d="M144 200V156H122"/>
                 <g class="hww-callout" transform="translate(42 122)">
-                  <rect width="92" height="26" rx="13"/>
-                  <text x="13" y="17">Backer</text>
+                  <rect width="108" height="34" rx="4"/>
+                  <text x="12" y="22">BACKER</text>
                 </g>
               </g>
               <g class="hww-probe hww-probe-2">
                 <circle cx="226" cy="194" r="18"/>
                 <circle cx="226" cy="194" r="4" fill="currentColor"/>
-                <path d="M226 176V120H245"/>
-                <g class="hww-callout" transform="translate(206 94)">
-                  <rect width="112" height="26" rx="13"/>
-                  <text x="13" y="17">Mount rail</text>
+                <path d="M226 176V122H250"/>
+                <g class="hww-callout" transform="translate(190 88)">
+                  <rect width="132" height="34" rx="4"/>
+                  <text x="12" y="22">MOUNT RAIL</text>
                 </g>
               </g>
               <g class="hww-probe hww-probe-3">
                 <circle cx="332" cy="183" r="18"/>
                 <circle cx="332" cy="183" r="4" fill="currentColor"/>
-                <path d="M332 165V114H373"/>
-                <g class="hww-callout" transform="translate(320 88)">
-                  <rect width="106" height="26" rx="13"/>
-                  <text x="13" y="17">Core panel</text>
+                <path d="M332 165V120H380"/>
+                <g class="hww-callout" transform="translate(318 86)">
+                  <rect width="126" height="34" rx="4"/>
+                  <text x="12" y="22">CORE PANEL</text>
                 </g>
               </g>
               <g class="hww-probe hww-probe-4">
                 <circle cx="488" cy="196" r="18"/>
                 <circle cx="488" cy="196" r="4" fill="currentColor"/>
-                <path d="M488 178V132H524"/>
-                <g class="hww-callout" transform="translate(432 106)">
-                  <rect width="122" height="26" rx="13"/>
-                  <text x="13" y="17">Printed face</text>
+                <path d="M488 178V154H500"/>
+                <g class="hww-callout" transform="translate(422 120)">
+                  <rect width="150" height="34" rx="4"/>
+                  <text x="12" y="22">PRINTED FACE</text>
                 </g>
               </g>
             </svg>
@@ -76,11 +76,26 @@ $hwwSteps = [
               <svg class="hww-overlay" viewBox="0 0 600 450" fill="none" aria-hidden="true" focusable="false"><g class="hww-qc" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="516" y="373" width="29" height="29" rx="6"/><path d="m522 387 6 6 11-13"/></g></svg>
             <?php else: ?>
             <svg class="hww-overlay" viewBox="0 0 600 450" fill="none" aria-hidden="true" focusable="false">
-              <g class="hww-light" stroke="#fff1cd" stroke-linecap="round"><path d="M38 121 559 43M206 111 503 69" stroke-width="10" opacity=".15"/><path d="M38 121 559 43M206 111 503 69" stroke-width="3" opacity=".65"/></g>
-              <g class="hww-sign" fill="none" stroke="#fff1cd" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="252" y="157" width="222" height="106" rx="3" stroke-width="1.1" stroke-dasharray="4 5" opacity=".48"/>
-                <path d="M252 176V157H271M455 157H474V176M252 244V263H271M455 263H474V244" stroke-width="3" opacity=".9"/>
-                <path d="M267 274H459" stroke-width="2.2" opacity=".72"/>
+              <g class="hww-light" stroke="#fff1cd" stroke-linecap="round">
+                <path class="hww-light-base" d="M38 121 559 43M206 111 503 69"/>
+                <path class="hww-led-sweep" pathLength="100" d="M38 121 559 43"/>
+                <path class="hww-led-sweep hww-led-sweep-secondary" pathLength="100" d="M206 111 503 69"/>
+              </g>
+              <g class="hww-delivery" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path class="hww-install-outline" pathLength="100" d="M252 156H474V263H252Z"/>
+                <path class="hww-install-corner hww-install-corner-1" pathLength="100" d="M252 180V156H276"/>
+                <path class="hww-install-corner hww-install-corner-2" pathLength="100" d="M450 156H474V180"/>
+                <path class="hww-install-corner hww-install-corner-3" pathLength="100" d="M252 239V263H276"/>
+                <path class="hww-install-corner hww-install-corner-4" pathLength="100" d="M450 263H474V239"/>
+                <path class="hww-install-dimension" d="M260 280H466M260 274V286M466 274V286"/>
+                <path class="hww-install-level" pathLength="100" d="M252 210H474"/>
+                <circle class="hww-install-target" cx="474" cy="210" r="9"/>
+                <circle class="hww-install-target-core" cx="474" cy="210" r="2.5"/>
+                <g class="hww-install-stamp">
+                  <rect x="416" y="300" width="132" height="30" rx="4"/>
+                  <path class="hww-install-check" pathLength="100" d="M428 315L433 320L442 308"/>
+                  <text x="449" y="319">INSTALLED</text>
+                </g>
               </g>
             </svg>
             <?php endif; ?>

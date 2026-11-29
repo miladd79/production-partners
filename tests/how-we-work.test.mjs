@@ -18,11 +18,19 @@ test('mobile scheduling skips all offscreen stages', () => {
   assert.equal(nextVisibleStep(new Set(), 0), -1);
 });
 
-test('A2 engineering artwork exposes four correctly named technical callouts', () => {
+test('A2 engineering artwork exposes four readable, correctly named callouts', () => {
   assert.equal((component.match(/class="hww-callout"/g) ?? []).length, 4);
-  for (const label of ['Backer', 'Mount rail', 'Core panel', 'Printed face']) {
+  for (const label of ['BACKER', 'MOUNT RAIL', 'CORE PANEL', 'PRINTED FACE']) {
     assert.ok(component.includes('>' + label + '<'));
   }
+  assert.ok(component.includes('width="150" height="34"'));
+});
+
+test('A2 leaders and callouts draw sequentially and leave a readable completed state', () => {
+  assert.ok(styles.includes('.hww-probe > path,.hww-probe > circle:first-child {stroke-dasharray:120;stroke-dashoffset:120;}'));
+  assert.ok(styles.includes('@keyframes hww-probe-draw'));
+  assert.ok(styles.includes('100%{opacity:.62;transform:translateY(0) scale(1)}'));
+  assert.ok(styles.includes('.hww-probe-4 {animation-delay:2.04s;}'));
 });
 
 test('A3 material captions are independently anchored to their corresponding swatches', () => {
@@ -33,15 +41,39 @@ test('A3 material captions are independently anchored to their corresponding swa
   assert.ok(styles.includes('.hww-caption-red {left:77.1%;top:75.5%;}'));
 });
 
-test('A4 highlights the existing rendered sign with a blueprint frame, not duplicate lettering', () => {
-  assert.ok(component.includes('class="hww-sign"'));
-  assert.ok(component.includes('stroke-dasharray="4 5"'));
-  assert.ok(!component.includes('iasidea.</text>'));
-  assert.ok(styles.includes('.hww-step[data-hww-active] .hww-sign {animation:hww-signage'));
+test('A3 captions connect to samples and the quality-control mark draws after production', () => {
+  assert.ok(styles.includes('.hww-caption::before'));
+  assert.ok(styles.includes('.hww-caption::after'));
+  assert.ok(styles.includes('.hww-step[data-hww-active] .hww-qc rect {animation:hww-qc-draw'));
+  assert.ok(styles.includes('.hww-step[data-hww-active] .hww-qc path {animation:hww-qc-draw'));
+  assert.ok(styles.includes('@keyframes hww-lift'));
+});
+
+test('A4 contains an installation frame, moving LED sweep, level target and final installed stamp', () => {
+  for (const cls of ['hww-light', 'hww-led-sweep', 'hww-delivery', 'hww-install-outline', 'hww-install-corner-4', 'hww-install-level', 'hww-install-target', 'hww-install-stamp', 'hww-install-check']) {
+    assert.ok(component.includes('class="' + cls), 'missing ' + cls);
+  }
+  assert.ok(component.includes('>INSTALLED</text>'));
+  assert.ok(styles.includes('@keyframes hww-led-travel'));
+  assert.ok(styles.includes('@keyframes hww-install-draw'));
+  assert.ok(styles.includes('@keyframes hww-target-lock'));
+  assert.ok(styles.includes('@keyframes hww-stamp-in'));
+});
+
+test('A4 motion is sequenced inside the four-second delivery stage', () => {
+  assert.ok(styles.includes('.hww-step[data-hww-active] .hww-install-level {animation:hww-install-draw 1.05s 1.42s'));
+  assert.ok(styles.includes('.hww-step[data-hww-active] .hww-install-stamp {animation:hww-stamp-in .44s 2.92s'));
+  assert.ok(styles.includes('.hww-step[data-hww-active] .hww-install-check {animation:hww-install-draw .34s 3.12s'));
+  assert.ok(component.includes('--hww-stage-duration:<?= (int)$duration ?>ms'));
+});
+
+test('reduced-motion and motion-off modes retain a static, readable A4 installation state', () => {
+  assert.ok(styles.includes('@media (prefers-reduced-motion:reduce)'));
+  assert.ok(styles.includes(':root[data-motion=off] .hww-delivery {opacity:1;}'));
+  assert.ok(styles.includes(':root[data-motion=off] .hww-install-stamp {opacity:.86;transform:none;}'));
 });
 
 test('active stage state and rail progress are bound to the same stage duration', () => {
-  assert.ok(component.includes('--hww-stage-duration:<?= (int)$duration ?>ms'));
   assert.ok(styles.includes('.hww-step[data-hww-active] .hww-rail::after {animation:hww-rail-progress var(--hww-stage-duration,3000ms)'));
   assert.ok(styles.includes('.hww-step[data-hww-state=past] .hww-rail::after'));
 });
