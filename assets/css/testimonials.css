@@ -53,6 +53,14 @@
 @keyframes pp-ts-star-shine{0%,100%{fill:#F5CC77}30%,48%{fill:#FFF8DF}68%{fill:#FFD16A}}
 @keyframes pp-ts-star-glint{0%,12%,100%{opacity:0;transform:scale(.25) rotate(0)}32%{opacity:1;transform:scale(1.15) rotate(35deg)}65%{opacity:0;transform:scale(.7) rotate(65deg)}}
 @keyframes pp-ts-card-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+/* Phase 08.3 — staggered copy entrance for the visible review cards. */
+@media(prefers-reduced-motion:no-preference){
+ :root:not([data-motion=off]) .pp-ts:is([data-ts-cards-enter],[data-ts-change]) .pp-ts-card[data-ts-visible] [data-ts-text]{
+  animation:pp-ts-copy-enter .38s cubic-bezier(.22,1,.36,1) both;
+  animation-delay:var(--ts-text-delay,0ms);
+ }
+}
+@keyframes pp-ts-copy-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
 @media(forced-colors:active){.pp-ts-star-fill svg,.pp-ts-small-stars svg{fill:CanvasText}.pp-ts-card:hover{border-color:Highlight}}
 
 /* Phase 08.1 — Material Light / editorial card hover. Decorative only. */

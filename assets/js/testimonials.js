@@ -1,3 +1,5 @@
+import { initKineticText } from './kinetic-text.js';
+
 /** Phase 08 — manual review pagination. No wheel handler or external API. */
 export const pageSizeFor = value => [1,2,4].includes(Number(value)) ? Number(value) : 1;
 export const pageStartFor = (index,size,total) => Math.floor(Math.max(0,Math.min(total-1,index))/size)*size;
@@ -14,10 +16,11 @@ export function initTestimonials(root) {
   const range=root.querySelector('[data-ts-range]');
   const score=root.querySelector('[data-ts-score]'),rating=root.querySelector('.pp-ts-rating');
   if(!cards.length||!nav||!board||!reviews||!prev||!next||!range||!score||!rating) return;
+  initKineticText(root);
   const total=cards.length, reduce=matchMedia('(prefers-reduced-motion: reduce)');
   const motion=()=>!reduce.matches&&document.documentElement.dataset.motion!=='off';
-  let selected=0,size=1,changeTimer=0,scoreRaf=0,sparkleTimer=0,sparkleEnd=0;
-  let seen=false,inView=false;
+  let selected=0,size=1,changeTimer=0,scoreRaf=0,sparkleTimer=0,sparkleEnd=0,cardsEntranceTimer=0;
+  let seen=false,inView=false,cardsInView=false,cardsSeen=false;
   const readSize=()=>pageSizeFor(getComputedStyle(reviews).getPropertyValue('--ts-page-size').trim());
   function render(animate=false){
     const start=pageStartFor(selected,size,total),end=Math.min(start+size,total),columns=size===1?1:2;
@@ -29,7 +32,7 @@ export function initTestimonials(root) {
     }
     prev.disabled=start===0;next.disabled=end>=total;range.textContent=rangeLabel(start,size,total);
     clearTimeout(changeTimer);root.removeAttribute('data-ts-change');
-    if(animate&&motion()){void board.offsetWidth;root.setAttribute('data-ts-change','');changeTimer=setTimeout(()=>root.removeAttribute('data-ts-change'),360);}
+    if(animate&&motion()){void board.offsetWidth;root.setAttribute('data-ts-change','');changeTimer=setTimeout(()=>root.removeAttribute('data-ts-change'),540);}
   }
   function choose(i){const n=Math.max(0,Math.min(total-1,i));if(pageStartFor(n,size,total)===pageStartFor(selected,size,total))return;selected=n;render(true);}
   function move(direction){choose(pageStartFor(selected,size,total)+direction*size);}
@@ -55,12 +58,34 @@ export function initTestimonials(root) {
   board.addEventListener('touchmove',e=>{if(e.touches.length!==1)touch=null;},{passive:true});
   board.addEventListener('touchcancel',()=>{touch=null;},{passive:true});
   board.addEventListener('touchend',e=>{if(touch&&e.changedTouches.length===1){const t=e.changedTouches[0],dx=t.clientX-touch.x,dy=t.clientY-touch.y;if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5)move(dx<0?1:-1);}touch=null;},{passive:true});
+  function syncCardEntrance(){
+    if(!cardsInView||cardsSeen||!motion()||document.hidden)return;
+    cardsSeen=true;
+    root.setAttribute('data-ts-cards-enter','');
+    clearTimeout(cardsEntranceTimer);
+    cardsEntranceTimer=setTimeout(()=>root.removeAttribute('data-ts-cards-enter'),650);
+  }
   function stopSparkle(){clearTimeout(sparkleTimer);clearTimeout(sparkleEnd);root.removeAttribute('data-ts-sparkle');}
   function scheduleSparkle(delay=4400){stopSparkle();if(!inView||!motion()||document.hidden)return;sparkleTimer=setTimeout(()=>{if(!inView||!motion()||document.hidden)return;root.setAttribute('data-ts-sparkle','');sparkleEnd=setTimeout(()=>{root.removeAttribute('data-ts-sparkle');scheduleSparkle();},1650);},delay);}
   function finishScore(){cancelAnimationFrame(scoreRaf);scoreRaf=0;score.textContent=Number(score.dataset.tsScore).toFixed(1);root.removeAttribute('data-ts-entrance');}
   function enter(){if(seen)return;seen=true;if(!motion()||document.hidden){finishScore();return;}const target=Number(score.dataset.tsScore),start=performance.now();root.setAttribute('data-ts-entrance','');score.textContent='0.0';const tick=now=>{if(!motion()||!inView||document.hidden){finishScore();return;}const p=Math.min(1,(now-start)/1050);score.textContent=(target*(1-Math.pow(1-p,3))).toFixed(1);if(p<1)scoreRaf=requestAnimationFrame(tick);else finishScore();};scoreRaf=requestAnimationFrame(tick);}
-  const syncMotion=()=>{if(!motion()||!inView||document.hidden){finishScore();stopSparkle();root.removeAttribute('data-ts-change');}else if(seen)scheduleSparkle();};
-  if(typeof IntersectionObserver==='function'){new IntersectionObserver(entries=>{inView=entries[0].isIntersecting&&entries[0].intersectionRatio>=.35;if(inView){const first=!seen;enter();scheduleSparkle(first?2200:4400);}else{if(seen)finishScore();stopSparkle();}},{threshold:[0,.35]}).observe(rating);}
+  const syncMotion=()=>{
+    if(!motion()||document.hidden){
+      finishScore();stopSparkle();root.removeAttribute('data-ts-change');
+      root.removeAttribute('data-ts-cards-enter');clearTimeout(cardsEntranceTimer);
+    }else{
+      syncCardEntrance();
+      if(!inView)stopSparkle();else if(seen)scheduleSparkle();
+    }
+  };
+  if(typeof IntersectionObserver==='function'){
+    new IntersectionObserver(entries=>{inView=entries[0].isIntersecting&&entries[0].intersectionRatio>=.35;if(inView){const first=!seen;enter();scheduleSparkle(first?2200:4400);}else{if(seen)finishScore();stopSparkle();}},{threshold:[0,.35]}).observe(rating);
+    const cardsObserver=new IntersectionObserver(entries=>{
+      cardsInView=entries[0].isIntersecting&&entries[0].intersectionRatio>=.2;
+      if(cardsInView)syncCardEntrance();
+    },{threshold:[0,.2]});
+    cardsObserver.observe(board);
+  }
   // Without IntersectionObserver, keep the static score and no repeated effects.
   reduce.addEventListener?.('change',syncMotion);document.addEventListener('visibilitychange',syncMotion);
   new MutationObserver(syncMotion).observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});

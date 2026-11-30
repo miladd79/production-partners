@@ -17,7 +17,7 @@ $hwwSteps = [
       <?php foreach ($hwwSteps as $i => [$key, $title, $copy, $alt, $duration]): $n = $i + 1; ?>
       <li class="hww-step" data-hww-step="<?= $i ?>" style="--hww-stage-duration:<?= (int)$duration ?>ms">
         <div class="hww-art">
-          <span class="hww-stage-id" aria-hidden="true">A<?= $n ?></span>
+          <span class="hww-stage-id" aria-hidden="true" data-kinetic="subtle" data-kinetic-priority="early" data-kinetic-speed="quick">A<?= $n ?></span>
           <div class="hww-visual">
             <img class="hww-image" src="assets/media/how-we-work/a<?= $n ?>-<?= e($key) ?>.webp" width="960" height="720" loading="lazy" decoding="async" alt="<?= e($alt) ?>">
             <?php if ($key === 'align'): ?>
@@ -103,8 +103,8 @@ $hwwSteps = [
           <div class="hww-rail" aria-hidden="true"><span></span></div>
         </div>
         <div class="hww-copy">
-          <h3><span class="hww-number" aria-hidden="true"><?= str_pad((string)$n,2,'0',STR_PAD_LEFT) ?></span><?= e($title) ?></h3>
-          <p><?= e($copy) ?></p>
+          <h3 data-kinetic="subtle" data-kinetic-priority="early" data-kinetic-speed="quick"><span class="hww-number" aria-hidden="true"><?= str_pad((string)$n,2,'0',STR_PAD_LEFT) ?></span><?= e($title) ?></h3>
+          <p data-kinetic="subtle" data-kinetic-speed="quick" data-kinetic-delay="100"><?= e($copy) ?></p>
         </div>
       </li>
       <?php endforeach; ?>

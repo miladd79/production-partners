@@ -1,8 +1,11 @@
+import { initKineticText } from './kinetic-text.js';
+
 // Repeating CSS motion is scoped to visible, eligible content; static before enhancement.
 export function initPartnership(root) {
   if (!root || root.hasAttribute('data-partnership-ready') || !('IntersectionObserver' in window)) return;
   const diagram = root.querySelector('.pp-partnership-diagram');
   if (!diagram) return;
+  initKineticText(root);
   root.setAttribute('data-partnership-ready', '');
   const html = document.documentElement, reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const life = new AbortController(), options = {signal:life.signal};
