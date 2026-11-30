@@ -93,6 +93,7 @@ require __DIR__ . '/components/icons.php';
 <link rel="stylesheet" href="assets/css/portfolio.css">
 <link rel="stylesheet" href="assets/css/how-we-work.css">
 <link rel="stylesheet" href="assets/css/partnership.css">
+<link rel="stylesheet" href="assets/css/layout-polish.css">
 <link rel="stylesheet" href="assets/css/brand-logo.css">
 <?php if ($debug || $performanceDebug): ?><link rel="stylesheet" href="assets/css/debug.css"><?php endif; ?>
 <link rel="preload" as="image" href="<?= e($hero['url']) ?>"<?= $heroMode === 'video' ? ' media="not all and (max-width: ' . max(1, (int)$heroMediaConfig['video']['mobile_max_width']) . 'px)"' : '' ?>>

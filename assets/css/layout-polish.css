@@ -1,0 +1,47 @@
+/* Phase 07.1.3 — scoped desktop layout polish.
+   Loaded after existing section styles; no changes to JS or shared tokens. */
+
+/* Beyond the Design: extend the existing 32px desktop bleed by 16px.
+   Leave the media column, frame height, caption and controls unchanged.
+   Keep the existing narrower-screen behaviour. */
+@supports (width: 1cqi) {
+  @media (min-width: 1100px) and (pointer: fine), (min-width: 1367px) {
+    .bd .bd-media .bd-photo-frame {
+      width: calc(100% + 48px);
+      max-width: none;
+      margin-inline: -24px;
+      box-sizing: border-box;
+    }
+  }
+}
+
+/* Our Capabilities: compact the desktop tabs and corresponding photo frame.
+   Keep the established horizontal tablet/touch layout intact. */
+@media (min-width: 1025px) and (pointer: fine), (min-width: 1367px) {
+  .wp {
+    --wp-compact-frame-height: min(clamp(420px, 32vw, 500px), var(--bd-frame-budget, 500px));
+  }
+
+  .wp .wp-tabs {
+    gap: clamp(8px, 0.7vw, 12px);
+    min-height: 0;
+  }
+
+  /* Match the named tab or semantic tab button, including a nested tablist. */
+  .wp .wp-tabs :is(.wp-tab, [role="tab"]),
+  .wp .wp-tabs > button {
+    min-height: 0;
+    height: auto;
+    padding-block: clamp(12px, 1.2vw, 18px);
+  }
+
+  /* Capabilities reuses the photo-slider pattern. Keep width untouched.
+     Cover both the shared frame and a capability-specific frame class. */
+  .wp :is(.bd-photo-frame, .wp-photo-frame) {
+    height: var(--wp-compact-frame-height);
+    min-height: 0;
+    max-height: var(--wp-compact-frame-height);
+    aspect-ratio: auto;
+    box-sizing: border-box;
+  }
+}
