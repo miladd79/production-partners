@@ -1,0 +1,5 @@
+# Phase 08.2 — Compact custom navigation
+
+This supersedes navigation placement and button styling in Phase 08 / 08.1. Desktop: inline controls beside introduction, no separate row above cards; 36px outline buttons with 17px custom SVG. Below 1000px container width: same nav moves into the Google rating panel (right of source link); 32px visible circle within 44px touch target. Single nav retains listeners, keyboard range announcements and focus on resize. No changes to review excerpts, avatars, score, star wave, hover or page size logic. No scroll interception, no API, no autoplay.
+
+Validation: PHP syntax for component and config; 4 Node unit tests; isolated Chromium at 320, 390, 540, 768, 820, 1024, 1280, 1440 and 1920px; all 8 cards reachable, stable height, desktop top alignment, mobile containment/no overlap, resize/focus, light/dark and no-JS fallback. Browser test used a standalone component with project token values, not the full landing page or Safari. The overall Google count remains unconfirmed; selected review average is labelled. Confirm republication permission before public deployment.
