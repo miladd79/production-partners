@@ -28,6 +28,7 @@ test('Testimonials animates its intro and staggers visible review-card copy', as
   assert.match(module, /import \{ initKineticText \} from '\.\/kinetic-text\.js'/);
   assert.match(module, /initKineticText\(root\)/);
   assert.match(module, /data-ts-cards-enter/);
+  assert.match(module, /cardsObserver\.observe\(cards\[0\]\)/);
   assert.match(styles, /pp-ts-copy-enter/);
   assert.match(styles, /prefers-reduced-motion:no-preference/);
 });

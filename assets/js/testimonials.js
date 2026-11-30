@@ -84,7 +84,8 @@ export function initTestimonials(root) {
       cardsInView=entries[0].isIntersecting&&entries[0].intersectionRatio>=.2;
       if(cardsInView)syncCardEntrance();
     },{threshold:[0,.2]});
-    cardsObserver.observe(board);
+    // Observe the first visible card, not the full (taller on mobile) pagination grid.
+    cardsObserver.observe(cards[0]);
   }
   // Without IntersectionObserver, keep the static score and no repeated effects.
   reduce.addEventListener?.('change',syncMotion);document.addEventListener('visibilitychange',syncMotion);
