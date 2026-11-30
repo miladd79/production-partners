@@ -37,10 +37,14 @@ function withDriver(run) {
       let prevented=false;
       callbacks.get('wheel')({deltaX:0,deltaY:delta,deltaMode:0,timeStamp:now,cancelable,
         preventDefault(){prevented=true;}});
-      if(!prevented) y += delta;
+      if(!prevented) {
+        y = Math.max(0, y + delta);
+        callbacks.get('scroll')();
+      }
       return prevented;
     }
-    run({driver,hero,tick,wheel,position:()=>y,positionAt:n=>{y=n;}});
+    run({driver,hero,tick,wheel,position:()=>y,positionAt:n=>{y=n;},
+      nativePositionAt:n=>{y=n;callbacks.get('scroll')();}});
   } finally {
     for (const [key,desc] of previous) {
       if(desc) Object.defineProperty(globalThis,key,desc);
@@ -118,4 +122,98 @@ test('cancel resets the release deadline and gesture ownership', () => withDrive
   driver.cancel();
   assert.equal(driver.forwardReleaseAt,null);
   assert.equal(driver.wheelOwned,false);
+}));
+
+test('uninterrupted upward wheel reaches every reverse stop in order without clicking', () => withDriver(({driver,wheel,positionAt,position})=>{
+  positionAt(1800);
+  assert.equal(wheel(-500),true);
+  assert.equal(driver.target,4);
+  const seen=[];
+  let lastTarget=driver.target, released=false;
+  for(let i=0;i<180;i++) {
+    const prevented=wheel(-80);
+    if(lastTarget!==null && driver.target===null) seen.push(position());
+    if(!prevented && position()===0) {released=true;break;}
+    lastTarget=driver.target;
+  }
+  assert.deepEqual(seen,[1600,1000,400,0]);
+  assert.ok(released);
+  assert.equal(driver.wheelOwned,false);
+  assert.equal(driver.reverseReleaseAt,null);
+}));
+
+test('reverse short momentum is preserved but cannot extend the boundary deadline', () => withDriver(({driver,wheel,positionAt,position})=>{
+  positionAt(1600);
+  wheel(-80);
+  for(let i=0;i<3;i++) wheel(-80);
+  assert.equal(position(),1000);
+  const deadline=driver.reverseReleaseAt;
+  assert.ok(Number.isFinite(deadline));
+  for(let i=0;i<10;i++) { assert.equal(wheel(-80),true); assert.equal(position(),1000); assert.equal(driver.reverseReleaseAt,deadline); }
+  for(let i=0;i<8 && driver.target===null;i++) wheel(-80);
+  assert.equal(driver.target,1);
+}));
+
+test('noncancellable native return crossing is clamped, then cancellable upward stream releases', () => withDriver(({driver,wheel,positionAt,position})=>{
+  positionAt(1700);
+  assert.equal(wheel(-300,40,false),false);
+  assert.equal(position(),1600);
+  const deadline=driver.reverseReleaseAt;
+  assert.ok(Number.isFinite(deadline));
+  for(let i=0;i<16;i++) { wheel(-80,40,false); assert.equal(position(),1600); }
+  assert.equal(driver.reverseReleaseAt,deadline);
+  assert.equal(wheel(-80),true);
+  assert.equal(driver.target,3);
+  assert.equal(driver.returnGuard,null);
+}));
+
+test('native return landing exactly at the stack boundary also has a fixed deadline', () => withDriver(({driver,wheel,positionAt,position})=>{
+  positionAt(1700);
+  assert.equal(wheel(-100,40,false),false);
+  assert.equal(position(),1600);
+  const deadline=driver.reverseReleaseAt;
+  assert.ok(Number.isFinite(deadline));
+  for(let i=0;i<10;i++) { wheel(-80); assert.equal(position(),1600); assert.equal(driver.reverseReleaseAt,deadline); }
+  for(let i=0;i<8 && driver.target===null;i++) wheel(-80);
+  assert.equal(driver.target,3);
+}));
+
+test('opposite wheel at a settled reverse stop immediately uses forward router', () => withDriver(({driver,wheel,positionAt,position})=>{
+  positionAt(1600); wheel(-80);
+  for(let i=0;i<3;i++) wheel(-80);
+  assert.equal(position(),1000);
+  assert.equal(wheel(80),true);
+  assert.equal(driver.target,4);
+}));
+
+test('opposite wheel at a settled forward split starts reverse without a quiet gap', () => withDriver(({driver,wheel,positionAt,position})=>{
+  positionAt(0); wheel(80);
+  for(let i=0;i<45;i++) wheel(80);
+  assert.equal(position(),400);
+  assert.equal(driver.target,null);
+  assert.equal(wheel(-80),true);
+  assert.equal(driver.target,0);
+}));
+
+test('direction reversal during an active transition does not interrupt it', () => withDriver(({driver,wheel,positionAt,position})=>{
+  positionAt(1600); wheel(-80);
+  assert.equal(driver.target,3);
+  wheel(80);
+  assert.equal(driver.target,3);
+  for(let i=0;i<2;i++) wheel(80);
+  assert.equal(position(),1000);
+  assert.equal(driver.target,4);
+}));
+
+test('reverse deadline is cleared by cancel and a fresh reverse wheel remains immediate', () => withDriver(({driver,wheel,positionAt,position})=>{
+  positionAt(1600); wheel(-80);
+  for(let i=0;i<3;i++) wheel(-80);
+  assert.ok(Number.isFinite(driver.reverseReleaseAt));
+  driver.cancel();
+  assert.equal(driver.reverseReleaseAt,null);
+  assert.equal(driver.wheelDirection,0);
+  assert.equal(driver.wheelOwned,false);
+  assert.equal(position(),1000);
+  wheel(-80);
+  assert.equal(driver.target,1);
 }));

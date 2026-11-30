@@ -95,6 +95,8 @@ export class HeroStageScroll {
     this.lastWheel = -Infinity;
     this.wheelOwned = false;
     this.forwardReleaseAt = null;
+    this.reverseReleaseAt = null;
+    this.wheelDirection = 0;
     this.accum = 0;
     this.touch = null;
     this.manual = null;
@@ -165,6 +167,23 @@ export class HeroStageScroll {
     else this.returnGuard = { source, last: performance.now(), landed: false };
   }
 
+  // A finite tail starts at the boundary, not at every momentum event.
+  holdReverseBoundary() {
+    this.wheelOwned = true;
+    this.wheelDirection = -1;
+    if (this.reverseReleaseAt === null) this.reverseReleaseAt = performance.now() + 2 * this.options.quietMs;
+  }
+
+  releaseWheel() {
+    this.wheelOwned = false;
+    this.wheelDirection = 0;
+    this.forwardReleaseAt = null;
+    this.reverseReleaseAt = null;
+    this.accum = 0;
+    this.earlyWheel = null;
+    this.returnGuard = null;
+  }
+
   onNativeScroll() {
     const guard = this.returnGuard;
     if (!guard || !this.active() || this.target !== null) return;
@@ -175,11 +194,14 @@ export class HeroStageScroll {
     }
     guard.last = now; // Keep ownership through native momentum, not a fixed lock timer.
     const end = this.returnStop();
-    if (window.scrollY < end - .75) {
-      guard.landed = true;
-      if (guard.source === 'wheel') this.wheelOwned = true;
-      window.scrollTo({ top: end, behavior: 'instant' });
-      this.hero.request();
+    if (window.scrollY <= end + .75) {
+      if (guard.source === 'wheel') this.holdReverseBoundary();
+      // Exact wheel landings also have a bounded tail. Keep touch behavior.
+      if (guard.source === 'wheel' || window.scrollY < end - .75) guard.landed = true;
+      if (window.scrollY < end - .75) {
+        window.scrollTo({ top: end, behavior: 'instant' });
+        this.hero.request();
+      }
     }
   }
 
@@ -224,11 +246,16 @@ export class HeroStageScroll {
     const now = Number.isFinite(e.timeStamp) ? e.timeStamp : performance.now();
     const fresh = now - this.lastWheel > this.options.quietMs;
     if (fresh) {
-      this.wheelOwned = false; this.accum = 0; this.returnGuard = null;
-      this.forwardReleaseAt = null;
+      this.releaseWheel();
       this.earlyWheel = this.nextQueued(Math.sign(delta));
     }
-    if (this.target !== null && Math.sign(delta) !== this.transitionDirection) { this.pendingStage = null; this.earlyWheel = null; }
+    const direction = Math.sign(delta);
+    if (this.target !== null && direction !== this.transitionDirection) { this.pendingStage = null; this.earlyWheel = null; }
+    // A genuine change of direction at a settled stop is a new intent,
+    // not the old gesture's momentum. Never interrupt a running transition.
+    if (e.cancelable && this.target === null && this.wheelOwned && this.wheelDirection && direction !== this.wheelDirection) {
+      this.releaseWheel();
+    }
     if (delta > 0) {
       this.returnGuard = null;
       // A settled forward gallery/stack must not own an endless wheel stream.
@@ -238,12 +265,18 @@ export class HeroStageScroll {
           (window.scrollY > this.returnStop() + .75 ||
            (this.forwardReleaseAt !== null && performance.now() >= this.forwardReleaseAt &&
             window.scrollY >= this.galleryStop() - .75))) {
-        this.wheelOwned = false;
-        this.forwardReleaseAt = null;
-        this.accum = 0;
-        this.earlyWheel = null;
+        this.releaseWheel();
       }
-    } else if (window.scrollY > this.returnStop() + .75) this.armReturn('wheel');
+    } else {
+      // A settled reverse transition or native return boundary cannot
+      // retain a cancellable upward stream indefinitely. Let the usual
+      // router select the next adjacent stop, never jump past it.
+      if (e.cancelable && this.target === null && this.wheelOwned &&
+          this.reverseReleaseAt !== null && performance.now() >= this.reverseReleaseAt) {
+        this.releaseWheel();
+      }
+      if (window.scrollY > this.returnStop() + .75) this.armReturn('wheel');
+    }
     this.lastWheel = now;
     if (!e.cancelable) {
       // A native upward burst is still guarded by the scroll listener.
@@ -259,6 +292,7 @@ export class HeroStageScroll {
         }
       }
       e.preventDefault();
+      if (!this.wheelOwned) this.wheelDirection = this.transitionDirection || direction;
       this.wheelOwned = true;
       return;
     }
@@ -266,7 +300,8 @@ export class HeroStageScroll {
     // events are not a fresh request to collapse the gallery.
     if (this.returnGuard?.source === 'wheel' && delta < 0 && window.scrollY <= this.returnStop() + .75) {
       e.preventDefault();
-      this.wheelOwned = true;
+      this.holdReverseBoundary();
+      this.returnGuard.landed = true;
       if (window.scrollY < this.returnStop() - .75) window.scrollTo({ top: this.returnStop(), behavior: 'instant' });
       this.hero.request();
       return;
@@ -276,7 +311,10 @@ export class HeroStageScroll {
     e.preventDefault();
     if (intent.kind === 'manual') {
       this.accum = 0;
-      if (this.scrub(delta, this.options.manualWheelPx)) this.wheelOwned = true;
+      if (this.scrub(delta, this.options.manualWheelPx)) {
+        if (direction < 0) this.holdReverseBoundary();
+        else { this.wheelOwned = true; this.wheelDirection = direction; }
+      }
       return;
     }
     // A new intent must cross the small wheel threshold; nothing is queued.
@@ -284,6 +322,7 @@ export class HeroStageScroll {
     this.accum += delta;
     if (Math.abs(this.accum) < this.options.wheelThreshold) return;
     this.wheelOwned = true;
+    this.wheelDirection = direction;
     this.accum = 0;
     this.start(intent.index);
   }
@@ -397,7 +436,9 @@ export class HeroStageScroll {
     this.returnGuard = null;
     this.target = index;
     this.forwardReleaseAt = null;
+    this.reverseReleaseAt = null;
     this.transitionDirection = Math.sign(destination({start,distance}) - y);
+    if (this.wheelOwned && this.transitionDirection) this.wheelDirection = this.transitionDirection;
     this.transitionFraction = 0;
     this.hero.track.dataset.stageScroll = 'running';
     const tick = now => {
@@ -428,6 +469,8 @@ export class HeroStageScroll {
         // event. A sustained stream can then leave the gallery without a click.
         if (this.wheelOwned && this.transitionDirection > 0 && (index === 3 || index === 4)) {
           this.forwardReleaseAt = performance.now() + 2 * this.options.quietMs;
+        } else if (this.wheelOwned && this.transitionDirection < 0) {
+          this.reverseReleaseAt = performance.now() + 2 * this.options.quietMs;
         }
         this.hero.track.dataset.stageScroll = 'idle';
         // Consume one separately initiated adjacent-stage request, if any.
@@ -435,7 +478,7 @@ export class HeroStageScroll {
         this.pendingStage = null; this.earlyWheel = null;
         this.transitionDirection = 0;
         if (queued !== null) this.start(queued);
-        // Preserve momentum ownership; forward gallery/stack tails have a finite cap.
+        // Preserve short momentum tails; reverse and forward gallery tails are bounded.
       }
     };
     this.raf = requestAnimationFrame(tick);
@@ -446,9 +489,7 @@ export class HeroStageScroll {
     this.raf = 0;
     this.target = null;
     this.pendingStage = null; this.earlyWheel = null;
-    this.wheelOwned = false;
-    this.forwardReleaseAt = null;
-    this.accum = 0;
+    this.releaseWheel();
     this.transitionFraction = 0;
     this.transitionDirection = 0;
     this.lastWheel = -Infinity;
