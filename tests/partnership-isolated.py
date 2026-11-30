@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 def fixture():
     markup = subprocess.check_output(['php','-r', "function e($v){return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');} $site=require 'config/site.php'; require 'components/icons.php'; require 'components/partnership.php';"], cwd=ROOT,text=True)
-    styles = '\n'.join((ROOT/p).read_text(encoding='utf-8') for p in ['assets/css/main.css','assets/css/design-tokens.css','assets/css/layout-system.css','assets/css/partnership.css'])
+    styles = '\n'.join((ROOT/p).read_text(encoding='utf-8') for p in ['assets/css/main.css','assets/css/design-tokens.css','assets/css/layout-system.css','assets/css/partnership.css','assets/css/brand-logo.css'])
     script = (ROOT/'assets/js/partnership.js').read_text(encoding='utf-8')
     return '<!doctype html><html data-theme="light" data-motion="on"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+styles+'</style><body>'+markup+'<div style="height:120vh"></div><dialog>Fixture</dialog><script type="module">'+script+'</script></body></html>'
 def main():
@@ -24,15 +24,36 @@ def main():
                 assert page.locator('.pp-partnership-cta').is_visible()
                 assert page.locator('[data-partnership-active]').count()==0
                 assert page.locator('.pp-partnership-result').is_visible()
+                assert page.locator('.pp-partnership-node .pp-brand-logo').count()==1
+                assert page.locator('.pp-logo-frame').evaluate("(e)=>getComputedStyle(e).animationName")=='none'
+                if width<=1024:
+                    rail=page.locator('.pp-partnership-benefits')
+                    assert rail.evaluate("(e)=>getComputedStyle(e).overflowX")=='auto'
+                    assert rail.evaluate("(e)=>e.scrollWidth>e.clientWidth"),width
+                    rail.evaluate("(e)=>e.scrollLeft=e.scrollWidth")
+                    assert rail.evaluate("(e)=>e.scrollLeft>0"),width
+                    rail.evaluate("(e)=>e.scrollLeft=0")
             assert not errors,errors
             page.close()
+        for width,height in [(1280,720),(1366,768),(1440,900),(1920,1080)]:
+            desktop=browser.new_page(viewport={'width':width,'height':height},reduced_motion='reduce')
+            desktop.set_content(html,wait_until='load')
+            panel=desktop.locator('.pp-partnership-panel').bounding_box()
+            assert panel['height']<=height-90,(width,height,panel)
+            assert desktop.locator('.pp-partnership-benefits').evaluate("(e)=>getComputedStyle(e).display")=='grid'
+            desktop.close()
         page=browser.new_page(viewport={'width':1440,'height':900})
         page.set_content(html,wait_until='load')
         page.locator('.pp-partnership-diagram').scroll_into_view_if_needed()
         page.wait_for_selector('[data-partnership-active]',state='attached')
         assert page.locator('.pp-partnership-signal-left').evaluate("(e)=>getComputedStyle(e).animationName")=='ppp-signal'
+        assert page.locator('.pp-partnership-result').evaluate("(e)=>getComputedStyle(e,'::after').animationName")=='ppp-result-scan'
+        assert page.locator('.pp-logo-leaf').evaluate("(e)=>getComputedStyle(e).animationName")=='pp-logo-fill'
+        assert page.locator('.pp-partnership-studio-icon path').evaluate("(e)=>getComputedStyle(e).animationName")=='ppp-icon-draw'
         page.evaluate("document.documentElement.dataset.motion='off';document.dispatchEvent(new Event('pp-motion-change'))")
         assert page.locator('[data-partnership-active]').count()==0
+        assert page.locator('.pp-logo-leaf').evaluate("(e)=>getComputedStyle(e).animationName")=='none'
+        assert page.locator('.pp-partnership-result').evaluate("(e)=>getComputedStyle(e,'::after').animationName")=='none'
         page.evaluate("document.documentElement.dataset.motion='on';document.dispatchEvent(new Event('pp-motion-change'))")
         page.wait_for_selector('[data-partnership-active]',state='attached')
         page.evaluate("document.querySelector('dialog').showModal()")

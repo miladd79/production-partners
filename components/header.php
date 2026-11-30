@@ -1,7 +1,7 @@
 <header class="site-header" id="site-header" data-header-theme="hero">
   <div class="header-shell">
     <a class="brand" href="<?= e($site['home']) ?>" aria-label="I as Idea — main website">
-      <?php if ($media['logo'] !== ''): ?><img src="<?= e($media['logo']) ?>" alt="<?= e($site['name']) ?>" width="150" height="44"><?php else: ?><span>ias<span class="brand-mark">idea.</span></span><?php endif; ?>
+      <?php if ($media['logo'] !== ''): ?><img src="<?= e($media['logo']) ?>" alt="<?= e($site['name']) ?>" width="150" height="44"><?php else: ?><?= pp_brand_logo('header') ?><?php endif; ?>
     </a>
     <nav id="site-nav" class="site-nav" aria-label="Main navigation">
       <a href="#main">Home</a>

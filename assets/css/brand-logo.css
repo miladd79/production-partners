@@ -1,0 +1,33 @@
+/* Shared inline vector logo; preserve original artwork and adapt contrast only. */
+.pp-brand-logo {display:block;flex:none;width:auto;height:42px;max-width:100%;overflow:visible;}
+.site-header .brand {min-width:0;}
+.site-header .brand .pp-brand-logo {height:42px;width:auto;max-width:100%;}
+.site-header:not([data-header-theme=light]) .pp-brand-logo,
+:root[data-theme=dark] .site-header .pp-brand-logo,
+.pp-partnership-node .pp-brand-logo {
+  --pp-logo-contrast:#f1f2eb;--pp-logo-shade:#b8c3ba;
+}
+.pp-brand-logo .pp-logo-frame,.pp-brand-logo .pp-logo-pencil {stroke:var(--pp-logo-contrast,#000);}
+.pp-brand-logo .pp-logo-stop-solid {stop-color:var(--pp-logo-contrast,#111);}
+.pp-brand-logo .pp-logo-stop-base {stop-color:var(--pp-logo-contrast,#000);}
+.pp-brand-logo .pp-logo-stop-type-top {stop-color:var(--pp-logo-contrast,#888);}
+.pp-brand-logo .pp-logo-stop-type-bottom {stop-color:var(--pp-logo-shade,#555);}
+.pp-brand-logo .pp-logo-stop-as-top {stop-color:var(--pp-logo-contrast,#b3b3b3);}
+.pp-brand-logo .pp-logo-stop-as-bottom {stop-color:var(--pp-logo-shade,#858585);}
+.pp-brand-logo .pp-logo-type {stroke:var(--pp-logo-shade,#777);}
+.pp-brand-logo .pp-logo-leaf {stroke:#e50000;}
+.pp-brand-logo .pp-logo-draw {stroke-width:3;stroke-linejoin:round;stroke-linecap:round;}
+@media(prefers-reduced-motion:no-preference) {
+  :root[data-motion=on] .site-header .pp-brand-logo .pp-logo-frame,
+  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-brand-logo .pp-logo-frame {animation:pp-logo-frame .65s ease-out both;}
+  :root[data-motion=on] .site-header .pp-brand-logo .pp-logo-draw,
+  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-brand-logo .pp-logo-draw {animation:pp-logo-fill .8s .18s ease-out both;}
+  :root[data-motion=on] .site-header .pp-brand-logo .pp-logo-pencil,
+  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-brand-logo .pp-logo-pencil {animation-delay:.3s;}
+  :root[data-motion=on] .site-header .pp-brand-logo .pp-logo-type,
+  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-brand-logo .pp-logo-type {animation-delay:.44s;}
+}
+@keyframes pp-logo-frame {from{stroke-dasharray:100;stroke-dashoffset:100}to{stroke-dasharray:100;stroke-dashoffset:0}}
+@keyframes pp-logo-fill {0%{fill-opacity:.16;stroke-opacity:1;stroke-dasharray:100;stroke-dashoffset:100}65%{fill-opacity:.65;stroke-opacity:.9;stroke-dasharray:100;stroke-dashoffset:0}100%{fill-opacity:1;stroke-opacity:0;stroke-dasharray:100;stroke-dashoffset:0}}
+@media(max-width:800px){.site-header .brand .pp-brand-logo{height:36px;}}
+@media(max-width:380px){.site-header .brand .pp-brand-logo{height:32px;}}

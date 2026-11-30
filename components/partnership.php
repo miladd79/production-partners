@@ -10,11 +10,11 @@
         <div class="pp-partnership-diagram-meta" aria-hidden="true"><span>COLLABORATION MODEL</span><span>01 + 01</span></div>
         <div class="pp-partnership-nodes" aria-hidden="true">
           <div class="pp-partnership-node pp-partnership-node-client">
-            <svg viewBox="0 0 32 32" fill="none"><rect x="5" y="5" width="22" height="22" rx="2"/><path d="M5 12h22M12 12v15M17 18h5m-5 4h5"/><circle cx="9" cy="9" r="1" fill="currentColor" stroke="none"/></svg>
+            <svg class="pp-partnership-studio-icon" viewBox="0 0 32 32" fill="none"><rect pathLength="100" x="5" y="5" width="22" height="22" rx="2"/><path pathLength="100" d="M5 12h22M12 12v15M17 18h5m-5 4h5"/><circle cx="9" cy="9" r="1" fill="currentColor" stroke="none"/></svg>
             <strong>Your studio</strong><span>Creative direction</span>
           </div>
           <div class="pp-partnership-node pp-partnership-node-production">
-            <svg viewBox="0 0 32 32" fill="none"><path d="m16 4 12 6-12 6-12-6 12-6ZM4 16l12 6 12-6M4 22l12 6 12-6"/><path d="M16 16v2"/></svg>
+            <?= pp_brand_logo('partnership') ?>
             <strong>I as Idea</strong><span>Production expertise</span>
           </div>
         </div>
@@ -25,12 +25,12 @@
           <circle class="pp-partnership-junction" cx="160" cy="28" r="3.5"/>
         </svg>
         <div class="pp-partnership-result" aria-hidden="true">
-          <svg viewBox="0 0 28 28" fill="none"><rect x="3" y="3" width="22" height="22" rx="4"/><path d="m8 14 4 4 8-8"/></svg>
+          <svg class="pp-partnership-result-icon" viewBox="0 0 28 28" fill="none"><rect pathLength="100" x="3" y="3" width="22" height="22" rx="4"/><path pathLength="100" d="m8 14 4 4 8-8"/></svg>
           <div><strong>One shared project.</strong><span>Your vision, brought to life.</span></div>
         </div>
       </figure>
     </div>
-    <ul class="pp-partnership-benefits" role="list">
+    <ul class="pp-partnership-benefits" role="list" tabindex="0" aria-label="Partnership benefits">
       <li>
         <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false"><path d="M16 4 27 8v8c0 6-5 10-11 12C10 26 5 22 5 16V8l11-4Z"/><path d="m11 16 3 3 7-7"/></svg>
         <div><h3>Your brand.</h3><p>Keep your identity and client relationship at the centre of the collaboration.</p></div>

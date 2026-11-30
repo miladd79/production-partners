@@ -73,3 +73,12 @@ function pp_icon(string $name, array $attrs = []): string
         . '<path d="' . $paths[$name]['path'] . '" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
         . '</svg>';
 }
+
+/** Shared SVG master; namespace gradient IDs for independent inline instances. */
+function pp_brand_logo(string $instance): string
+{
+    static $svg = null;
+    if ($svg === null) $svg = file_get_contents(__DIR__ . '/../assets/images/iasidea-brand.svg');
+    $prefix = 'brand-' . preg_replace('/[^a-zA-Z0-9_-]/', '', $instance) . '-';
+    return str_replace(['id="brand-', 'url(#brand-'], ['id="' . $prefix, 'url(#' . $prefix], $svg);
+}

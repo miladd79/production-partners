@@ -27,3 +27,33 @@ test('diagram has finite motion with static content and the shared lifecycle gua
   for (const guard of ['pp-motion-change','pp-portfolio-change','dialog[open]','visibilitychange','pagehide','pageshow','IntersectionObserver']) assert.ok(js.includes(guard));
   assert.equal(initPartnership(null), undefined);
 });
+
+test('both contexts render a single vector master with namespaced gradient references', async () => {
+  const [header, helper, logo, brand] = await Promise.all(['components/header.php','components/icons.php','assets/images/iasidea-brand.svg','assets/css/brand-logo.css'].map(read));
+  assert.ok(header.includes("pp_brand_logo('header')"));
+  assert.ok(component.includes("pp_brand_logo('partnership')"));
+  assert.ok(helper.includes("id=\"brand-"));
+  assert.ok(helper.includes("url(#brand-"));
+  assert.ok(logo.includes('class="pp-brand-logo"'));
+  assert.ok(logo.includes('pp-logo-leaf'));
+  assert.ok(!/<(?:image|text)\b/.test(logo));
+  assert.ok(index.includes('href="assets/css/brand-logo.css"'));
+  assert.ok(brand.includes('@keyframes pp-logo-frame'));
+  assert.ok(brand.includes('@keyframes pp-logo-fill'));
+});
+test('compact desktop panel and native responsive horizontal benefits retain the full content', async () => {
+  const [wp, hwwStyle] = await Promise.all(['assets/css/why-partner.css','assets/css/how-we-work.css'].map(read));
+  assert.ok(wp.includes('.wp:has(+ .hww) {padding-bottom:clamp(16px,2vw,32px);}'));
+  assert.ok(hwwStyle.includes('.wp + .hww {padding-top:clamp(16px,2vw,32px);}'));
+  assert.ok(css.includes('overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;'));
+  assert.ok(css.includes('flex:0 0 max(230px,36%)'));
+  assert.ok(css.includes('(max-height:800px)'));
+  assert.ok(component.includes('tabindex="0" aria-label="Partnership benefits"'));
+});
+test('scan starts after both connection signals and preserves foreground contrast', () => {
+  assert.ok(css.includes('animation:ppp-signal 1.25s 1.28s'));
+  assert.ok(css.includes('animation:ppp-result-scan .9s 2.55s'));
+  assert.ok(1.28 + 1.25 <= 2.55);
+  assert.ok(css.includes('animation:ppp-icon-draw .52s 2.95s'));
+  assert.ok(css.includes('.pp-partnership-result>svg,.pp-partnership-result>div {position:relative;z-index:1;}'));
+});
