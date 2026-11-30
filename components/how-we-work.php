@@ -1,9 +1,9 @@
 <?php
 $hwwSteps = [
-    ['align', 'Align', 'Review your design, project scope, site conditions and timeline.', 'Concept illustration of a front elevation with green slats and an iasidea. sign.', 3000],
-    ['engineer', 'Engineer', 'Confirm materials, specifications and production details.', 'Concept illustration of the exploded signage assembly, from backing to finished panel.', 4000],
-    ['produce', 'Produce', 'Print, fabricate and quality-check the approved design.', 'Concept illustration of a fabricated signage panel and three material samples.', 3000],
-    ['deliver', 'Deliver', 'Coordinate delivery and professional on-site installation.', 'Concept rendering of the signage installed in a reception area with architectural lighting.', 4000],
+    ['align', 'Align', 'We review your design, site requirements and timeline to establish a clear production plan.', 'Concept illustration of a front elevation with green slats and an iasidea. sign.', 3000],
+    ['engineer', 'Engineer', 'We turn your design into production-ready specifications, with suitable materials and fabrication methods.', 'Concept illustration of the exploded signage assembly, from backing to finished panel.', 4000],
+    ['produce', 'Produce', 'Precision printing, fabrication and quality checks keep production aligned with your approved design.', 'Concept illustration of a fabricated signage panel and three material samples.', 3000],
+    ['deliver', 'Deliver', 'We coordinate delivery and professional installation to bring your design into the finished space.', 'Concept rendering of the signage installed in a reception area with architectural lighting.', 4000],
 ];
 ?>
 <section class="hww" id="how-we-work" aria-labelledby="hww-title">
@@ -11,7 +11,7 @@ $hwwSteps = [
     <header class="hww-intro">
       <p class="hww-eyebrow" data-kinetic="subtle" data-kinetic-priority="early" data-kinetic-speed="quick"><span aria-hidden="true"></span>How we work</p>
       <h2 id="hww-title" class="hww-title"><span data-kinetic="line-stack" data-kinetic-priority="early" data-kinetic-speed="quick">From concept.</span><span data-kinetic="line-stack" data-kinetic-priority="early" data-kinetic-speed="quick">To completion.</span></h2>
-      <p class="hww-lead" data-kinetic="subtle" data-kinetic-priority="early" data-kinetic-speed="quick">A clear path from your design files to the finished installation.</p>
+      <p class="hww-lead" data-kinetic="subtle" data-kinetic-priority="early" data-kinetic-speed="quick">A clear, collaborative production process that brings your creative vision to life, from the first details to the finished space.</p>
     </header>
     <ol class="hww-board" role="list">
       <?php foreach ($hwwSteps as $i => [$key, $title, $copy, $alt, $duration]): $n = $i + 1; ?>
