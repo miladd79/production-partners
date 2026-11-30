@@ -746,6 +746,10 @@ export class HeroController {
   }
 
   render() {
+    this.renderAtOffset();
+  }
+
+  renderAtOffset(scrollOffset) {
     if (this.raf) cancelAnimationFrame(this.raf);
     this.raf = 0;
     if (!this.motion) {
@@ -765,21 +769,22 @@ export class HeroController {
 
     // Single authoritative scroll progress — linear pin track (Framer useScroll equivalent).
     // No secondary spring/scrub stack: reference uses direct useTransform maps only.
-    const offset = -this.track.getBoundingClientRect().top;
+    const offset = scrollOffset ?? -this.track.getBoundingClientRect().top;
     this.intro.toggleAttribute('data-background-hidden', document.hidden);
     const p = clamp(offset / Math.max(1, this.distance));
     this.progress = p;
     // Must run before the unchanged-geometry early return at progress 1.
     this.syncGalleryDepth(offset);
-    if (this._lastGeometryProgress === p) {
+    const previous = this._lastGeometryProgress;
+    if (previous === p) {
       this.syncLiveVideoPlayback(p, { angles: this._cardAngles, panelsVisible: this._panelsVisible });
       this.syncCssVideoRender();
       return;
     }
     this._lastGeometryProgress = p;
-    this.track.dataset.progress = p.toFixed(3);
-    this.track.dataset.driver = this.driver;
-    this.track.dataset.motionMode = this.mode;
+    const progressLabel = p.toFixed(3);
+    if (this.track.dataset.progress !== progressLabel) this.track.dataset.progress = progressLabel;
+    if (previous == null) this.track.dataset.driver = this.driver;
 
     const S = HERO_MOTION.stages;
     const [contentA, contentB] = S.contentFade;
@@ -814,9 +819,14 @@ export class HeroController {
     this.intro.style.opacity = 1 - smooth(splitA, splitA + 0.03, p);
 
     const inactive = p >= contentB;
-    this.intro.inert = inactive;
-    this.intro.classList.toggle('is-inactive', p >= splitA + 0.04);
-    this.intro.setAttribute('aria-hidden', inactive ? 'true' : 'false');
+    if (previous == null || inactive !== (previous >= contentB)) {
+      this.intro.inert = inactive;
+      this.intro.setAttribute('aria-hidden', inactive ? 'true' : 'false');
+    }
+    const inactiveIntro = p >= splitA + 0.04;
+    if (previous == null || inactiveIntro !== (previous >= splitA + 0.04)) {
+      this.intro.classList.toggle('is-inactive', inactiveIntro);
+    }
     // A CSS colour mix resolves the live theme even while scroll progress is unchanged.
     this.stage.style.backgroundColor = paper >= 1 ? 'var(--paper)' :
       `color-mix(in srgb, #111512, var(--paper) ${paper * 100}%)`;
@@ -829,6 +839,8 @@ export class HeroController {
     this.heading.style.transform = `translateY(${(this.compact ? 8 : 12) * (1 - head)}px)`;
 
     const ready = p >= 0.999;
+    const readinessChanged = previous == null || ready !== (previous >= 0.999);
+    const label = smooth(labelA, labelB, p);
     const splitRadius = HERO_MOTION.splitRadiusPx * radiusProgress;
     const liveRadius = lerp(splitRadius, HERO_MOTION.galleryRadiusPx, morph);
     const shadowFade = shadowProgress * (1 - morph);
@@ -927,13 +939,14 @@ export class HeroController {
         backFace.style.boxShadow = shadow;
       }
 
-      const label = smooth(labelA, labelB, p);
       caption.style.opacity = label;
       caption.style.visibility = label > 0 ? 'visible' : 'hidden';
       caption.style.borderRadius = '';
-      card.inert = !ready;
-      card.setAttribute('aria-hidden', ready ? 'false' : 'true');
-      card.classList.toggle('is-ready', ready);
+      if (readinessChanged) {
+        card.inert = !ready;
+        card.setAttribute('aria-hidden', ready ? 'false' : 'true');
+        card.classList.toggle('is-ready', ready);
+      }
     });
 
     this.syncLiveVideoPlayback(p, { angles: cardAngles, panelsVisible });

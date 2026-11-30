@@ -399,7 +399,10 @@ export class HeroStageScroll {
         : b.start + b.distance * (from + (to - from) * ease);
       window.scrollTo({ top: position, behavior: 'instant' });
       // Drive the render in the same RAF as scroll, not one frame later.
-      if (typeof this.hero.render === 'function') this.hero.render();
+      // Use the actual scroll value so pixel rounding and document clamping
+      // match native scrolling. The pinned origin is already in our bounds.
+      if (typeof this.hero.renderAtOffset === 'function') this.hero.renderAtOffset(window.scrollY - b.start);
+      else if (typeof this.hero.render === 'function') this.hero.render();
       else this.hero.request();
       if (t < 1) this.raf = requestAnimationFrame(tick);
       else {

@@ -4,7 +4,7 @@
  * Capture/stills remain fallback-only.
  */
 import {
-  drawCoverFrame,
+  coverSourceRect,
   focalFromPair,
   mediaNaturalSize,
   panelSourceRect
@@ -43,17 +43,21 @@ export class HeroLivePanels {
     this.paintedFaces = 0;
     this.slices = [];
     this.drawCount = 0;
+    this.masterDrawCount = 0;
+    this.panelDrawCount = 0;
     this.resizeCount = 0;
     this.resolutionScale = 1;
     this.contexts = [];
     this.faceMask = 0;
+    this.allocatedFaces = 0;
+    this.revealedFaces = 0;
     this.visibleFaces = 0;
     this.angles = [0, 0, 0, 0];
     this.stageSize = { width: 1, height: 1 };
     this.axis = 'columns';
     this.mode = 'idle';
     this.suspendReason = 'init';
-    this.tick = this.tick.bind(this);
+    this.onFrame = null;
   }
 
   mount() {
@@ -155,52 +159,82 @@ export class HeroLivePanels {
     const { width: w, height: h } = this.resolutionScale === 1
       ? this.coverSize : panelBackingSize(width, height, this.axis, this.resolutionScale);
     if (this.master.width !== w || this.master.height !== h) {
-      this.master.width = w;
-      this.master.height = h;
+      if (this.master.width !== w) this.master.width = w;
+      if (this.master.height !== h) this.master.height = h;
       this.resizeCount++;
     }
+    // The video fills the opaque backing. Replace its contents rather than
+    // blending over the previous published frame. Resizing resets this state.
+    this.masterCtx.globalCompositeOperation = 'copy';
     this.slices = this.canvases.map((_, i) => panelSourceRect(w, h, i, 4, this.axis));
+    this.allocatedFaces = 0;
+    this.sourceCrop = null;
+    this.backingWidth = w;
+    this.backingHeight = h;
   }
 
   seedFrame() {
     // During playback the rVFC timestamp identifies the composed frame more
     // accurately than the moving currentTime clock. Reuse it on a face flip.
     if (this.running && this._lastFrameTime >= 0 && !this.video.seeking) {
-      return this.paintFrame({mediaTime: this._lastFrameTime});
+      return this.paintAt(this._lastFrameTime);
     }
-    return this.paintFrame();
+    return this.paintAt(this.video?.currentTime);
   }
 
   paintFrame({ force = false, mediaTime = this.video?.currentTime } = {}) {
+    return this.paintAt(mediaTime, force);
+  }
+
+  paintAt(mediaTime, force = false) {
     if (!this.enabled || !this.video || !this.masterCtx || !this.faceMask) return false;
-    if (this.video.readyState < 2 || !this.video.videoWidth) return false;
-    const fresh = force || mediaTime !== this._lastFrameTime;
+    const { readyState, videoWidth, videoHeight } = this.video;
+    if (readyState < 2 || !videoWidth) return false;
+    const cropChanged = this.sourceCropWidth !== videoWidth || this.sourceCropHeight !== videoHeight;
+    const fresh = force || cropChanged || mediaTime !== this._lastFrameTime;
     const pending = fresh ? this.faceMask : this.faceMask & ~this.paintedFaces;
     if (!pending) return false;
     try {
       this.ensureMasterSize();
       if (fresh) {
-        drawCoverFrame(this.masterCtx, this.video, this.master.width, this.master.height,
-          this.focal.x, this.focal.y, this.coverSize.width, this.coverSize.height);
+        if (!this.sourceCrop || cropChanged) {
+          this.sourceCropWidth = videoWidth;
+          this.sourceCropHeight = videoHeight;
+          this.sourceCrop = coverSourceRect(videoWidth, videoHeight,
+            this.coverSize.width, this.coverSize.height, this.focal.x, this.focal.y);
+        }
+        const { sx, sy, sw, sh } = this.sourceCrop;
+        this.masterCtx.drawImage(this.video, sx, sy, sw, sh, 0, 0, this.backingWidth, this.backingHeight);
+        this.masterDrawCount++;
         this.paintedFaces = 0;
       }
       for (let i = 0; i < this.canvases.length; i++) {
-        if (!(pending & (1 << i))) continue;
+        const bit = 1 << i;
+        if (!(pending & bit)) continue;
         const canvas = this.canvases[i], ctx = this.contexts[i];
         if (!canvas || !ctx) return false;
         const src = this.slices[i];
-        if (canvas.width !== src.sw || canvas.height !== src.sh) {
-          canvas.width = src.sw;
-          canvas.height = src.sh;
-          this.resizeCount++;
+        if (!(this.allocatedFaces & bit)) {
+          if (canvas.width !== src.sw || canvas.height !== src.sh) {
+            if (canvas.width !== src.sw) canvas.width = src.sw;
+            if (canvas.height !== src.sh) canvas.height = src.sh;
+            this.resizeCount++;
+          }
+          ctx.globalCompositeOperation = 'copy';
+          this.allocatedFaces |= bit;
         }
         ctx.drawImage(this.master, src.sx, src.sy, src.sw, src.sh, 0, 0, src.sw, src.sh);
+        this.panelDrawCount++;
       }
       // Reveal each surface only after a successful draw; never expose a blank canvas.
-      for (let i = 0; i < this.canvases.length; i++) {
-        if (!(pending & (1 << i))) continue;
-        if (this.fallbackImages[i] && !this.fallbackImages[i].hidden) this.fallbackImages[i].hidden = true;
-        if (this.canvases[i].hidden) this.canvases[i].hidden = false;
+      const reveal = pending & ~this.revealedFaces;
+      if (reveal) {
+        for (let i = 0; i < this.canvases.length; i++) {
+          if (!(reveal & (1 << i))) continue;
+          if (this.fallbackImages[i]) this.fallbackImages[i].hidden = true;
+          this.canvases[i].hidden = false;
+        }
+        this.revealedFaces |= reveal;
       }
       this.paintedFaces |= pending;
       this._lastFrameTime = mediaTime;
@@ -214,25 +248,27 @@ export class HeroLivePanels {
     this.running = true;
     this.suspendReason = '';
     this.mode = 'live';
+    const onFrame = (_, metadata) => {
+      // A callback from a cancelled playback run must not touch the new run.
+      if (this.onFrame !== onFrame) return;
+      this._rvfc = this._raf = 0;
+      if (this.video.paused || document.hidden) { this.stop('paused'); return; }
+      this.paintAt(metadata?.mediaTime ?? this.video.currentTime);
+      this.scheduleFrame();
+    };
+    this.onFrame = onFrame;
     // No extra synchronous paint: the controller has already seeded the front faces.
     this.scheduleFrame();
   }
 
   scheduleFrame() {
-    if (typeof this.video.requestVideoFrameCallback === 'function') this._rvfc = this.video.requestVideoFrameCallback(this.tick);
-    else this._raf = requestAnimationFrame(this.tick);
-  }
-
-  tick(_, metadata) {
-    this._rvfc = this._raf = 0;
-    if (!this.running) return;
-    if (this.video.paused || document.hidden) { this.stop('paused'); return; }
-    this.paintFrame({mediaTime: metadata?.mediaTime ?? this.video.currentTime});
-    this.scheduleFrame();
+    if (typeof this.video.requestVideoFrameCallback === 'function') this._rvfc = this.video.requestVideoFrameCallback(this.onFrame);
+    else this._raf = requestAnimationFrame(this.onFrame);
   }
 
   stop(reason = 'stopped') {
     this.running = false;
+    this.onFrame = null;
     this.mode = 'suspended';
     this.suspendReason = reason;
     if (this._rvfc && this.video?.cancelVideoFrameCallback) {
@@ -249,6 +285,7 @@ export class HeroLivePanels {
 
   showFallbackStills(dataUrl) {
     this.stop('fallback-still');
+    this.revealedFaces = 0;
     this.canvases.forEach((canvas) => {
       if (canvas) canvas.hidden = true;
     });
@@ -256,15 +293,6 @@ export class HeroLivePanels {
       if (!img) return;
       img.hidden = false;
       if (dataUrl) { img.parentElement?.querySelector('source')?.remove(); img.src = dataUrl; }
-    });
-  }
-
-  showLiveCanvases() {
-    this.fallbackImages.forEach((img) => {
-      if (img && !img.hidden) img.hidden = true;
-    });
-    this.canvases.forEach((canvas) => {
-      if (canvas?.hidden) canvas.hidden = false;
     });
   }
 
@@ -281,6 +309,8 @@ export class HeroLivePanels {
       activeVideoElements: this.video ? 1 : 0,
       lastFrameTime: this._lastFrameTime,
       drawCount: this.drawCount,
+      masterDrawCount: this.masterDrawCount,
+      panelDrawCount: this.panelDrawCount,
       resizeCount: this.resizeCount,
       backingSize: this.master ? {width: this.master.width, height: this.master.height} : null,
       stageSize: { ...this.stageSize },

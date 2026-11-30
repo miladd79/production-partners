@@ -136,6 +136,7 @@ export function initPerformanceInspector(hero) {
       } : null,
       canvas: panels ? {
         master: size(panels.master), panels: panels.canvases.map(size), draws: panels.drawCount,
+        masterDraws: panels.masterDrawCount, panelDraws: panels.panelDrawCount,
         allocations: panels.resizeCount, running: panels.running, scale: panels.resolutionScale,
         awaitingPaint: panels.slices.length === 0
       } : null
