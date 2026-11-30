@@ -147,3 +147,18 @@
 .bd-mist-alt[data-align="center"] {left:50%;transform:translate(-50%,-50%);}
 .bd-mist-canvas {position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;}
 @media(prefers-reduced-motion:reduce),(forced-colors:active) {.bd-mist-canvas {display:none!important;}}
+
+/* Phase 07.1.2 — enlarge only the desktop photograph, not its controls.
+   Keep the original 4:5 height budget based on the unchanged media width.
+   The minimum composition gap (28px) and page inset comfortably absorb 16px per side. */
+@supports (width:1cqi) {
+  @media(min-width:901px) {
+    .bd-media {container-type:inline-size;}
+    .bd-photo-frame {
+      width:calc(100% + 32px);
+      margin-inline:-16px;
+      height:min(125cqi,550px,var(--bd-frame-budget,550px));
+      aspect-ratio:auto;
+    }
+  }
+}

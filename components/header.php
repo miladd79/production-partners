@@ -1,5 +1,9 @@
 <header class="site-header" id="site-header" data-header-theme="hero">
   <div class="header-shell">
+    <button class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open menu">
+      <span class="menu-toggle-icon menu-toggle-icon--open"><?= pp_icon('menu', ['size' => '20', 'decorative' => true]) ?></span>
+      <span class="menu-toggle-icon menu-toggle-icon--close"><?= pp_icon('close', ['size' => '20', 'decorative' => true]) ?></span>
+    </button>
     <a class="brand" href="<?= e($site['home']) ?>" aria-label="I as Idea — main website">
       <?php if ($media['logo'] !== ''): ?><img src="<?= e($media['logo']) ?>" alt="<?= e($site['name']) ?>" width="150" height="44"><?php else: ?><?= pp_brand_logo('header') ?><?php endif; ?>
     </a>
@@ -19,10 +23,6 @@
         </svg>
       </button>
       <a class="button header-cta header-cta--desktop" href="<?= e($site['contact']) ?>"><span class="button-label">Let's Talk</span><span class="button-icon" aria-hidden="true"><?= pp_icon('arrow-diagonal', ['size' => '16', 'decorative' => true]) ?></span></a>
-      <button class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open menu">
-        <span class="menu-toggle-icon menu-toggle-icon--open"><?= pp_icon('menu', ['size' => '20', 'decorative' => true]) ?></span>
-        <span class="menu-toggle-icon menu-toggle-icon--close"><?= pp_icon('close', ['size' => '20', 'decorative' => true]) ?></span>
-      </button>
     </div>
   </div>
 </header>

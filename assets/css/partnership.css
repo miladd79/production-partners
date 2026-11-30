@@ -1,6 +1,6 @@
 /* Phase 07.1 — Partnership Connection. Local styles and shared palette only. */
 .next-section.pp-partnership {
-  display:block; padding:0 var(--section-inset) var(--section-space); border:0;
+  display:block; padding:clamp(16px,2vw,32px) var(--section-inset) clamp(16px,2vw,32px); border:0;
   background:var(--paper); color:var(--ink);
   scroll-margin-top:calc(var(--header) + 20px);
 }
@@ -56,15 +56,15 @@
 .pp-partnership .pp-partnership-cta .button-icon {background:#ffffff1c;color:#fff;}
 .pp-partnership .pp-partnership-cta:focus-visible {outline:2px solid #fff;outline-offset:4px;}
 @media (prefers-reduced-motion:no-preference) {
-  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-partnership-node-client {animation:ppp-node 1.1s ease-out both;}
-  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-partnership-node-production {animation:ppp-node 1.1s .25s ease-out both;}
-  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-partnership-signal-left {animation:ppp-signal 1.25s 1.12s ease-in-out both;}
-  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-partnership-signal-right {animation:ppp-signal 1.25s 1.28s ease-in-out both;}
-  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-partnership-result {animation:ppp-result 1s 2.55s ease-out both;}
+  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-partnership-node-client {animation:ppp-node 3s ease-out infinite;}
+  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-partnership-node-production {animation:ppp-node 3s ease-out infinite;}
+  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-partnership-signal-left {animation:ppp-signal 3s linear infinite;}
+  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-partnership-signal-right {animation:ppp-signal 3s linear infinite;}
+  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-partnership-result {animation:ppp-result 3s ease-out infinite;}
 }
-@keyframes ppp-node {0%,100%{border-color:var(--ppp-line)}45%{border-color:var(--ppp-accent);}}
-@keyframes ppp-signal {0%{stroke-dashoffset:12;opacity:0}12%,80%{opacity:1}100%{stroke-dashoffset:-100;opacity:0}}
-@keyframes ppp-result {0%,100%{box-shadow:inset 0 0 0 0 transparent}45%{box-shadow:inset 0 0 0 3px #a9231b}}
+@keyframes ppp-node {0%,32%,100%{border-color:var(--ppp-line)}16%{border-color:var(--ppp-accent);}}
+@keyframes ppp-signal {0%,33%{stroke-dashoffset:12;opacity:0}37%,57%{opacity:1}63%,100%{stroke-dashoffset:-100;opacity:0}}
+@keyframes ppp-result {0%,63%,100%{box-shadow:inset 0 0 0 0 transparent}77%{box-shadow:inset 0 0 0 3px #a9231b}}
 @media (max-width:850px) {
   .pp-partnership-top {grid-template-columns:minmax(0,1fr);gap:26px;}
   .next-section.pp-partnership h2 {max-width:24ch;font-size:clamp(29px,5.2vw,44px);}
@@ -95,12 +95,13 @@
 .pp-partnership-benefits:focus-visible {outline:2px solid #fff;outline-offset:3px;}
 @media(prefers-reduced-motion:no-preference) {
   :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-partnership-studio-icon rect,
-  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-partnership-studio-icon path {animation:ppp-icon-draw .85s .1s ease-out both;}
-  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-partnership-result::after {animation:ppp-result-scan .9s 2.55s ease-in-out both;}
-  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-partnership-result-icon path {animation:ppp-icon-draw .52s 2.95s ease-out both;}
+  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-partnership-studio-icon path {animation:ppp-icon-draw 3s ease-out infinite;}
+  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-partnership-result::after {animation:ppp-result-scan 3s linear infinite;}
+  :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-partnership-result-icon path {animation:ppp-result-check 3s ease-out infinite;}
 }
-@keyframes ppp-icon-draw {from{stroke-dasharray:100;stroke-dashoffset:100}to{stroke-dasharray:100;stroke-dashoffset:0}}
-@keyframes ppp-result-scan {0%{transform:translateX(-110%);opacity:0}18%,80%{opacity:.72}100%{transform:translateX(110%);opacity:0}}
+@keyframes ppp-icon-draw {0%{stroke-dasharray:100;stroke-dashoffset:100}28%,100%{stroke-dasharray:100;stroke-dashoffset:0}}
+@keyframes ppp-result-check {0%,68%{stroke-dasharray:100;stroke-dashoffset:100}86%,100%{stroke-dasharray:100;stroke-dashoffset:0}}
+@keyframes ppp-result-scan {0%,63%{transform:translateX(-110%);opacity:0}68%,84%{opacity:.72}90%,100%{transform:translateX(110%);opacity:0}}
 /* Native horizontal touch/trackpad/keyboard scrolling, with visible scrollbar. */
 @media(max-width:1024px), (pointer:coarse) and (max-width:1366px) {
   .pp-partnership-benefits {

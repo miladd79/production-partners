@@ -145,3 +145,25 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible {outline-color:var
 @property --pp-gallery-blur-mobile {syntax:'<length>';inherits:false;initial-value:4px;}
 @property --pp-entry-blur-desktop {syntax:'<length>';inherits:false;initial-value:8px;}
 @property --pp-entry-blur-mobile {syntax:'<length>';inherits:false;initial-value:3px;}
+
+/* Phase 07.1.2 — equal side tracks keep the mobile brand geometrically centered. */
+@media(max-width:1024px), (pointer:coarse) and (max-width:1366px) {
+  html:root {--header-height:68px;}
+  .site-header .header-shell {
+    grid-template-columns:minmax(44px,1fr) minmax(0,auto) minmax(44px,1fr);
+    grid-template-rows:1fr;gap:8px;padding-inline:12px;
+  }
+  .site-header .header-shell>.menu-toggle {grid-column:1;grid-row:1;justify-self:start;}
+  .site-header .header-shell>.brand {grid-column:2;grid-row:1;justify-self:center;display:grid;place-items:center;min-width:0;max-width:100%;}
+  .site-header .header-actions {grid-column:3;grid-row:1;justify-self:end;}
+  .site-header .brand img {max-width:100%;height:42px;}
+  html:not(.js) body:not(.js) .site-header .header-shell {grid-template-columns:minmax(44px,1fr) minmax(0,auto) minmax(44px,1fr);grid-template-rows:auto auto;}
+  html:not(.js) body:not(.js) .site-header .header-actions {grid-column:3;grid-row:1;}
+}
+@media(max-width:800px) {
+  html:root {--header-height:76px;}
+}
+@media(max-height:479px) and (orientation:landscape) and (max-width:1024px),
+      (max-height:479px) and (orientation:landscape) and (pointer:coarse) and (max-width:1366px) {
+  html:root {--header-height:64px;}
+}

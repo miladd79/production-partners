@@ -1,4 +1,4 @@
-// Finite decorative motion; content is static before enhancement.
+// Repeating CSS motion is scoped to visible, eligible content; static before enhancement.
 export function initPartnership(root) {
   if (!root || root.hasAttribute('data-partnership-ready') || !('IntersectionObserver' in window)) return;
   const diagram = root.querySelector('.pp-partnership-diagram');
@@ -36,3 +36,29 @@ export function initPartnership(root) {
   return destroy;
 }
 if (typeof document !== 'undefined') initPartnership(document.querySelector('#white-label-partnership'));
+
+// The header is fixed, so document visibility and overlay state are its lifecycle guards.
+export function initBrandMotion(header) {
+  if (!header?.querySelector('.pp-brand-logo')) return;
+  const html = document.documentElement, reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const life = new AbortController(), options = {signal:life.signal};
+  let suspended = false;
+  function sync() {
+    html.toggleAttribute('data-brand-active', !suspended && !document.hidden && !reduced.matches
+      && html.dataset.motion !== 'off' && !html.hasAttribute('data-portfolio-open')
+      && !document.querySelector('dialog[open]'));
+  }
+  document.addEventListener('visibilitychange',sync,options);
+  document.addEventListener('pp-motion-change',sync,options);
+  document.addEventListener('pp-portfolio-change',sync,options);
+  reduced.addEventListener?.('change',sync,options);
+  const dialogs = new MutationObserver(sync);
+  for (const dialog of document.querySelectorAll('dialog')) dialogs.observe(dialog,{attributes:true,attributeFilter:['open']});
+  window.addEventListener('pagehide',event=>{
+    suspended=true;sync();
+    if (!event.persisted) {dialogs.disconnect();life.abort();}
+  },options);
+  window.addEventListener('pageshow',()=>{suspended=false;sync();},options);
+  sync();
+}
+if (typeof document !== 'undefined') initBrandMotion(document.querySelector('#site-header'));

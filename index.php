@@ -117,8 +117,8 @@ require __DIR__ . '/components/icons.php';
 <?php require __DIR__.'/components/hero.php'; ?>
 <?php require __DIR__.'/components/beyond-design.php'; ?>
 <?php require __DIR__.'/components/why-partner.php'; ?>
-<?php require __DIR__.'/components/how-we-work.php'; ?>
 <?php require __DIR__.'/components/partnership.php'; ?>
+<?php require __DIR__.'/components/how-we-work.php'; ?>
 </main>
 <footer class="site-footer"><a href="<?= e($site['home']) ?>"><?= e($site['name']) ?></a><span><?= e($site['location']) ?></span><button type="button" class="motion-preference" id="motion-preference" aria-label="Pause decorative motion" aria-pressed="false" disabled>Pause decorative motion</button></footer>
 <?php require __DIR__.'/components/portfolio-dialog.php'; ?>

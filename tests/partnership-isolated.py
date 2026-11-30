@@ -49,6 +49,9 @@ def main():
         assert page.locator('.pp-partnership-signal-left').evaluate("(e)=>getComputedStyle(e).animationName")=='ppp-signal'
         assert page.locator('.pp-partnership-result').evaluate("(e)=>getComputedStyle(e,'::after').animationName")=='ppp-result-scan'
         assert page.locator('.pp-logo-leaf').evaluate("(e)=>getComputedStyle(e).animationName")=='pp-logo-fill'
+        for selector,pseudo in [('.pp-logo-leaf',None),('.pp-partnership-signal-left',None),('.pp-partnership-result','::after')]:
+            timing=page.locator(selector).evaluate("(e,p)=>[getComputedStyle(e,p).animationDuration,getComputedStyle(e,p).animationIterationCount]",pseudo)
+            assert timing==['3s','infinite'],(selector,timing)
         assert page.locator('.pp-partnership-studio-icon path').evaluate("(e)=>getComputedStyle(e).animationName")=='ppp-icon-draw'
         page.evaluate("document.documentElement.dataset.motion='off';document.dispatchEvent(new Event('pp-motion-change'))")
         assert page.locator('[data-partnership-active]').count()==0

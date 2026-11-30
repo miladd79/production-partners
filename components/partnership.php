@@ -37,7 +37,7 @@
       </li>
       <li>
         <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="5"/><circle cx="23" cy="13" r="4"/><path d="M3 27v-3a9 9 0 0 1 18 0v3M21 21a6 6 0 0 1 8 6"/></svg>
-        <div><h3>Your team.</h3><p>Add specialist production knowledge to your team without shifting your focus away from design.</p></div>
+        <div><h3>Your team.</h3><p>Add production expertise to your team while staying focused on design.</p></div>
       </li>
       <li>
         <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false"><rect x="5" y="5" width="9" height="9" rx="1.5"/><rect x="18" y="5" width="9" height="9" rx="1.5"/><rect x="5" y="18" width="9" height="9" rx="1.5"/><path d="M22.5 18v9M18 22.5h9"/></svg>

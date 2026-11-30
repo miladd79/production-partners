@@ -172,4 +172,4 @@
 :root[data-motion=off] .wp-metric .wp-plus {text-shadow:none!important;}
 
 /* Phase 07.1.1 — tighten only the boundary before How We Work. */
-.wp:has(+ .hww) {padding-bottom:clamp(16px,2vw,32px);}
+.wp:has(+ .pp-partnership) {padding-bottom:clamp(16px,2vw,32px);}
