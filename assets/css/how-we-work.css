@@ -239,3 +239,65 @@
 
 /* The preceding capabilities section supplies the first half of this gap. */
 .pp-partnership + .hww {padding-top:clamp(16px,2vw,32px);}
+
+/* Phase 07.1.4 — native horizontal process rail on compact/touch layouts.
+   The desktop four-column blueprint and all artwork motion remain unchanged. */
+.hww-scroll-nav[hidden] {display:none!important;}
+@media (max-width:1024px), (pointer:coarse) and (max-width:1366px) {
+  .hww-board {
+    --hww-card-width:45.4545%;
+    display:grid;grid-template-columns:repeat(4,var(--hww-card-width));
+    grid-template-rows:auto;gap:0;min-width:0;max-width:100%;
+    overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;
+    scroll-behavior:auto;overscroll-behavior-inline:contain;
+    scrollbar-width:thin;scrollbar-color:var(--hww-technical) transparent;
+    padding-block-end:12px;
+  }
+  .hww-board:focus-visible {outline:2px solid var(--color-accent-text);outline-offset:3px;}
+  .hww-board>.hww-step {scroll-snap-align:start;min-width:0;}
+  /* Undo the previous alternating row caps. All four artwork panels now share one rail. */
+  .hww .hww-board .hww-step:nth-child(n) .hww-art {border-inline:0;border-radius:0;}
+  .hww .hww-board .hww-step:first-child .hww-art {border-inline-start:1px solid var(--color-border);border-radius:var(--gallery-radius) 0 0 var(--gallery-radius);}
+  .hww .hww-board .hww-step:last-child .hww-art {border-inline-end:1px solid var(--color-border);border-radius:0 var(--gallery-radius) var(--gallery-radius) 0;}
+  .hww .hww-board .hww-step:nth-child(n) .hww-rail::before,
+  .hww .hww-board .hww-step:nth-child(n) .hww-rail::after {inset-inline:-6px;}
+  .hww .hww-board .hww-step:first-child .hww-rail::before,
+  .hww .hww-board .hww-step:first-child .hww-rail::after {inset-inline-start:50%;}
+  .hww .hww-board .hww-step:last-child .hww-rail::before,
+  .hww .hww-board .hww-step:last-child .hww-rail::after {inset-inline-end:50%;}
+  .hww .hww-board .hww-step:nth-child(n) .hww-copy {padding:14px 16px 0 0;}
+  .hww .hww-board .hww-step:last-child .hww-copy {padding-inline-end:0;}
+  .hww-scroll-nav:not([hidden]) {display:grid;gap:3px;margin-top:12px;min-width:0;}
+  .hww-scroll-meta {display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .hww-scroll-current {margin:0;font:650 14px/1.4 var(--font-display);color:var(--ink);}
+  .hww-scroll-count {color:var(--muted);font:600 12px/1.4 var(--font-body);font-variant-numeric:tabular-nums;}
+  .hww-scroll-segments {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;}
+  .hww-scroll-segments button,.hww-scroll-arrow {
+    appearance:none;font:inherit;color:var(--ink);cursor:pointer;background:transparent;
+    min-width:0;border:0;padding:0;
+  }
+  .hww-scroll-segments button {height:44px;display:grid;place-items:center;border-radius:4px;}
+  .hww-scroll-segments button::before {content:"";width:100%;height:3px;border-radius:2px;background:var(--color-border);}
+  .hww-scroll-segments button[data-hww-reached]::before {background:var(--color-accent-text);}
+  .hww-scroll-segments button[aria-current=step]::before {height:5px;}
+  .hww-scroll-footer {display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .hww-scroll-hint {display:flex;align-items:center;gap:7px;color:var(--muted);font:550 12px/1.4 var(--font-body);}
+  .hww-scroll-hint svg {width:17px;height:17px;flex:none;}
+  .hww-scroll-arrows {display:flex;gap:8px;flex:none;}
+  .hww-scroll-arrow {width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--color-border);border-radius:50%;}
+  .hww-scroll-arrow svg {width:19px;height:19px;}
+  .hww-scroll-arrow:disabled {opacity:.4;cursor:default;}
+  .hww-scroll-arrow:not(:disabled):hover {border-color:var(--color-accent-text);color:var(--color-accent-text);}
+  .hww-scroll-nav button:focus-visible {outline:2px solid var(--color-accent-text);outline-offset:2px;}
+}
+@media (max-width:600px) {.hww-board {--hww-card-width:80%;}}
+@media (max-width:440px) {.hww-board {--hww-card-width:86.9565%;}}
+@media (min-width:1025px) and (max-width:1366px) and (pointer:coarse) {.hww-board {--hww-card-width:31.25%;}}
+@media (prefers-reduced-motion:reduce) {
+  .hww-board {scroll-behavior:auto;}
+}
+@media (forced-colors:active) {
+  .hww-scroll-segments button::before {background:GrayText;}
+  .hww-scroll-segments button[data-hww-reached]::before {background:Highlight;forced-color-adjust:none;}
+  .hww-scroll-arrow {border-color:ButtonText;}
+}

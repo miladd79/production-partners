@@ -36,3 +36,11 @@
   :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-brand-logo .pp-logo-pencil,
   :root:not([data-motion=off]) .pp-partnership[data-partnership-active] .pp-brand-logo .pp-logo-type {animation-delay:0s;}
 }
+
+/* Phase 07.1.5 — desktop header sizing only. Keep compact/touch navigation unchanged. */
+@media (min-width:1025px) and (pointer:fine), (min-width:1367px) {
+  html:root {--header-height:80px;}
+  #site-header .header-shell {min-height:var(--header-height);box-sizing:border-box;}
+  #site-header .brand .pp-brand-logo,
+  #site-header .brand img {height:50px;width:auto;max-width:100%;}
+}

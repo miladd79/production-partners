@@ -30,7 +30,7 @@ def main():
   if '<script type="module">' not in html:raise AssertionError('missing inline module')
   with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH') or shutil.which('chromium') or None,args=['--no-sandbox'])
-    for w,h,touch,cols in [(320,700,False,1),(390,844,True,1),(768,1024,True,2),(1024,768,False,2),(1194,834,True,2),(1366,1024,True,2),(1440,900,False,4),(1920,1080,False,4)]:
+    for w,h,touch,cols in [(320,700,False,4),(390,844,True,4),(768,1024,True,4),(1024,768,False,4),(1194,834,True,4),(1366,1024,True,4),(1440,900,False,4),(1920,1080,False,4)]:
      ctx=browser.new_context(viewport={'width':w,'height':h},has_touch=touch,reduced_motion='reduce');page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.set_content(html,wait_until="load")
      page.locator('.hww-step').last.scroll_into_view_if_needed();page.wait_for_function("[...document.querySelectorAll('.hww img')].every(i=>i.complete&&i.naturalWidth===960)")
      for theme in ['light','dark']:
@@ -39,6 +39,15 @@ def main():
       assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(w,theme,'overflow')
       assert page.locator('.hww-board').evaluate('(e)=>getComputedStyle(e).gridTemplateColumns.split(" ").length')==cols,(w,theme,'columns')
       assert page.locator('[data-hww-active]').count()==0
+      compact=w<=1024 or (touch and w<=1366)
+      board=page.locator('.hww-board')
+      assert page.locator('.hww-scroll-nav').is_visible()==compact,(w,theme,'controls')
+      assert board.evaluate('(e)=>e.scrollWidth>e.clientWidth')==compact,(w,theme,'horizontal scroll')
+      assert board.evaluate('(e)=>new Set([...e.children].map(c=>c.offsetTop)).size')==1
+      if compact:
+       ratio=board.evaluate('(e)=>e.clientWidth/e.firstElementChild.getBoundingClientRect().width')
+       expected=1.15 if w<=440 else 1.25 if w<=600 else 2.2 if w<=1024 else 3.2
+       assert abs(ratio-expected)<.06,(w,ratio,expected)
      assert not errors,errors
      if w==1440 and os.getenv('HWW_SCREENSHOTS'):
       page.evaluate('scrollTo(0,0)');page.locator('.hww').screenshot(path=str(Path(os.environ['HWW_SCREENSHOTS'])/'phase07-dark.png'));page.evaluate("document.documentElement.dataset.theme='light'");page.locator('.hww').screenshot(path=str(Path(os.environ['HWW_SCREENSHOTS'])/'phase07-light.png'))
@@ -84,7 +93,38 @@ def main():
     page.evaluate('scrollTo(0,document.body.scrollHeight)');page.wait_for_function("!document.querySelector('[data-hww-active]')")
     page.evaluate('scrollTo(0,0)');page.wait_for_selector('[data-hww-active]',state='attached');assert not errors,errors
     print('PASS sequence, motion preference, simulated document visibility, portfolio, native dialog, offscreen/re-entry',flush=True)
-    mobile=browser.new_page(viewport={'width':390,'height':844},has_touch=True);mobile.set_content(html,wait_until='load');mobile.locator('.hww-step').nth(2).locator('.hww-art').scroll_into_view_if_needed();mobile.wait_for_function("document.querySelector('[data-hww-active]')?.dataset.hwwStep==='2'",timeout=12000);assert mobile.locator('[data-hww-active]').count()==1;mobile.close();print('PASS mobile visible-stage scheduling',flush=True)
+    mobile=browser.new_page(viewport={'width':390,'height':844},has_touch=True)
+    mobile.set_content(html,wait_until='load')
+    mobile.locator('[data-hww-go="2"]').click()
+    mobile.wait_for_function("document.querySelector('[data-hww-active]')?.dataset.hwwStep==='2'",timeout=12000)
+    assert mobile.locator('[data-hww-active]').count()==1
+    assert mobile.locator('[data-hww-count]').inner_text()=='03 / 04'
+    mobile.locator('[data-hww-next]').click()
+    mobile.wait_for_function("document.querySelector('[data-hww-active]')?.dataset.hwwStep==='3'")
+    assert mobile.locator('[data-hww-next]').is_disabled()
+    mobile.evaluate("document.documentElement.dataset.motion='off';document.dispatchEvent(new Event('pp-motion-change'))")
+    assert mobile.locator('[data-hww-active]').count()==0
+    mobile.locator('.hww-board').focus();mobile.keyboard.press('Home')
+    mobile.wait_for_function("document.querySelector('.hww-board').scrollLeft<=1")
+    assert mobile.locator('[data-hww-prev]').is_disabled()
+    mobile.evaluate("document.documentElement.dataset.motion='on';document.dispatchEvent(new Event('pp-motion-change'))")
+    mobile.locator('.hww-art').first.scroll_into_view_if_needed()
+    mobile.wait_for_function("document.querySelector('[data-hww-active]')?.dataset.hwwStep==='0'")
+    mobile.evaluate("const b=document.querySelector('.hww-board');b.scrollLeft=b.scrollWidth-b.clientWidth")
+    mobile.wait_for_function("document.querySelector('[data-hww-active]')?.dataset.hwwStep==='3'")
+    assert mobile.locator('[data-hww-count]').inner_text()=='04 / 04'
+    mobile.close();print('PASS mobile controls, keyboard, native scrolling and motion guard',flush=True)
+    tablet=browser.new_page(viewport={'width':1194,'height':834},has_touch=True,reduced_motion='reduce')
+    tablet.set_content(html,wait_until='load')
+    for i in [3,2,1,0]:
+     tablet.locator(f'[data-hww-go="{i}"]').click()
+     tablet.wait_for_timeout(250)
+     assert tablet.locator('[aria-current="step"]').get_attribute('data-hww-go')==str(i)
+     assert tablet.locator('[data-hww-active]').count()==0
+    tablet.set_viewport_size({'width':1440,'height':900})
+    tablet.wait_for_function("document.querySelector('.hww-scroll-nav').hidden")
+    assert tablet.locator('.hww-board').evaluate('(e)=>e.scrollWidth<=e.clientWidth')
+    tablet.close();print('PASS tablet clamped selection, reduced motion and desktop resize',flush=True)
     ctx=browser.new_context(java_script_enabled=False,viewport={'width':390,'height':844});page=ctx.new_page();page.set_content(html,wait_until="load")
     assert page.locator('.hww-copy h3').count()==4;assert all(el.is_visible() for el in page.locator('.hww-copy p').all());ctx.close();print('PASS no-JS content',flush=True);browser.close()
 if __name__=='__main__':main()

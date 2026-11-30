@@ -13,7 +13,7 @@ $hwwSteps = [
       <h2 id="hww-title" class="hww-title"><span data-kinetic="line-stack" data-kinetic-priority="early" data-kinetic-speed="quick">From concept.</span><span data-kinetic="line-stack" data-kinetic-priority="early" data-kinetic-speed="quick">To completion.</span></h2>
       <p class="hww-lead" data-kinetic="subtle" data-kinetic-priority="early" data-kinetic-speed="quick">A clear, collaborative production process that brings your creative vision to life, from the first details to the finished space.</p>
     </header>
-    <ol class="hww-board" role="list">
+    <ol class="hww-board" id="hww-process-board" role="list" tabindex="0" aria-label="Four production stages">
       <?php foreach ($hwwSteps as $i => [$key, $title, $copy, $alt, $duration]): $n = $i + 1; ?>
       <li class="hww-step" data-hww-step="<?= $i ?>" style="--hww-stage-duration:<?= (int)$duration ?>ms">
         <div class="hww-art">
@@ -109,5 +109,23 @@ $hwwSteps = [
       </li>
       <?php endforeach; ?>
     </ol>
+    <nav class="hww-scroll-nav" aria-label="Explore production stages" hidden>
+      <div class="hww-scroll-meta" aria-live="polite" aria-atomic="true">
+        <p class="hww-scroll-current" data-hww-current>Align</p>
+        <span class="hww-scroll-count" data-hww-count>01 / 04</span>
+      </div>
+      <div class="hww-scroll-segments" role="group" aria-label="Choose a stage">
+        <?php foreach ($hwwSteps as $i => $stage): ?>
+        <button type="button" data-hww-go="<?= $i ?>" aria-label="Stage <?= $i + 1 ?>: <?= e($stage[1]) ?>" aria-controls="hww-process-board"<?= $i === 0 ? ' aria-current="step" data-hww-reached' : '' ?>></button>
+        <?php endforeach; ?>
+      </div>
+      <div class="hww-scroll-footer">
+        <span class="hww-scroll-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12h18M7 8l-4 4 4 4m10-8 4 4-4 4"/></svg>Explore our process</span>
+        <div class="hww-scroll-arrows">
+          <button class="hww-scroll-arrow" type="button" data-hww-prev aria-label="Previous stage" aria-controls="hww-process-board" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5m7-7-7 7 7 7"/></svg></button>
+          <button class="hww-scroll-arrow" type="button" data-hww-next aria-label="Next stage" aria-controls="hww-process-board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button>
+        </div>
+      </div>
+    </nav>
   </div>
 </section>
