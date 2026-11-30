@@ -8,6 +8,12 @@ export function rangeLabel(start,size,total) {
   const end=Math.min(start+size,total);
   return `${pad(start+1)}${end>start+1?'–'+pad(end):''} / ${pad(total)}`;
 }
+
+// A deliberate horizontal drag advances one page; vertical gestures remain native scrolling.
+export function dragDirection(dx,dy,threshold=48) {
+  if(Math.abs(dx)<=threshold||Math.abs(dx)<=Math.abs(dy)*1.35)return 0;
+  return dx<0?1:-1;
+}
 export function initTestimonials(root) {
   if(root.hasAttribute('data-ts-ready')) return;
   const cards=[...root.querySelectorAll('[data-ts-card]')], nav=root.querySelector('[data-ts-nav]');
@@ -52,12 +58,38 @@ export function initTestimonials(root) {
   const fine=matchMedia('(hover: hover) and (pointer: fine)');
   // Only update local decorative CSS variables while the visible card is hovered.
   board.addEventListener('pointermove',e=>{if(!fine.matches||!motion()||e.pointerType!=='mouse')return;const card=e.target.closest('[data-ts-card][data-ts-visible]');if(!card||!board.contains(card))return;const r=card.getBoundingClientRect();card.style.setProperty('--ts-spot-x',`${Math.round(e.clientX-r.left)}px`);card.style.setProperty('--ts-spot-y',`${Math.round(e.clientY-r.top)}px`);},{passive:true});
-  // Passive touch listeners. Vertical swipes and native scrolling are not cancelled.
-  let touch=null;
-  board.addEventListener('touchstart',e=>{touch=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;},{passive:true});
-  board.addEventListener('touchmove',e=>{if(e.touches.length!==1)touch=null;},{passive:true});
-  board.addEventListener('touchcancel',()=>{touch=null;},{passive:true});
-  board.addEventListener('touchend',e=>{if(touch&&e.changedTouches.length===1){const t=e.changedTouches[0],dx=t.clientX-touch.x,dy=t.clientY-touch.y;if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy)*1.5)move(dx<0?1:-1);}touch=null;},{passive:true});
+  // Unified pointer drag supports mouse, pen and touch. CSS touch-action keeps vertical page scrolling native.
+  let drag=null;
+  function finishDrag(event,commit=true){
+    if(!drag||event.pointerId!==drag.pointerId)return;
+    const dx=event.clientX-drag.startX,dy=event.clientY-drag.startY;
+    const intentional=drag.active||(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.25);
+    const direction=commit&&intentional?dragDirection(dx,dy):0;
+    const pointerId=drag.pointerId;
+    drag=null;root.removeAttribute('data-ts-dragging');
+    if(board.hasPointerCapture?.(pointerId)){
+      try{board.releasePointerCapture(pointerId);}catch{}
+    }
+    if(direction)move(direction);
+  }
+  board.addEventListener('pointerdown',event=>{
+    if(!event.isPrimary||(event.pointerType==='mouse'&&event.button!==0))return;
+    if(event.target.closest?.('button,a,input,textarea,select,[contenteditable="true"]'))return;
+    drag={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,active:false};
+    try{board.setPointerCapture(event.pointerId);}catch{}
+  },{passive:true});
+  board.addEventListener('pointermove',event=>{
+    if(!drag||event.pointerId!==drag.pointerId)return;
+    const dx=event.clientX-drag.startX,dy=event.clientY-drag.startY;
+    if(!drag.active&&Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.25){
+      drag.active=true;root.setAttribute('data-ts-dragging','');
+    }
+    if(drag.active)event.preventDefault();
+  },{passive:false});
+  board.addEventListener('pointerup',event=>finishDrag(event,true));
+  board.addEventListener('pointercancel',event=>finishDrag(event,false));
+  board.addEventListener('lostpointercapture',event=>finishDrag(event,false));
+  board.addEventListener('dragstart',event=>event.preventDefault());
   function syncCardEntrance(){
     if(!cardsInView||cardsSeen||!motion()||document.hidden)return;
     cardsSeen=true;

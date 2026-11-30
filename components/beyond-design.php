@@ -2,7 +2,7 @@
   <div class="bd-shell">
     <div class="bd-composition">
       <div class="bd-story">
-        <p class="bd-story-kicker" data-kinetic="subtle">The value of collaboration</p>
+        <p class="bd-story-kicker" data-kinetic="subtle"><span class="bd-dot" aria-hidden="true"></span>The value of collaboration</p>
         <h2 class="bd-title" id="bd-title">
           <span class="bd-title-line" data-kinetic="line-stack">Design the vision.</span>
           <span class="bd-title-line" data-kinetic="line-stack" data-kinetic-delay="150">Shape it <em>together.</em></span>
@@ -15,7 +15,7 @@
     </div>
     <div class="bd-collaboration">
       <span class="bd-reveal-line" data-element-reveal="line" aria-hidden="true"></span>
-      <p class="bd-kicker" data-kinetic="subtle">Collaboration in practice</p>
+      <p class="bd-kicker" data-kinetic="subtle"><span class="bd-dot" aria-hidden="true"></span>Collaboration in practice</p>
       <div class="bd-partner" data-element-reveal="panel" aria-labelledby="bd-partner-title">
         <div class="bd-partner-mark">
           <p class="bd-kicker"><span class="bd-dot" aria-hidden="true"></span><span data-kinetic="subtle">White-label partnership</span></p>

@@ -14,12 +14,12 @@
   color:var(--color-partner-link);
 }
 .pp-partnership-top {display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);align-items:center;gap:clamp(24px,4vw,64px);}
-.pp-partnership-kicker {display:flex;align-items:center;gap:9px;margin:0 0 12px;font:650 11px/1.5 var(--font-body);letter-spacing:.12em;text-transform:uppercase;color:var(--color-partner-text);}
+.pp-partnership-kicker {display:flex;align-items:center;gap:9px;margin:0 0 12px;font:var(--type-eyebrow-weight) var(--type-eyebrow)/1.5 var(--font-body);letter-spacing:var(--type-eyebrow-tracking);text-transform:uppercase;color:var(--color-partner-text);}
 .pp-partnership-kicker>span {width:7px;height:7px;flex:none;border-radius:50%;background:var(--ppp-accent);}
-.next-section.pp-partnership h2 {margin:0;max-width:20ch;font:600 clamp(29px,3.1vw,48px)/1.06 var(--font-display);letter-spacing:-.045em;}
+.next-section.pp-partnership h2 {margin:0;max-width:20ch;font:600 var(--type-section)/var(--type-section-leading) var(--font-display);letter-spacing:var(--type-section-tracking);}
 .pp-partnership h2>span {display:block;}
 .pp-partnership h2>span+span {margin-top:.16em;color:var(--ppp-accent);}
-.pp-partnership-lead {margin:clamp(12px,1.4vw,20px) 0 0;max-width:49ch;color:var(--color-partner-text);font-size:var(--type-body);line-height:1.65;}
+.pp-partnership-lead {margin:clamp(12px,1.4vw,20px) 0 0;max-width:49ch;color:var(--color-partner-text);font-size:var(--type-lead);line-height:1.6;}
 .pp-partnership-diagram {
   min-width:0;margin:0;padding:clamp(12px,1.4vw,18px);border:1px solid var(--ppp-line);border-radius:8px;
   background-color:#14251e35;background-image:linear-gradient(#c0d7c20b 1px,transparent 1px),linear-gradient(90deg,#c0d7c20b 1px,transparent 1px);background-size:20px 20px;
@@ -30,7 +30,7 @@
 .pp-partnership-node svg:not(.pp-brand-logo),.pp-partnership-result svg,.pp-partnership-benefits svg {display:block;width:30px;height:30px;flex:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;}
 .pp-partnership-node svg:not(.pp-brand-logo) {color:var(--color-glass-tint);margin-bottom:3px;}
 .pp-partnership-node .pp-brand-logo {height:34px;width:auto;max-width:100%;margin-bottom:2px;}
-.pp-partnership-node strong,.pp-partnership-result strong {font:650 clamp(13px,1.3vw,19px)/1.25 var(--font-display);overflow-wrap:anywhere;}
+.pp-partnership-node strong,.pp-partnership-result strong {font:650 clamp(13px,1.2vw,18px)/1.25 var(--font-display);overflow-wrap:anywhere;}
 .pp-partnership-node>span,.pp-partnership-result span {font:550 clamp(11px,1.05vw,14px)/1.4 var(--font-body);color:var(--color-partner-text);overflow-wrap:anywhere;}
 .pp-partnership-connector {display:block;width:100%;height:46px;overflow:visible;}
 .pp-partnership-connector path {vector-effect:non-scaling-stroke;stroke-width:1.4;stroke-linecap:round;}
@@ -47,8 +47,8 @@
 .pp-partnership-benefits li:last-child {padding-inline-end:0;}
 .pp-partnership-benefits li+li {border-inline-start:1px solid var(--ppp-line);}
 .pp-partnership-benefits svg {color:var(--color-glass-tint);}
-.pp-partnership-benefits h3,.pp-partnership-footer h3 {margin:0;font:650 clamp(17px,1.6vw,22px)/1.25 var(--font-display);}
-.pp-partnership-benefits p,.pp-partnership-footer p {margin:8px 0 0;color:var(--color-partner-text);font:500 14px/1.6 var(--font-body);}
+.pp-partnership-benefits h3,.pp-partnership-footer h3 {margin:0;font:650 var(--type-card-title)/1.25 var(--font-display);}
+.pp-partnership-benefits p,.pp-partnership-footer p {margin:8px 0 0;color:var(--color-partner-text);font:500 var(--type-body)/1.6 var(--font-body);}
 .pp-partnership-footer {display:flex;align-items:center;justify-content:space-between;gap:20px;padding-top:clamp(16px,1.8vw,24px);}
 .pp-partnership-footer>div {min-width:0;}
 .pp-partnership .pp-partnership-cta {flex:none;min-height:54px;background:#a9231b;color:#fff;border-color:transparent;}
@@ -67,7 +67,7 @@
 @keyframes ppp-result {0%,63%,100%{box-shadow:inset 0 0 0 0 transparent}77%{box-shadow:inset 0 0 0 3px #a9231b}}
 @media (max-width:850px) {
   .pp-partnership-top {grid-template-columns:minmax(0,1fr);gap:26px;}
-  .next-section.pp-partnership h2 {max-width:24ch;font-size:clamp(29px,5.2vw,44px);}
+  .next-section.pp-partnership h2 {max-width:24ch;font-size:var(--type-section);}
   .pp-partnership-diagram {width:100%;max-width:560px;box-sizing:border-box;}
 
 }
@@ -119,7 +119,7 @@
 }
 @media(min-width:1025px) and (max-height:800px) {
   .pp-partnership-panel {padding:clamp(18px,3.5vh,30px) clamp(22px,3vw,40px);}
-  .next-section.pp-partnership h2 {font-size:clamp(29px,5.6vh,42px);}
+  .next-section.pp-partnership h2 {font-size:var(--type-section-compact);}
   .pp-partnership-lead {line-height:1.5;}
   .pp-partnership-benefits {margin-top:18px;padding-block:12px;}
   .pp-partnership-footer {padding-top:14px;}

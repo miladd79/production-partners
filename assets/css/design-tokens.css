@@ -41,10 +41,19 @@
   --partner-radius:8px;
   --type-material:clamp(26px,8.6cqi,120px);
   --type-glass:clamp(25px,7cqi,96px);
-  --type-section:clamp(32px,4vw,64px);
+  /* Shared editorial type scale. Hero typography remains independently art-directed. */
+  --type-section:clamp(32px,3.8vw,54px);
+  --type-section-compact:clamp(24px,min(3.6vw,5.2svh),42px);
+  --type-section-leading:1.04;
+  --type-section-tracking:-.045em;
+  --type-lead:clamp(15px,1.15vw,17px);
+  --type-body:clamp(14px,1.05vw,16px);
+  --type-eyebrow:11px;
+  --type-eyebrow-weight:650;
+  --type-eyebrow-tracking:.12em;
+  --type-card-title:clamp(16px,1.45vw,20px);
   --type-statement:clamp(24px,3.1vw,44px);
-  --type-partner:clamp(24px,2.7vw,38px);
-  --type-body:clamp(15px,1.2vw,18px);
+  --type-partner:clamp(22px,2.4vw,34px);
   --ui-motion:250ms;
 }
 :root[data-theme="dark"] {

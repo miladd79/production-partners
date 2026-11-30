@@ -16,7 +16,7 @@ $tsArrow = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-wi
     <header class="pp-ts-intro">
       <p class="pp-ts-eyebrow" data-kinetic="subtle" data-kinetic-priority="early" data-kinetic-speed="quick"><span aria-hidden="true"></span>Testimonials</p>
       <h2 id="pp-ts-title" data-kinetic="line-stack" data-kinetic-priority="early">Trust, <span>earned.</span></h2>
-      <div class="pp-ts-intro-copy"><p class="pp-ts-lead" data-kinetic="subtle" data-kinetic-priority="early" data-kinetic-speed="quick" data-kinetic-delay="90">Real feedback from the people who trusted us with their design, print and signage projects.</p><p class="pp-ts-source-note" data-kinetic="subtle" data-kinetic-speed="quick" data-kinetic-delay="170">Selected excerpts from Google reviews. Topics are editorial.</p></div>
+      <div class="pp-ts-intro-copy"><p class="pp-ts-lead" data-kinetic="subtle" data-kinetic-priority="early" data-kinetic-speed="quick" data-kinetic-delay="90">Real feedback from the people who trusted us with their design, print and signage projects.</p></div>
       <div class="pp-ts-desktop-nav" data-ts-desktop-nav>
         <nav class="pp-ts-nav" aria-label="Browse testimonials" hidden data-ts-nav>
           <span class="pp-ts-sr-only" data-ts-range aria-live="polite" aria-atomic="true"></span>
@@ -42,7 +42,7 @@ $tsArrow = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-wi
         <div class="pp-ts-rating-nav" data-ts-rating-nav></div>
       </aside>
       <div class="pp-ts-reviews">
-        <div class="pp-ts-board" id="pp-ts-board" aria-label="Featured client reviews" role="region">
+        <div class="pp-ts-board" id="pp-ts-board" aria-label="Featured client reviews" aria-roledescription="carousel" role="region">
           <?php foreach ($tsReviews as $i=>$review): ?>
           <article class="pp-ts-card" id="pp-ts-review-<?= $tsEsc($review['id']) ?>" data-ts-card>
             <div class="pp-ts-card-top"><span class="pp-ts-topic" data-ts-text style="--ts-text-delay:0ms"><?= $tsEsc($review['theme']) ?></span><span class="pp-ts-card-number" aria-hidden="true"><?= str_pad((string)($i+1),2,'0',STR_PAD_LEFT) ?></span></div>
