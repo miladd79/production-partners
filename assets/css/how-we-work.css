@@ -1,4 +1,4 @@
-/* Phase 07.0.3 — Video-reviewed pulse safe area, readable A2 labels and content-fit A3 tags. */
+/* Phase 07.0.4 — Bounded independent rail halo; preserve rounded artwork clipping. */
 .hww {
   --hww-board:color-mix(in srgb,var(--color-glass-light) 72%,var(--paper));
   --hww-grid:color-mix(in srgb,var(--color-glass-ink) 8%,transparent);
@@ -23,7 +23,7 @@
 .hww-lead {margin:0 0 4px;max-width:36ch;color:var(--muted);font-size:var(--type-body);line-height:1.55;}
 .hww-board {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;list-style:none;padding:0;margin:clamp(26px,3.5cqi,48px) 0 0;}
 .hww-step {min-width:0;}
-.hww-art {position:relative;isolation:isolate;overflow:hidden;padding:12px 6px 9px;background-color:var(--hww-board);background-image:linear-gradient(var(--hww-grid) 1px,transparent 1px),linear-gradient(90deg,var(--hww-grid) 1px,transparent 1px);background-size:18px 18px;border-block:1px solid var(--color-border);}
+.hww-art {position:relative;isolation:isolate;overflow:hidden;padding:12px 6px 0;background-color:var(--hww-board);background-image:linear-gradient(var(--hww-grid) 1px,transparent 1px),linear-gradient(90deg,var(--hww-grid) 1px,transparent 1px);background-size:18px 18px;border-block:1px solid var(--color-border);}
 .hww-step:first-child .hww-art {border-inline-start:1px solid var(--color-border);border-radius:var(--gallery-radius) 0 0 var(--gallery-radius);}
 .hww-step:last-child .hww-art {border-inline-end:1px solid var(--color-border);border-radius:0 var(--gallery-radius) var(--gallery-radius) 0;}
 .hww-stage-id {
@@ -86,7 +86,7 @@
 .hww-install-stamp rect {fill:color-mix(in srgb,var(--paper) 94%,transparent);stroke:var(--color-accent);stroke-width:1.3;}
 .hww-install-check {stroke:var(--color-accent);stroke-width:2.4;stroke-dasharray:100;stroke-dashoffset:100;}
 .hww-install-stamp text {fill:var(--color-accent-text);stroke:none;font:750 12px/1 var(--font-body);letter-spacing:.09em;}
-.hww-rail {position:relative;height:28px;display:grid;place-items:center;overflow:visible;}
+.hww-rail {position:relative;height:40px;display:grid;place-items:center;overflow:visible;}
 .hww-rail::before,
 .hww-rail::after {content:"";position:absolute;top:50%;height:1px;inset-inline:-6px;transform:translateY(-50%);}
 .hww-rail::before {background:var(--color-border);}
@@ -99,11 +99,14 @@
 .hww-step:last-child .hww-rail::before,
 .hww-step:last-child .hww-rail::after {inset-inline-end:50%;}
 .hww-rail>span {
-  position:relative;width:8px;height:8px;border-radius:50%;background:var(--color-accent);
-  box-shadow:0 0 0 4px var(--hww-board);transition:transform .28s ease, box-shadow .28s ease, background-color .28s ease;
+  position:relative;z-index:1;width:8px;height:8px;border-radius:50%;background:var(--color-accent);
+  box-shadow:0 0 0 4px var(--hww-board);
 }
+/* 8px core + 2 × 14px inset = 36px maximum halo in a 40px rail. */
 .hww-rail>span::before {
-  content:"";position:absolute;inset:-6px;border-radius:999px;border:1px solid transparent;opacity:0;
+  content:"";position:absolute;box-sizing:border-box;inset:-14px;border-radius:50%;
+  border:1px solid transparent;box-shadow:inset 0 0 0 9px var(--hww-pulse);
+  opacity:0;transform:scale(.67);transform-origin:center;pointer-events:none;
 }
 .hww-copy {padding:clamp(14px,1.8cqi,24px) clamp(10px,1.5cqi,20px) 0;}
 .hww-step:first-child .hww-copy {padding-inline-start:0;}
@@ -116,14 +119,11 @@
   color:var(--color-accent-text);border-color:color-mix(in srgb,var(--color-accent) 34%,transparent);
   box-shadow:0 0 0 10px color-mix(in srgb,var(--color-accent) 8%,transparent);
 }
-.hww-step[data-hww-state=active] .hww-rail>span {
-  transform:scale(1.16);box-shadow:0 0 0 4px var(--hww-board),0 0 0 12px var(--hww-pulse);
-}
 .hww-step[data-hww-state=active] .hww-rail>span::before {border-color:color-mix(in srgb,var(--color-accent) 38%,transparent);opacity:1;}
 /* Only the current, visible stage receives animations. Static artwork is the default. */
 @media (prefers-reduced-motion:no-preference) {
   :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-rail::after {animation:hww-rail-progress var(--hww-stage-duration,3000ms) linear both;}
-  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-rail>span {animation:hww-node 1.2s ease-in-out 2;}
+  :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-rail>span::before {animation:hww-node 1.2s ease-in-out 2;}
   :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-scan {animation:hww-scan 3s ease-in-out both;}
   :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-probe {animation:hww-probe 1.15s ease-in-out both;}
   :root:not([data-motion=off]) .hww-step[data-hww-active] .hww-probe-2 {animation-delay:.68s;}
@@ -169,7 +169,7 @@
   10% {opacity:.95;}
   100% {transform:translateY(-50%) scaleX(1);opacity:.62;}
 }
-@keyframes hww-node {0%,100%{transform:scale(1.16)}50%{transform:scale(1.56)}}
+@keyframes hww-node {0%,100%{transform:scale(.67);opacity:.6}50%{transform:scale(1);opacity:1}}
 @keyframes hww-scan {0%,100%{opacity:0;transform:translateY(0)}10%,90%{opacity:.9}50%{opacity:1;transform:translateY(231px)}}
 @keyframes hww-probe {0%{opacity:0;transform:translateY(6px) scale(.985)}24%{opacity:1}42%,72%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:.62;transform:translateY(0) scale(1)}}
 @keyframes hww-probe-draw {to{stroke-dashoffset:0}}

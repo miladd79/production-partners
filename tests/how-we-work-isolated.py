@@ -46,8 +46,33 @@ def main():
     page=browser.new_page(viewport={'width':1440,'height':900});errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.clock.install();page.set_content(html,wait_until="load");page.wait_for_selector('[data-hww-active]',state='attached')
     def current():return page.locator('[data-hww-active]').get_attribute('data-hww-step') if page.locator('[data-hww-active]').count() else None
     assert current()=='0'
+    # Regression: inspect the real CSS animation at all extrema, not just CSS strings.
+    # Each node is active in turn; the normal scheduler remains responsible for activation.
+    def assert_pulse_bounds():
+     node=page.locator('[data-hww-active] .hww-rail>span')
+     result=node.evaluate("""n=>{
+       const a=n.getAnimations({subtree:true}).find(a=>a.animationName==='hww-node');
+       if(!a) throw Error('Missing independent halo animation');
+       const samples=[];
+       a.pause();
+       for(const t of [0,300,600,900,1200,1800,2399]){
+         a.currentTime=t;
+         const s=getComputedStyle(n,'::before'), m=new DOMMatrix(s.transform);
+         const r=n.getBoundingClientRect(), rail=n.parentElement.getBoundingClientRect();
+         const art=n.closest('.hww-art').getBoundingClientRect();
+         const radius=parseFloat(s.width)*m.a/2, cy=r.y+r.height/2;
+         samples.push({diameter:2*radius, top:cy-radius-rail.top,
+           bottom:rail.bottom-cy-radius, artBottom:art.bottom-cy-radius, core:r.width});
+       }
+       a.currentTime=0; a.play();
+       return samples;
+     }""")
+     for sample in result:
+      assert sample['diameter']<=36.01 and sample['top']>=1.9 and sample['bottom']>=1.9 and sample['artBottom']>=1.9 and sample['core']==8,sample
+    assert_pulse_bounds()
     for delay,expected in [(3100,'1'),(4000,'2'),(3000,'3'),(4000,None),(2000,'0')]:
      page.clock.run_for(delay);assert current()==expected,(delay,expected,current())
+     if expected is not None:assert_pulse_bounds()
     page.evaluate("document.documentElement.dataset.motion='off';document.dispatchEvent(new Event('pp-motion-change'))");assert current() is None;page.clock.run_for(5000);assert current() is None
     page.evaluate("document.documentElement.dataset.motion='on';document.dispatchEvent(new Event('pp-motion-change'))");assert current()=='0'
     page.evaluate("document.documentElement.setAttribute('data-portfolio-open','');document.dispatchEvent(new Event('pp-portfolio-change'))");assert current() is None

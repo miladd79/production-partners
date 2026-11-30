@@ -72,3 +72,10 @@ The follow-up recording was inspected at 1920×608, 30 fps (23.23 seconds). Thre
 The scheduler, 3s/4s/3s/4s stage durations, two-second rest, A1–A4 artwork, A4 installation animation, page layout, global tokens and other landing-page sections remain unchanged.
 
 An additional focused Node test covers pulse overflow and artwork clearance. The focused Node/Playwright suites still need to be run in the actual local checkout; this GitHub editing pass does not claim a local browser render or production deployment.
+
+
+## Phase 07.0.4 — Unclipped rail pulse
+
+The follow-up screenshot showed persistent clipping. The previous 8px node and 12px outer shadow scaled together by 1.56, reaching almost 50px in diameter; opening rail overflow alone did not remove the parent artwork clipping. The halo is now a separate 36px maximum-diameter pseudo-element with an inset shadow, animated at scale 0.67–1. The central node remains 8px and is not scaled. The rail is 40px high, leaving 2px clearance on both sides even at peak size; artwork bottom padding changes from 9px to 0, so the total panel height increases by only 3px. The rounded parent clipping, stage durations and A1–A4 artwork/animations are retained.
+
+Validation: an isolated Chromium fixture with the revised rail rules, representative light/dark tokens and four nodes passed 336 geometry samples (6 viewport widths × 2 themes × 7 animation times × 4 nodes), with pixel checks confirming the top and bottom of the peak halo were visible. The fixture is not a full project render. The repository's focused Node assertion and Playwright runner now include regression coverage for the actual animation bounds; the full checkout suite still needs execution. No main merge or deploy.

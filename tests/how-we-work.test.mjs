@@ -80,8 +80,13 @@ test('active stage state and rail progress are bound to the same stage duration'
   assert.ok(styles.includes('.hww-step[data-hww-state=past] .hww-rail::after'));
 });
 
-test('active rail pulse is no longer clipped by its rail or the artwork bottom edge', () => {
-  assert.ok(styles.includes('overflow:visible;}'));
-  assert.ok(styles.includes('overflow:hidden;padding:12px 6px 9px;'));
-  assert.ok(styles.includes('0 0 0 12px var(--hww-pulse)'));
+test('rail halo is independently animated and fits within the rail at peak scale', () => {
+  assert.ok(styles.includes('.hww-rail {position:relative;height:40px;'));
+  assert.ok(styles.includes('width:8px;height:8px;'));
+  assert.ok(styles.includes('box-sizing:border-box;inset:-14px;'));
+  assert.ok(styles.includes('.hww-rail>span::before {animation:hww-node'));
+  assert.ok(styles.includes('50%{transform:scale(1);opacity:1}'));
+  assert.ok(!styles.includes('.hww-rail>span {animation:hww-node'));
+  assert.ok(!styles.includes('0 0 0 12px var(--hww-pulse)'));
+  assert.equal((40 - (8 + 2 * 14)) / 2, 2);
 });
