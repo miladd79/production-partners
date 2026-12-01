@@ -46,7 +46,7 @@ $mobileMax = max(1, (int)($heroMediaConfig['video']['mobile_max_width'] ?? 800))
         </h1>
         <p class="hero-description">White-label printing, fabrication and installation for interior design firms and creative agencies.</p>
         <div class="hero-actions">
-          <a class="button button-light button-cta-primary" href="<?= e($site['contact']) ?>"><span class="button-label">Discuss Your Project</span><span class="button-icon" aria-hidden="true"><?= pp_icon('arrow-diagonal', ['size' => '18', 'decorative' => true]) ?></span></a>
+          <a class="button button-light button-cta-primary" href="#project-handoff"><span class="button-label">Discuss Your Project</span><span class="button-icon" aria-hidden="true"><?= pp_icon('arrow-diagonal', ['size' => '18', 'decorative' => true]) ?></span></a>
           <a class="text-link" href="#selected-work"><span class="text-link-label">Explore Our Work</span><?= pp_icon('arrow-down', ['size' => '16', 'decorative' => true, 'class' => 'text-link-icon']) ?></a>
         </div>
       </div>

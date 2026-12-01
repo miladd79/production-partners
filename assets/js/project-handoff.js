@@ -1,0 +1,59 @@
+import { animateKineticUnit } from './kinetic-text.js';
+
+export function initProjectHandoff(){
+const html=document.documentElement, root=document.querySelector('#project-handoff');
+if(!root||root.hasAttribute('data-ph-ready'))return;
+const q=s=>root.querySelector(s),qa=s=>[...root.querySelectorAll(s)];
+const art=q('#pp-ph-art'),inquiry=q('#pp-ph-inquiry'),form=q('#pp-ph-project-form'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
+if(!art||!inquiry||!form)return;
+let current=1,chosen=new Set(),artVisible=false,sectionVisible=false,entered=false,entranceComplete=false,cycleTimer=0,animations=[];
+const motion=()=>html.dataset.motion!=='off'&&!reduced.matches;
+const canRun=()=>entered&&entranceComplete&&sectionVisible&&artVisible&&!document.hidden&&motion()&&current===1;
+const descriptions={Print:['Print in motion','Watch the wide-format printer feed a graphic sheet, then highlight the sign finish.','print',1],Fabrication:['Layer assembly','See the individual signage layers and their assembly.','fabrication',1],Installation:['Final alignment','See how the sign aligns with the finished space.','installation',2]};function phase(i){qa('[data-phase]').forEach((el,j)=>el.dataset.active=String(i===j));}function cycle(i=0){if(!art.hasAttribute('data-running')||!canRun())return;phase(i);cycleTimer=setTimeout(()=>cycle((i+1)%3),[1050,2550,2400][i]);}function stopArt(){clearTimeout(cycleTimer);art.removeAttribute('data-running');art.removeAttribute('data-pulse');}function activeService(){return [...chosen].filter(x=>descriptions[x]).at(-1);}function updateArt(replay=true){stopArt();const info=descriptions[activeService()];if(info){art.dataset.focus=info[2];q('#pp-ph-art-context-title').textContent=info[0];q('#pp-ph-art-context-copy').textContent=info[1];phase(info[3]);if(replay&&canRun()){void art.offsetWidth;art.setAttribute('data-pulse','');}}else{delete art.dataset.focus;q('#pp-ph-art-context-title').textContent='From drawing to reality';q('#pp-ph-art-context-copy').textContent=chosen.has('Not sure yet')?'Explore the complete process, from concept to installation.':'Choose a service to explore its role in the finished project.';phase(2);if(replay&&canRun()){void art.offsetWidth;art.setAttribute('data-running','');cycle();}}}// The shared WAAPI primitive preserves original text nodes and SVG geometry.
+function finishEntrance(){
+  root.removeAttribute('data-ph-pending');
+  for(const a of animations)a.cancel();
+  animations=[];entered=true;entranceComplete=true;
+}
+function startEntrance(){
+  if(entered)return;
+  entered=true;root.removeAttribute('data-ph-pending');
+  if(!motion()||document.hidden||!Element.prototype.animate){entranceComplete=true;updateArt();return;}
+  const targets=[
+    [q('.pp-ph-handoff-panel'),0,500,12], [q('.pp-ph-eyebrow'),70,380,7],
+    ...qa('.pp-ph-intro h2 > span').map((el,i)=>[el,125+i*120,570,19]),
+    [q('.pp-ph-lead'),280,420,9],[inquiry,250,450,10],
+    [q('.pp-ph-steps'),320,350,7],[q('[data-step="1"] .pp-ph-step-title'),350,390,8],
+    [q('[data-step="1"] .pp-ph-help'),410,360,7],
+    ...qa('.pp-ph-service').map((el,i)=>[el,425+i*65,420,10]),
+    [q('.pp-ph-selection-line'),600,320,7],[q('[data-step="1"] .pp-ph-form-actions'),625,360,8],
+    [q('[data-step="1"] .pp-ph-demo-note'),675,320,6],[q('.pp-ph-actions'),700,360,7],
+    [q('.pp-ph-stage'),220,650,12],[q('.pp-ph-art-meta'),330,390,8],
+    [q('.pp-ph-art-frame > svg'),350,550,10],[q('.pp-ph-art figcaption'),500,420,7],[q('.pp-ph-art-context'),570,420,8]
+  ];
+  try{
+    animations=targets.filter(([el])=>el&&!el.hidden).map(([el,delay,duration,distance])=>animateKineticUnit(el,{duration,distance},'simple',undefined,delay));
+    Promise.allSettled(animations.map(a=>a.finished)).then(()=>{if(!entranceComplete){finishEntrance();updateArt();}});
+  }catch{finishEntrance();updateArt();}
+}
+function setStep(step,focus=true){current=step;root.dataset.stepCurrent=String(step);qa('[data-step]').forEach(el=>el.hidden=Number(el.dataset.step)!==step);qa('[data-track]').forEach(el=>{const active=Number(el.dataset.track)<=Math.min(step,2);el.dataset.active=String(active);if(Number(el.dataset.track)===Math.min(step,2))el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');});inquiry.removeAttribute('data-enter');void inquiry.offsetWidth;if(focus&&entered&&motion())inquiry.setAttribute('data-enter','');if(step===2)renderChips();updateArt(step===1);if(focus){const title=q(`[data-step="${step}"] .pp-ph-step-title`);title.focus({preventScroll:true});const rect=title.getBoundingClientRect();if(rect.bottom>innerHeight||rect.top<0)title.scrollIntoView({block:'nearest',behavior:'instant'});}}function renderServices(){qa('[data-service]').forEach(el=>el.setAttribute('aria-pressed',String(chosen.has(el.dataset.service))));const f=q('#pp-ph-selection-feedback');f.toggleAttribute('data-selected',!!chosen.size);const latest=activeService();f.textContent=chosen.has('Not sure yet')?'Not sure yet · Explore the full process.':chosen.size?`${chosen.size} service${chosen.size>1?'s':''} selected · ${latest} highlighted in illustration.`:'No services selected · You can still continue.';updateArt();}function renderChips(){const box=q('#pp-ph-chips');box.replaceChildren();for(const item of chosen){const chip=document.createElement('span');chip.className='pp-ph-chip';chip.textContent=item;box.append(chip);}box.hidden=!chosen.size;}function validate(){let first=null;for(const id of ['brief','name','email']){const el=q('#pp-ph-'+id);const ok=!!el.value.trim()&&el.checkValidity();el.setAttribute('aria-invalid',String(!ok));q('#pp-ph-'+id+'-error').hidden=ok;if(!ok&&!first)first=el;}if(first){first.focus();return false;}return true;}function summary(){const entries=[['Services',[...chosen].join(', ')],['Project stage',form.elements.stage.value],['Project brief',form.elements.brief.value.trim()],['Name',form.elements.name.value.trim()],['Company',form.elements.company.value.trim()],['Email',form.elements.email.value.trim()],['Phone',form.elements.phone.value.trim()],['Timeline',form.elements.timeline.value]];const box=q('#pp-ph-summary');box.replaceChildren();for(const [label,value] of entries){const row=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value||'Not specified';row.append(dt,dd);box.append(row);}
+  const contact=q('#pp-ph-send').getAttribute('data-contact');
+  const body=entries.map(([label,value])=>`${label}: ${value||'Not specified'}`).join('\r\n\r\n');
+  q('#pp-ph-send').href=contact+(contact.includes('?')?'&':'?')+'subject='+encodeURIComponent('Project inquiry')+'&body='+encodeURIComponent(body);
+}q('#pp-ph-continue').addEventListener('click',()=>setStep(2));q('#pp-ph-back').addEventListener('click',()=>setStep(1));q('#pp-ph-edit').addEventListener('click',()=>setStep(2));qa('[data-service]').forEach(el=>el.addEventListener('click',()=>{const name=el.dataset.service;if(chosen.has(name))chosen.delete(name);else if(name==='Not sure yet'){chosen.clear();chosen.add(name);}else{chosen.delete('Not sure yet');chosen.add(name);}renderServices();}));form.addEventListener('submit',e=>{e.preventDefault();if(current===2&&validate()){summary();setStep(3);}});for(const id of ['brief','name','email'])q('#pp-ph-'+id).addEventListener('input',()=>{const el=q('#pp-ph-'+id);if(el.value.trim()&&el.checkValidity()){el.removeAttribute('aria-invalid');q('#pp-ph-'+id+'-error').hidden=true;}});q('#pp-ph-view-art').addEventListener('click',()=>{art.focus({preventScroll:true});art.scrollIntoView({block:'nearest',behavior:motion()?'smooth':'instant'});});// Stop whenever either the section or the artwork leaves the viewport.
+function syncVisibility(){if(sectionVisible&&!entered)startEntrance();if(!canRun())stopArt();else if(!art.hasAttribute('data-running')&&!art.hasAttribute('data-pulse'))updateArt();}
+if('IntersectionObserver' in window){
+  if(motion()&&root.getBoundingClientRect().top>=innerHeight)root.setAttribute('data-ph-pending','');
+  new IntersectionObserver(([entry])=>{sectionVisible=entry.isIntersecting&&entry.intersectionRatio>0;syncVisibility();},{threshold:[0,.001]}).observe(root);
+  new IntersectionObserver(([entry])=>{artVisible=entry.isIntersecting&&entry.intersectionRatio>=.12;syncVisibility();},{threshold:[0,.12]}).observe(art);
+}else{finishEntrance();} // Static, usable fallback.
+function syncPreference(){if(!motion()||document.hidden){finishEntrance();stopArt();}else syncVisibility();}
+document.addEventListener('visibilitychange',syncPreference);
+document.addEventListener('pp-motion-change',syncPreference);
+reduced.addEventListener?.('change',syncPreference);
+root.addEventListener('focusin',()=>{if(!entranceComplete){finishEntrance();syncVisibility();}});
+form.hidden=false;q('.pp-ph-steps').hidden=false;root.setAttribute('data-ph-ready','');
+setStep(1,false);q('button[type="submit"]').disabled=false;
+
+}
+if(typeof document!=='undefined')initProjectHandoff();

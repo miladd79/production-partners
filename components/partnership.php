@@ -46,7 +46,7 @@
     </ul>
     <div class="pp-partnership-footer">
       <div><h3 data-kinetic="subtle" data-kinetic-speed="quick">Need one service or coordinated project support?</h3><p data-kinetic="subtle" data-kinetic-speed="quick" data-kinetic-delay="100">Tell us what you need. We'll confirm the right scope for your project together.</p></div>
-      <a class="button pp-partnership-cta" href="<?= e($site['contact']) ?>"><span class="button-label" data-kinetic="subtle" data-kinetic-speed="quick">Discuss your project</span><span class="button-icon" aria-hidden="true"><?= pp_icon('arrow-diagonal', ['size' => '18', 'decorative' => true]) ?></span></a>
+      <a class="button pp-partnership-cta" href="#project-handoff"><span class="button-label" data-kinetic="subtle" data-kinetic-speed="quick">Discuss your project</span><span class="button-icon" aria-hidden="true"><?= pp_icon('arrow-diagonal', ['size' => '18', 'decorative' => true]) ?></span></a>
     </div>
   </div>
 </section>

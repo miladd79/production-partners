@@ -9,7 +9,7 @@
           <span class="bd-title-line" data-kinetic="line-stack" data-kinetic-delay="300">Bring it to life.</span>
         </h2>
         <p class="bd-lead" data-kinetic="subtle">We work behind the scenes, helping design-led teams turn ambitious concepts into reality through specialist printing, fabrication and installation.</p>
-        <a href="<?= e($site['contact']) ?>" class="bd-link bd-story-link">Discuss your project <?= pp_icon('arrow-diagonal', ['size' => '16', 'decorative' => true]) ?></a>
+        <a href="#project-handoff" class="bd-link bd-story-link">Discuss your project <?= pp_icon('arrow-diagonal', ['size' => '16', 'decorative' => true]) ?></a>
       </div>
       <?php require __DIR__ . '/beyond-slider.php'; ?>
     </div>

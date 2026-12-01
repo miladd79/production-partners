@@ -11,7 +11,7 @@
       <a href="#main">Home</a>
       <a href="#selected-work">Our Work</a>
       <a class="nav-external" href="<?= e($site['home']) ?>">Main Website <?= pp_icon('external', ['size' => '14', 'decorative' => true]) ?></a>
-      <a class="button header-cta header-cta--menu" href="<?= e($site['contact']) ?>"><span class="button-label">Let's Talk</span><span class="button-icon" aria-hidden="true"><?= pp_icon('arrow-diagonal', ['size' => '16', 'decorative' => true]) ?></span></a>
+      <a class="button header-cta header-cta--menu" href="#project-handoff"><span class="button-label">Let's Talk</span><span class="button-icon" aria-hidden="true"><?= pp_icon('arrow-diagonal', ['size' => '16', 'decorative' => true]) ?></span></a>
     </nav>
     <div class="header-actions">
       <button type="button" class="theme-toggle" aria-label="Dark mode" aria-pressed="false" title="Switch colour theme" disabled>
@@ -22,7 +22,7 @@
           <path class="theme-star" d="M16 6.3l.75 2.25L19 9.3l-2.25.75L16 12.3l-.75-2.25L13 9.3l2.25-.75Z" fill="currentColor"/>
         </svg>
       </button>
-      <a class="button header-cta header-cta--desktop" href="<?= e($site['contact']) ?>"><span class="button-label">Let's Talk</span><span class="button-icon" aria-hidden="true"><?= pp_icon('arrow-diagonal', ['size' => '16', 'decorative' => true]) ?></span></a>
+      <a class="button header-cta header-cta--desktop" href="#project-handoff"><span class="button-label">Let's Talk</span><span class="button-icon" aria-hidden="true"><?= pp_icon('arrow-diagonal', ['size' => '16', 'decorative' => true]) ?></span></a>
     </div>
   </div>
 </header>

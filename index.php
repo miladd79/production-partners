@@ -97,6 +97,7 @@ require __DIR__ . '/components/icons.php';
 <link rel="stylesheet" href="assets/css/brand-logo.css">
 <link rel="stylesheet" href="assets/css/testimonials.css">
 <link rel="stylesheet" href="assets/css/faq.css">
+<link rel="stylesheet" href="assets/css/project-handoff.css">
 <?php if ($debug || $performanceDebug): ?><link rel="stylesheet" href="assets/css/debug.css"><?php endif; ?>
 <link rel="preload" as="image" href="<?= e($hero['url']) ?>"<?= $heroMode === 'video' ? ' media="not all and (max-width: ' . max(1, (int)$heroMediaConfig['video']['mobile_max_width']) . 'px)"' : '' ?>>
 <?php if ($heroMode === 'video' && !empty($heroVideo['mobile_poster'])): ?>
@@ -113,6 +114,7 @@ require __DIR__ . '/components/icons.php';
 <script type="module" src="assets/js/partnership.js"></script>
 <script type="module" src="assets/js/testimonials.js"></script>
 <script type="module" src="assets/js/faq.js"></script>
+<script type="module" src="assets/js/project-handoff.js"></script>
 </head>
 <body data-hero-mode="<?= e($heroMode) ?>">
 <a class="skip-link" href="#main">Skip to content</a>
@@ -126,6 +128,7 @@ require __DIR__ . '/components/icons.php';
 <?php require __DIR__.'/components/how-we-work.php'; ?>
 <?php require __DIR__.'/components/testimonials.php'; ?>
 <?php require __DIR__.'/components/faq.php'; ?>
+<?php require __DIR__.'/components/project-handoff.php'; ?>
 </main>
 <footer class="site-footer"><a href="<?= e($site['home']) ?>"><?= e($site['name']) ?></a><span><?= e($site['location']) ?></span><button type="button" class="motion-preference" id="motion-preference" aria-label="Pause decorative motion" aria-pressed="false" disabled>Pause decorative motion</button></footer>
 <?php require __DIR__.'/components/portfolio-dialog.php'; ?>
