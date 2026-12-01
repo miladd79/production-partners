@@ -2,7 +2,7 @@ import { initKineticText, KINETIC_PRESETS, animateKineticUnit } from './kinetic-
 import { initElementReveal } from './element-reveal.js';
 import { initBeyondSlider } from './beyond-slider.js';
 
-export const WP_COUNT_TIMING = Object.freeze({ duration: 1100, stagger: 140, card: 650, iconAt: 180, icon: 450, numberAt: 280, number: 550, countAt: 330, labelAt: 600, plusAt: 1430, plus: 350 });
+export const WP_COUNT_TIMING = Object.freeze({ duration: 850, stagger: 65, card: 360, iconAt: 45, icon: 300, numberAt: 90, number: 340, countAt: 110, labelAt: 145, plusAt: 960, plus: 240 });
 export function countValue(target, progress) {
   const p = Math.max(0, Math.min(1, progress));
   return Math.round(target * (1 - (1-p)**3));
@@ -71,7 +71,7 @@ export function initMetrics(root) {
       },()=>{});
       animate(icon,[{opacity:0,transform:'translateX(-7px) scale(.8)'},{opacity:1,transform:'none'}],timing.icon,timing.iconAt);
       animate(number,[{opacity:0,transform:'translateY(115%)'},{opacity:1,transform:'none'}],timing.number,timing.numberAt);
-      m.animations.push(animateKineticUnit(label,KINETIC_PRESETS.subtle,'subtle',undefined,delay+timing.labelAt));
+      m.animations.push(animateKineticUnit(label,{...KINETIC_PRESETS.subtle,duration:280},'subtle',undefined,delay+timing.labelAt));
       animate(m.plus,[{opacity:0,transform:'translateX(-4px) scale(.6)'},{opacity:1,transform:'scale(1.12)',offset:.65},{opacity:1,transform:'none'}],timing.plus,timing.plusAt);
       m.card.dataset.countState='running';
     } catch {finish(m);}
@@ -84,10 +84,10 @@ export function initMetrics(root) {
       const e=entries.find(e=>e.target===m.card);
       if (!e || m.state==='done') continue;
       if (!e.isIntersecting || e.intersectionRatio===0) {if(m.state==='running') finish(m);continue;}
-      if (e.intersectionRatio>=.55 && m.state==='pending') start(m,now,order++*timing.stagger);
+      if (e.intersectionRatio>=.08 && m.state==='pending') start(m,now,order++*timing.stagger);
     }
     if (!raf && metrics.some(m=>m.state==='running')) raf=requestAnimationFrame(tick);
-  },{threshold:[0,.55]});
+  },{threshold:[0,.08]});
   for (const m of metrics) {
     const r=m.card.getBoundingClientRect();
     // Never hide content already painted during late init/deep linking.

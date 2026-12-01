@@ -1,14 +1,14 @@
 // Structural entrances are independent from the kinetic text timeline.
-export const ELEMENT_TRIGGER_FRACTION = 0.85;
+export const ELEMENT_TRIGGER_FRACTION = 0.99;
 export function elementBottomInset(height) {
   return Math.max(0, Math.round(height * (1 - ELEMENT_TRIGGER_FRACTION)));
 }
 export const ELEMENT_PRESETS = Object.freeze({
-  line: {from:{opacity:0,transform:'scaleX(0)'},to:{opacity:1,transform:'scaleX(1)'},duration:520},
-  glass:{from:{opacity:0,transform:'translateY(14px)'},to:{opacity:1,transform:'translateY(0)'},duration:680},
-  image:{from:{opacity:0,clipPath:'inset(12% 0 0 0)',transform:'scale(1.025)'},to:{opacity:1,clipPath:'inset(0 0 0 0)',transform:'scale(1)'},duration:950},
-  panel:{from:{opacity:0},to:{opacity:1},duration:540},
-  logo:{from:{opacity:0},to:{opacity:1},duration:480},
+  line: {from:{opacity:0,transform:'scaleX(0)'},to:{opacity:1,transform:'scaleX(1)'},duration:380},
+  glass:{from:{opacity:0,transform:'translateY(14px)'},to:{opacity:1,transform:'translateY(0)'},duration:440},
+  image:{from:{opacity:0,clipPath:'inset(12% 0 0 0)',transform:'scale(1.025)'},to:{opacity:1,clipPath:'inset(0 0 0 0)',transform:'scale(1)'},duration:620},
+  panel:{from:{opacity:0},to:{opacity:1},duration:360},
+  logo:{from:{opacity:0},to:{opacity:1},duration:360},
 });
 export function initElementReveal(root = document) {
   if (!('IntersectionObserver' in window) || !Element.prototype.animate) return;
@@ -42,7 +42,7 @@ export function initElementReveal(root = document) {
     trigger.unobserve(el);
     try {
       const {from,to} = state.preset;
-      const duration = el.dataset.elementReveal==='panel' && el.dataset.revealSpeed==='quick' ? 320 : state.preset.duration;
+      const duration = el.dataset.elementReveal==='panel' && el.dataset.revealSpeed==='quick' ? 240 : state.preset.duration;
       state.animation = state.visual.animate([from,to], {duration,easing:'cubic-bezier(.22,1,.36,1)',fill:'both'});
       el.dataset.revealState = 'active'; exit.observe(el);
       state.animation.finished.then(() => finish(el), () => finish(el));
@@ -50,7 +50,7 @@ export function initElementReveal(root = document) {
   }
   const exit = new IntersectionObserver(entries => {
     for (const e of entries) if (!e.isIntersecting && states.get(e.target)?.animation) finish(e.target);
-  });
+  }, {rootMargin:'20px 0px',threshold:0});
   function rebuild() {
     trigger?.disconnect();
     const observer = new IntersectionObserver(entries => {

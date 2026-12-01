@@ -14,10 +14,19 @@ export function kineticOrder(index, count, mode, edge = 'left') {
   if (mode === 'edge-stagger' && edge === 'right') return count - 1 - index;
   return index;
 }
-// Delay the reveal until the element enters the upper 70% of the viewport.
-export const KINETIC_TRIGGER_FRACTION = 0.70;
-// Only opt-in compact labels enter the activation band earlier.
-export const KINETIC_EARLY_FRACTION = 0.84;
+// Start ordinary copy just inside the viewport; early labels start at its edge.
+export const KINETIC_TRIGGER_FRACTION = 0.96;
+export const KINETIC_EARLY_FRACTION = 1.0;
+// Bound copy latency without changing the exported presets used by other timelines.
+export function kineticRevealTiming(mode, speed, delay) {
+  const standard=KINETIC_PRESETS[mode];
+  return {...standard,duration:Math.min(standard.duration,speed==='quick'?280:420),
+    stagger:Math.min(standard.stagger,mode==='line-stack'?70:32),
+    delay:Math.max(0,Math.min(100,Number(delay)||0))};
+}
+export function kineticUnitDelay(preset, order) {
+  return preset.delay+Math.min(140,order*preset.stagger);
+}
 function bottomInset(height, fraction) {
   return Math.max(0, Math.round(height * (1 - fraction)));
 }
@@ -110,12 +119,9 @@ export function initKineticText(root = document) {
     observerFor(el).unobserve(el); exitObserver.observe(el);
     try {
       const mode=el.dataset.kinetic, edge=el.dataset.kineticEdge;
-      // Opt-in only: compact capability copy needs the same motion with a shorter dwell.
-      const standard=KINETIC_PRESETS[mode];
-      const preset=mode==='subtle' && el.dataset.kineticSpeed==='quick' ? {...standard,duration:300} : standard;
-      const baseDelay=Math.max(0,Math.min(400,Number(el.dataset.kineticDelay)||0));
+      const preset=kineticRevealTiming(mode,el.dataset.kineticSpeed,el.dataset.kineticDelay);
       const animate = (node, i, count) => {
-        const delay=baseDelay+kineticOrder(i,count,mode,edge)*preset.stagger;
+        const delay=kineticUnitDelay(preset,kineticOrder(i,count,mode,edge));
         const anim=animateKineticUnit(node,preset,mode,edge,delay);
         state.animations.push(anim);
       };
@@ -141,7 +147,8 @@ export function initKineticText(root = document) {
     for (const entry of entries) {
       if (!entry.isIntersecting && states.get(entry.target)?.started) finish(entry.target);
     }
-  },{threshold:0});
+  // Allow the small reveal translation at the viewport edge to finish normally.
+  },{rootMargin:'16px 0px',threshold:0});
   let triggerObserver, earlyObserver;
   const observerFor = el => el.dataset.kineticPriority === 'early' ? earlyObserver : triggerObserver;
   function rebuildTrigger() {

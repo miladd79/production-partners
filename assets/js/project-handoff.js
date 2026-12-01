@@ -32,7 +32,7 @@ function startEntrance(){
     [q('.pp-ph-art-frame > svg'),350,550,10],[q('.pp-ph-art figcaption'),500,420,7],[q('.pp-ph-art-context'),570,420,8]
   ];
   try{
-    animations=targets.filter(([el])=>el&&!el.hidden).map(([el,delay,duration,distance])=>animateKineticUnit(el,{duration,distance},'simple',undefined,delay));
+    animations=targets.filter(([el])=>el&&!el.hidden).map(([el,delay,duration,distance])=>animateKineticUnit(el,{duration:Math.min(duration,400),distance:Math.min(distance,12)},'simple',undefined,Math.round(delay*.38)));
     Promise.allSettled(animations.map(a=>a.finished)).then(()=>{if(!entranceComplete){finishEntrance();updateArt();}});
   }catch{finishEntrance();updateArt();}
 }

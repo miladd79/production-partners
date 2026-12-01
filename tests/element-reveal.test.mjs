@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { ELEMENT_TRIGGER_FRACTION, elementBottomInset, ELEMENT_PRESETS } from '../assets/js/element-reveal.js';
 import { KINETIC_TRIGGER_FRACTION } from '../assets/js/kinetic-text.js';
 test('elements enter before text, with height-relative pixel insets', () => {
-  assert.equal(ELEMENT_TRIGGER_FRACTION, .85);
+  assert.equal(ELEMENT_TRIGGER_FRACTION, .99);
   assert.ok(ELEMENT_TRIGGER_FRACTION > KINETIC_TRIGGER_FRACTION);
-  assert.deepEqual([900,705,1024,844,640].map(elementBottomInset), [135,106,154,127,96]);
+  assert.deepEqual([900,705,1024,844,640].map(elementBottomInset), [9,7,10,8,6]);
 });
 test('panel and logo have opacity-only motion; glass and line have bounded transforms', () => {
   assert.deepEqual(ELEMENT_PRESETS.panel.from,{opacity:0});

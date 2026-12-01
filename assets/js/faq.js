@@ -20,7 +20,7 @@ export function initFaq(root){
   function syncMotion(){root.toggleAttribute('data-in-view',visible&&motion());if(!motion()){root.removeAttribute('data-faq-questions-enter');root.removeAttribute('data-faq-categories-enter');clearTimeout(questionTimer);clearTimeout(categoryTimer);}}
   root.setAttribute('data-faq-ready','');sync();initKineticText(root);
   if(typeof IntersectionObserver==='function'){
-    const once=new IntersectionObserver(entries=>{for(const e of entries){if(!e.isIntersecting)continue;if(e.target===board&&!questionsSeen){questionsSeen=true;entrance('data-faq-questions-enter');}if(e.target===rail&&!categoriesSeen){categoriesSeen=true;entrance('data-faq-categories-enter');}once.unobserve(e.target);}},{threshold:0.1});once.observe(board);once.observe(rail);
+    const once=new IntersectionObserver(entries=>{for(const e of entries){if(!e.isIntersecting)continue;if(e.target===board&&!questionsSeen){questionsSeen=true;entrance('data-faq-questions-enter');}if(e.target===rail&&!categoriesSeen){categoriesSeen=true;entrance('data-faq-categories-enter');}once.unobserve(e.target);}},{threshold:0.02});once.observe(board);once.observe(rail);
     new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;syncMotion();},{threshold:0}).observe(root);
   }else{questionsSeen=true;}
   document.addEventListener('pp-motion-change',syncMotion);document.addEventListener('visibilitychange',syncMotion);reduce.addEventListener?.('change',syncMotion);

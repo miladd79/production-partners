@@ -6,7 +6,7 @@ test('metric easing is bounded, monotonic and reaches approved values',()=>{
     assert.equal(countValue(n,-1),0); assert.equal(countValue(n,1),n); assert.equal(countValue(n,2),n);
     let last=0;for(let i=0;i<=100;i++){const v=countValue(n,i/100);assert.ok(v>=last&&v<=n);last=v;}
   }
-  assert.equal(WP_COUNT_TIMING.duration,1100); assert.equal(WP_COUNT_TIMING.stagger,140);
+  assert.equal(WP_COUNT_TIMING.duration,850); assert.equal(WP_COUNT_TIMING.stagger,65);
 });
 test('manual tab keyboard navigation follows vertical desktop orientation',()=>{
   assert.equal(nextTab(0,'ArrowUp',3),2);assert.equal(nextTab(2,'ArrowDown',3),0);
@@ -25,5 +25,5 @@ test('precision assembly sequencing completes before idle and plus follows count
   const t=WP_COUNT_TIMING;
   assert.ok(t.iconAt<t.numberAt && t.numberAt<t.countAt && t.countAt<t.labelAt);
   assert.ok(t.plusAt>=t.countAt+t.duration);
-  assert.equal(t.plusAt+t.plus+3*t.stagger,2200);
+  assert.equal(t.plusAt+t.plus+3*t.stagger,1395);
 });

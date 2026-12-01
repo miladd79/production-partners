@@ -38,3 +38,12 @@ test('footer entrance and native navigation fallback',()=>{
   for(const id of ['selected-work','beyond-design','why-partner','how-we-work','white-label-partnership','testimonials','faq','project-handoff']) assert.ok(markup.includes('href="#'+id+'"'));
   assert.doesNotMatch(js,/ft-context|ft-replay|preview-top/);
 });
+
+test('minimal footer trace has no distorted SVG nodes and loops only in view',()=>{
+  assert.match(markup,/<span aria-hidden="true" class="pp-ft-trace"><\/span>/);
+  assert.doesNotMatch(markup,/pp-ft-nodes|pp-ft-trace-line/);
+  assert.match(css,/\.pp-ft-trace\{[^}]*height:1px/);
+  assert.match(css,/data-ft-trace-active[^{}]*\{animation:pp-ft-trace-sweep 6s ease-in-out infinite/);
+  assert.match(js,/traceVisible && motion\(\) && !document.hidden/);
+  assert.match(js,/observe\(trace\)/);
+});

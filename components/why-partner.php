@@ -15,7 +15,7 @@ $whyServices = [
 <section class="wp" id="why-partner" aria-labelledby="wp-title">
   <div class="wp-shell">
     <div class="wp-intro">
-      <p class="wp-eyebrow" data-kinetic="subtle"><span class="wp-dot" aria-hidden="true"></span>Why partner with us</p>
+      <p class="wp-eyebrow" data-kinetic="simple" data-kinetic-priority="early" data-kinetic-speed="quick"><span class="wp-dot" aria-hidden="true"></span>Why partner with us</p>
       <h2 id="wp-title" class="wp-title">
         <span data-kinetic="line-stack">The capability</span>
         <span data-kinetic="line-stack" data-kinetic-delay="130">behind creativity.</span>
@@ -57,7 +57,7 @@ $whyServices = [
     </dl>
     <div class="wp-capabilities">
       <div class="wp-menu" data-element-reveal="panel" data-reveal-speed="quick">
-        <h3 class="wp-eyebrow" id="wp-services-title" data-kinetic="subtle" data-kinetic-priority="early" data-kinetic-speed="quick"><span class="wp-dot" aria-hidden="true"></span>Our capabilities</h3>
+        <h3 class="wp-eyebrow" id="wp-services-title" data-kinetic="simple" data-kinetic-priority="early" data-kinetic-speed="quick"><span class="wp-dot" aria-hidden="true"></span>Our capabilities</h3>
         <div class="wp-tabs" aria-labelledby="wp-services-title">
           <?php foreach ($whyServices as $service): $key = $service['id']; ?>
           <button type="button" class="wp-tab" id="wp-tab-<?= e($key) ?>" data-wp-tab="<?= e($key) ?>" aria-controls="wp-panel-<?= e($key) ?>" disabled>

@@ -58,8 +58,8 @@
 /* Phase 08.3 — staggered copy entrance for the visible review cards. */
 @media(prefers-reduced-motion:no-preference){
  :root:not([data-motion=off]) .pp-ts:is([data-ts-cards-enter],[data-ts-change]) .pp-ts-card[data-ts-visible] [data-ts-text]{
-  animation:pp-ts-copy-enter .38s cubic-bezier(.22,1,.36,1) both;
-  animation-delay:var(--ts-text-delay,0ms);
+  animation:pp-ts-copy-enter .3s cubic-bezier(.22,1,.36,1) both;
+  animation-delay:min(var(--ts-text-delay,0ms),75ms);
  }
 }
 @keyframes pp-ts-copy-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}

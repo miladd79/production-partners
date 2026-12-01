@@ -9,10 +9,11 @@ export function initFooter(footer = document.querySelector('.pp-ft')) {
   const root = document.documentElement;
   const logo = footer.querySelector('.pp-ft-logo');
   const top = footer.querySelector('.pp-ft-top');
+  const trace = footer.querySelector('.pp-ft-trace');
   if (!logo || !top) return;
   footer.dataset.ftReady = 'true';
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  let seen = false, timer = 0, raf = 0, logoVisible = false;
+  let seen = false, timer = 0, raf = 0, logoVisible = false, traceVisible = false;
   const motion = () => root.dataset.motion !== 'off' && !reduce.matches;
   function settle() {
     clearTimeout(timer);
@@ -22,11 +23,12 @@ export function initFooter(footer = document.querySelector('.pp-ft')) {
     if (seen || !motion() || document.hidden) return;
     seen = true;
     footer.setAttribute('data-ft-entering', '');
-    timer = setTimeout(settle, 1550);
+    timer = setTimeout(settle, 700);
   }
   function syncMotion() {
     if (!motion() || document.hidden) settle();
     footer.toggleAttribute('data-ft-logo-active', logoVisible && motion() && !document.hidden);
+    footer.toggleAttribute('data-ft-trace-active', traceVisible && motion() && !document.hidden);
   }
   function progress() {
     raf = 0;
@@ -43,6 +45,10 @@ export function initFooter(footer = document.querySelector('.pp-ft')) {
       logoVisible = entries[0].isIntersecting && entries[0].intersectionRatio >= .15;
       syncMotion();
     }, {threshold:[0,.15]}).observe(logo);
+    if (trace) new IntersectionObserver(([entry]) => {
+      traceVisible = entry.isIntersecting && entry.intersectionRatio > 0;
+      syncMotion();
+    }, {threshold:[0,.01]}).observe(trace);
   }
   document.addEventListener('pp-motion-change', syncMotion);
   reduce.addEventListener?.('change', syncMotion);

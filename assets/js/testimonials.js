@@ -111,11 +111,11 @@ export function initTestimonials(root) {
     }
   };
   if(typeof IntersectionObserver==='function'){
-    new IntersectionObserver(entries=>{inView=entries[0].isIntersecting&&entries[0].intersectionRatio>=.35;if(inView){const first=!seen;enter();scheduleSparkle(first?2200:4400);}else{if(seen)finishScore();stopSparkle();}},{threshold:[0,.35]}).observe(rating);
+    new IntersectionObserver(entries=>{inView=entries[0].isIntersecting&&entries[0].intersectionRatio>=.08;if(inView){const first=!seen;enter();scheduleSparkle(first?2200:4400);}else{if(seen)finishScore();stopSparkle();}},{threshold:[0,.08]}).observe(rating);
     const cardsObserver=new IntersectionObserver(entries=>{
-      cardsInView=entries[0].isIntersecting&&entries[0].intersectionRatio>=.2;
+      cardsInView=entries[0].isIntersecting&&entries[0].intersectionRatio>=.03;
       if(cardsInView)syncCardEntrance();
-    },{threshold:[0,.2]});
+    },{threshold:[0,.03]});
     // Observe the first visible card, not the full (taller on mobile) pagination grid.
     cardsObserver.observe(cards[0]);
   }

@@ -2,8 +2,8 @@
   <div class="pp-partnership-panel">
     <div class="pp-partnership-top">
       <div class="pp-partnership-copy">
-        <p class="pp-partnership-kicker" data-kinetic="subtle" data-kinetic-priority="early" data-kinetic-speed="quick"><span aria-hidden="true"></span>White-label partnership</p>
-        <h2 id="pp-partnership-title" data-kinetic="line-stack" data-kinetic-priority="early"><span>Your creative direction.</span><span>Our production expertise.</span></h2>
+        <p class="pp-partnership-kicker" data-kinetic="simple" data-kinetic-priority="early" data-kinetic-speed="quick"><span aria-hidden="true"></span>White-label partnership</p>
+        <h2 id="pp-partnership-title"><span data-kinetic="line-stack" data-kinetic-priority="early" data-kinetic-speed="quick">Your creative direction.</span><span data-kinetic="line-stack" data-kinetic-priority="early" data-kinetic-speed="quick" data-kinetic-delay="60">Our production expertise.</span></h2>
         <p class="pp-partnership-lead" data-kinetic="subtle" data-kinetic-priority="early" data-kinetic-speed="quick" data-kinetic-delay="100">Give your studio the production support it needs without losing focus on design. We work behind the scenes with your team, respecting your creative direction and agreed project requirements.</p>
       </div>
       <figure class="pp-partnership-diagram" aria-label="Your team and I as Idea combine creative direction and production expertise around one shared project">

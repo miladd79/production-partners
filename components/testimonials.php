@@ -14,8 +14,8 @@ $tsArrow = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-wi
 <section class="pp-ts" id="testimonials" aria-labelledby="pp-ts-title" data-ts>
   <div class="pp-ts-shell">
     <header class="pp-ts-intro">
-      <p class="pp-ts-eyebrow" data-kinetic="subtle" data-kinetic-priority="early" data-kinetic-speed="quick"><span aria-hidden="true"></span>Testimonials</p>
-      <h2 id="pp-ts-title" data-kinetic="line-stack" data-kinetic-priority="early">Trust, <span>earned.</span></h2>
+      <p class="pp-ts-eyebrow" data-kinetic="simple" data-kinetic-priority="early" data-kinetic-speed="quick"><span aria-hidden="true"></span>Testimonials</p>
+      <h2 id="pp-ts-title" data-kinetic="simple" data-kinetic-priority="early" data-kinetic-speed="quick">Trust, <span>earned.</span></h2>
       <div class="pp-ts-intro-copy"><p class="pp-ts-lead" data-kinetic="subtle" data-kinetic-priority="early" data-kinetic-speed="quick" data-kinetic-delay="90">Real feedback from the people who trusted us with their design, print and signage projects.</p></div>
       <div class="pp-ts-desktop-nav" data-ts-desktop-nav>
         <nav class="pp-ts-nav" aria-label="Browse testimonials" hidden data-ts-nav>

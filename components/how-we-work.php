@@ -9,7 +9,7 @@ $hwwSteps = [
 <section class="hww" id="how-we-work" aria-labelledby="hww-title">
   <div class="hww-shell">
     <header class="hww-intro">
-      <p class="hww-eyebrow" data-kinetic="subtle" data-kinetic-priority="early" data-kinetic-speed="quick"><span aria-hidden="true"></span>How we work</p>
+      <p class="hww-eyebrow" data-kinetic="simple" data-kinetic-priority="early" data-kinetic-speed="quick"><span aria-hidden="true"></span>How we work</p>
       <h2 id="hww-title" class="hww-title"><span data-kinetic="line-stack" data-kinetic-priority="early" data-kinetic-speed="quick">From concept.</span><span data-kinetic="line-stack" data-kinetic-priority="early" data-kinetic-speed="quick">To completion.</span></h2>
       <p class="hww-lead" data-kinetic="subtle" data-kinetic-priority="early" data-kinetic-speed="quick">A clear, collaborative production process that brings your creative vision to life, from the first details to the finished space.</p>
     </header>
@@ -17,7 +17,7 @@ $hwwSteps = [
       <?php foreach ($hwwSteps as $i => [$key, $title, $copy, $alt, $duration]): $n = $i + 1; ?>
       <li class="hww-step" data-hww-step="<?= $i ?>" style="--hww-stage-duration:<?= (int)$duration ?>ms">
         <div class="hww-art">
-          <span class="hww-stage-id" aria-hidden="true" data-kinetic="subtle" data-kinetic-priority="early" data-kinetic-speed="quick">A<?= $n ?></span>
+          <span class="hww-stage-id" aria-hidden="true" data-kinetic="simple" data-kinetic-priority="early" data-kinetic-speed="quick">A<?= $n ?></span>
           <div class="hww-visual">
             <img class="hww-image" src="assets/media/how-we-work/a<?= $n ?>-<?= e($key) ?>.webp" width="960" height="720" loading="lazy" decoding="async" alt="<?= e($alt) ?>">
             <?php if ($key === 'align'): ?>
@@ -103,8 +103,8 @@ $hwwSteps = [
           <div class="hww-rail" aria-hidden="true"><span></span></div>
         </div>
         <div class="hww-copy">
-          <h3 data-kinetic="subtle" data-kinetic-priority="early" data-kinetic-speed="quick"><span class="hww-number" aria-hidden="true"><?= str_pad((string)$n,2,'0',STR_PAD_LEFT) ?></span><?= e($title) ?></h3>
-          <p data-kinetic="subtle" data-kinetic-speed="quick" data-kinetic-delay="100"><?= e($copy) ?></p>
+          <h3 data-kinetic="simple" data-kinetic-priority="early" data-kinetic-speed="quick"><span class="hww-number" aria-hidden="true"><?= str_pad((string)$n,2,'0',STR_PAD_LEFT) ?></span><?= e($title) ?></h3>
+          <p data-kinetic="simple" data-kinetic-priority="early" data-kinetic-speed="quick" data-kinetic-delay="35"><?= e($copy) ?></p>
         </div>
       </li>
       <?php endforeach; ?>
