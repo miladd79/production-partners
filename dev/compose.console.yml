@@ -1,0 +1,16 @@
+# Optional local database preparation for Phase 13.2. Phase 13.1 does not connect.
+services:
+  db:
+    image: mariadb:11.4
+    restart: 'no'
+    environment:
+      MARIADB_DATABASE: production_partners
+      MARIADB_USER: pp_app
+      MARIADB_PASSWORD: ${PP_DB_PASSWORD:?Set PP_DB_PASSWORD in the external local environment file}
+      MARIADB_ROOT_PASSWORD: ${PP_DB_ROOT_PASSWORD:?Set PP_DB_ROOT_PASSWORD in the external local environment file}
+    ports:
+      - '127.0.0.1:3307:3306'
+    volumes:
+      - console_db:/var/lib/mysql
+volumes:
+  console_db:
