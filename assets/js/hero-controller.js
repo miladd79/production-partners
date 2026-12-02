@@ -3,7 +3,7 @@ import { HERO_MOTION, mapStops, tallPanelRects, horizontalPanelRects, HERO_ROWS_
 import { HeroVideoController, readHeroMediaConfig, captureVideoFrame } from './hero-media.js';
 import { panelSourceRect, rowPosterPlacement, focalFromPair } from './hero-media-geometry.js';
 import { HeroLivePanels } from './hero-live-panels.js';
-import { HeroStageScroll } from './hero-stage-scroll.js';
+import { HeroStageScroll } from './hero-stage-scroll.js?v=13.7.2';
 
 /** Layout CSS-px thresholds — validated against laptop/zoom viewports. */
 export const FULL_MOTION_HEIGHT = 720;
@@ -110,12 +110,6 @@ export class HeroController {
     });
     document.addEventListener('pp-motion-change', this.request);
     document.addEventListener('pp-portfolio-change', this.request);
-    document.addEventListener('click', (e) => {
-      const a = e.target.closest('a[href="#selected-work"]');
-      if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
-      this.goToWork();
-    });
 
     // The overlay can cover a still-sticky card. Keyboard focus must never
     // remain behind that opaque surface; reveal the gallery when needed.

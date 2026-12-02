@@ -58,4 +58,8 @@ check(rejects(array_replace($anchored,['ax'=>10001])),'anchor coordinate bounds'
 check(rejects(array_replace($anchored,['anchor'=>'input[name=email]'])),'arbitrary selector not accepted');
 $anchoredHero=array_replace($hero,['anchor'=>'hero-explore','ax'=>1000,'ay'=>9000]);
 check(pp_analytics_event($anchoredHero)['anchor']==='hero-explore','nonspatial hero control anchor allowed');
+foreach(['capabilities','partnership','process'] as $name){
+    $nav=array_replace($header,['element'=>'header-'.$name,'anchor'=>'header-'.$name.'-link','ax'=>5000,'ay'=>5000]);
+    check(pp_analytics_event($nav)['anchor']==='header-'.$name.'-link','new header navigation accepted: '.$name);
+}
 echo "$n checks passed.\n";

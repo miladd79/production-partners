@@ -150,6 +150,9 @@
    if(t.closest('.header-cta'))return 'header-contact';
    if(t.closest('a[href="#main"]'))return 'header-home';
    if(t.closest('a[href="#selected-work"]'))return 'header-work';
+   if(t.closest('a[href="#why-partner"]'))return 'header-capabilities';
+   if(t.closest('a[href="#white-label-partnership"]'))return 'header-partnership';
+   if(t.closest('a[href="#how-we-work"]'))return 'header-process';
    if(t.closest('.nav-external'))return 'header-website';
   }
   if(el.id==='hero-intro'){

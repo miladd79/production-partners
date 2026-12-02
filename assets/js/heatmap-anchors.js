@@ -7,6 +7,9 @@
     "header-menu-button": ".menu-toggle",
     "header-home-link": "#site-nav a[href=\"#main\"]",
     "header-work-link": "#site-nav a[href=\"#selected-work\"]",
+    "header-capabilities-link": "#site-nav a[href=\"#why-partner\"]",
+    "header-partnership-link": "#site-nav a[href=\"#white-label-partnership\"]",
+    "header-process-link": "#site-nav a[href=\"#how-we-work\"]",
     "header-main-site": ".nav-external",
     "header-contact-desktop": ".header-cta--desktop",
     "header-contact-menu": ".header-cta--menu"

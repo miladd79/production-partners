@@ -93,7 +93,7 @@ require __DIR__ . '/components/icons.php';
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/SpaceGrotesk-Variable.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/Manrope-Variable.woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/fonts.css">
-<link rel="stylesheet" href="assets/css/main.css">
+<link rel="stylesheet" href="assets/css/main.css?v=13.7.2">
 <link rel="stylesheet" href="assets/css/beyond-design.css">
 <link rel="stylesheet" href="assets/css/kinetic-text.css">
 <link rel="stylesheet" href="assets/css/design-tokens.css">
@@ -106,7 +106,7 @@ require __DIR__ . '/components/icons.php';
 <link rel="stylesheet" href="assets/css/brand-logo.css">
 <link rel="stylesheet" href="assets/css/testimonials.css">
 <link rel="stylesheet" href="assets/css/faq.css">
-<link rel="stylesheet" href="assets/css/project-handoff.css?v=13.3.2">
+<link rel="stylesheet" href="assets/css/project-handoff.css?v=13.7.2">
 <link rel="stylesheet" href="assets/css/footer.css">
 <link rel="stylesheet" href="assets/css/analytics-privacy.css?v=13.4.2">
 <?php if ($debug || $performanceDebug): ?><link rel="stylesheet" href="assets/css/debug.css"><?php endif; ?>
@@ -118,17 +118,17 @@ require __DIR__ . '/components/icons.php';
 <script id="boot-scroll"><?php readfile(__DIR__ . '/assets/js/boot-scroll.js'); ?></script>
 <?php if ($debug && !$performanceDebug): ?><script src="assets/js/debug-boot.js"></script><?php endif; ?>
 <script type="module" src="assets/js/theme.js?v=13.5.4"></script>
-<script type="module" src="assets/js/main.js?v=13.5.4"></script>
+<script type="module" src="assets/js/main.js?v=13.7.2"></script>
 <script type="module" src="assets/js/beyond-design.js"></script>
 <script type="module" src="assets/js/why-partner.js"></script>
 <script type="module" src="assets/js/how-we-work.js"></script>
 <script type="module" src="assets/js/partnership.js"></script>
 <script type="module" src="assets/js/testimonials.js"></script>
 <script type="module" src="assets/js/faq.js"></script>
-<script type="module" src="assets/js/project-handoff.js?v=13.7"></script>
+<script type="module" src="assets/js/project-handoff.js?v=13.7.2"></script>
 <script type="module" src="assets/js/footer.js"></script>
-<script defer src="assets/js/heatmap-anchors.js?v=13.5.4"></script>
-<?php if($heatmapPreview): ?><link rel="stylesheet" href="/partner-console/heatmap-preview.css?v=13.5.5"><script defer src="/partner-console/heatmap-preview.js?v=13.5.6"></script><?php else: ?><script defer src="assets/js/analytics.js?v=13.7"></script><?php endif; ?>
+<script defer src="assets/js/heatmap-anchors.js?v=13.7.2"></script>
+<?php if($heatmapPreview): ?><link rel="stylesheet" href="/partner-console/heatmap-preview.css?v=13.5.5"><script defer src="/partner-console/heatmap-preview.js?v=13.7.2"></script><?php else: ?><script defer src="assets/js/analytics.js?v=13.7.2"></script><?php endif; ?>
 </head>
 <body id="page-top" data-hero-mode="<?= e($heroMode) ?>">
 <a class="skip-link" href="#main">Skip to content</a>

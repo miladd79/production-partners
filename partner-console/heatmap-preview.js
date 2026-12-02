@@ -24,6 +24,8 @@
  function node(name,attrs={}){const n=document.createElementNS(NS,name);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;}
  function pointFor(p,r){
   const api=window.PPHeatmapAnchors;
+  // Retired navigation items have no equivalent location in the new header.
+  if(['header-home','header-website'].includes(p.target_id)||['header-home-link','header-main-site'].includes(p.anchor))return null;
   const valid=v=>v!==null&&v!==undefined&&Number.isFinite(Number(v))&&Number(v)>=0&&Number(v)<=1;
   const position=(el,x,y,kind)=>{const a=el.getBoundingClientRect();return {x:a.left-r.left+a.width*x,y:a.top-r.top+a.height*y,kind};};
   // A stable target survives responsive reflow more reliably than a matching outer box.
@@ -38,7 +40,7 @@
   const control={
    'hero-project-cta':['hero-cta'],'hero-explore-work':['hero-explore'],'hero-scroll-explore':['hero-scroll'],'hero-video-toggle':['hero-video'],
    'work-card-1':['work-project-1'],'work-card-2':['work-project-2'],'work-card-3':['work-project-3'],'work-card-4':['work-project-4'],'work-card-5':['work-project-5'],
-   'header-menu':['header-menu-button'],'header-theme':['header-toggle'],'header-brand':['header-logo'],'header-contact':['header-contact-desktop','header-contact-menu'],'header-home':['header-home-link'],'header-work':['header-work-link'],'header-website':['header-main-site'],
+   'header-menu':['header-menu-button'],'header-theme':['header-toggle'],'header-brand':['header-logo'],'header-contact':['header-contact-desktop','header-contact-menu'],'header-home':['header-home-link'],'header-work':['header-work-link'],'header-capabilities':['header-capabilities-link'],'header-partnership':['header-partnership-link'],'header-process':['header-process-link'],'header-website':['header-main-site'],
    'inquiry-continue':['ph-next'],'inquiry-back':['ph-back'],'inquiry-edit':['ph-edit'],'inquiry-send':['ph-send'],'inquiry-review':['ph-review'],'inquiry-received':['ph-receipt']
   }[p.target_id]||[];
   const found=control.map(id=>api?.locate(target,id)).filter(Boolean);

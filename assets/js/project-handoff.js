@@ -11,6 +11,14 @@ const receiptDialog=q('#pp-ph-success-dialog'),receiptButton=q('#pp-ph-view-rece
 let receiptReference='',outsideDown=false;
 let current=1,chosen=new Set(),artVisible=false,sectionVisible=false,entered=false,entranceComplete=false,cycleTimer=0,animations=[];
 const motion=()=>html.dataset.motion!=='off'&&!reduced.matches;
+for(const button of qa('[data-clear-select]')){
+  const select=form.elements.namedItem(button.dataset.clearSelect);
+  if(!select)continue;
+  const sync=()=>{button.hidden=!select.value;select.classList.toggle('is-placeholder',!select.value);};
+  select.addEventListener('change',sync);
+  button.addEventListener('click',()=>{select.selectedIndex=0;sync();select.focus({preventScroll:true});select.dispatchEvent(new Event('change',{bubbles:true}));});
+  form.addEventListener('reset',()=>queueMicrotask(sync));sync();
+}
 const canRun=()=>entered&&entranceComplete&&sectionVisible&&artVisible&&!document.hidden&&motion()&&current===1;
 const descriptions={Print:['Print in motion','Watch the wide-format printer feed a graphic sheet, then highlight the sign finish.','print',1],Fabrication:['Layer assembly','See the individual signage layers and their assembly.','fabrication',1],Installation:['Final alignment','See how the sign aligns with the finished space.','installation',2]};function phase(i){qa('[data-phase]').forEach((el,j)=>el.dataset.active=String(i===j));}function cycle(i=0){if(!art.hasAttribute('data-running')||!canRun())return;phase(i);cycleTimer=setTimeout(()=>cycle((i+1)%3),[1050,2550,2400][i]);}function stopArt(){clearTimeout(cycleTimer);art.removeAttribute('data-running');art.removeAttribute('data-pulse');}function activeService(){return [...chosen].filter(x=>descriptions[x]).at(-1);}function updateArt(replay=true){stopArt();const info=descriptions[activeService()];if(info){art.dataset.focus=info[2];q('#pp-ph-art-context-title').textContent=info[0];q('#pp-ph-art-context-copy').textContent=info[1];phase(info[3]);if(replay&&canRun()){void art.offsetWidth;art.setAttribute('data-pulse','');}}else{delete art.dataset.focus;q('#pp-ph-art-context-title').textContent='From drawing to reality';q('#pp-ph-art-context-copy').textContent=chosen.has('Not sure yet')?'Explore the complete process, from concept to installation.':'Choose a service to explore its role in the finished project.';phase(2);if(replay&&canRun()){void art.offsetWidth;art.setAttribute('data-running','');cycle();}}}// The shared WAAPI primitive preserves original text nodes and SVG geometry.
 function finishEntrance(){

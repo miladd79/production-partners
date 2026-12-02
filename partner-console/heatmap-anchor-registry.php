@@ -1,7 +1,7 @@
 <?php
 if(!defined('PP_CONSOLE_ENTRY')){http_response_code(404);exit;}
 return [
-    'site-header'=>['header-logo','header-toggle','header-menu-button','header-home-link','header-work-link','header-main-site','header-contact-desktop','header-contact-menu'],
+    'site-header'=>['header-logo','header-toggle','header-menu-button','header-home-link','header-work-link','header-capabilities-link','header-partnership-link','header-process-link','header-main-site','header-contact-desktop','header-contact-menu'],
     'hero-intro'=>['hero-cta','hero-explore','hero-scroll','hero-video','hero-title'],
     'work-section'=>['work-project-1','work-project-2','work-project-3','work-project-4','work-project-5'],
     'beyond-design'=>['bd-cta','bd-partner-link','bd-title','bd-story','bd-partner','bd-composition'],

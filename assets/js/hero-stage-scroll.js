@@ -122,7 +122,7 @@ export class HeroStageScroll {
   }
 
   active() {
-    return document.documentElement.dataset.heatmapPreview !== '1' && this.options.enabled && this.hero.motion && this.hero.distance > 0 &&
+    return document.documentElement.dataset.heatmapPreview !== '1' && !document.documentElement.hasAttribute('data-anchor-scrolling') && this.options.enabled && this.hero.motion && this.hero.distance > 0 &&
       !this.hero.reduce.matches && !document.hidden &&
       !document.documentElement.hasAttribute('data-portfolio-open') &&
       !document.querySelector('dialog[open], .is-menu-open');

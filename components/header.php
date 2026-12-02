@@ -4,13 +4,14 @@
       <span class="menu-toggle-icon menu-toggle-icon--open"><?= pp_icon('menu', ['size' => '20', 'decorative' => true]) ?></span>
       <span class="menu-toggle-icon menu-toggle-icon--close"><?= pp_icon('close', ['size' => '20', 'decorative' => true]) ?></span>
     </button>
-    <a class="brand" href="<?= e($site['home']) ?>" aria-label="I as Idea — main website">
+    <a class="brand" href="#main" aria-label="I as Idea — back to landing home">
       <?php if ($media['logo'] !== ''): ?><img src="<?= e($media['logo']) ?>" alt="<?= e($site['name']) ?>" width="150" height="44"><?php else: ?><?= pp_brand_logo('header') ?><?php endif; ?>
     </a>
     <nav id="site-nav" class="site-nav" aria-label="Main navigation">
-      <a href="#main">Home</a>
       <a href="#selected-work">Our Work</a>
-      <a class="nav-external" href="<?= e($site['home']) ?>">Main Website <?= pp_icon('external', ['size' => '14', 'decorative' => true]) ?></a>
+      <a href="#why-partner">Capabilities</a>
+      <a href="#white-label-partnership">Partnership</a>
+      <a href="#how-we-work">How We Work</a>
       <a class="button header-cta header-cta--menu" href="#project-handoff"><span class="button-label">Let's Talk</span><span class="button-icon" aria-hidden="true"><?= pp_icon('arrow-diagonal', ['size' => '16', 'decorative' => true]) ?></span></a>
     </nav>
     <div class="header-actions">

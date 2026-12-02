@@ -1,7 +1,8 @@
 import { initHeader } from './header.js';
 import { playHeroEntrance, releaseHeroEntrance } from './hero-entrance.js';
-import { HeroController } from './hero-controller.js';
+import { HeroController } from './hero-controller.js?v=13.7.2';
 import { initPortfolio } from './portfolio.js';
+import { initAnchorNavigation } from './anchor-navigation.js?v=13.7.2';
 
 const header = initHeader();
 document.body.classList.add('js');
@@ -31,9 +32,7 @@ requestAnimationFrame(() => {
   window.__PP_BOOT_SCROLL__?.complete?.();
 });
 
-window.addEventListener('popstate', () => {
-  if (location.hash === '#selected-work') hero.goToWork(false);
-});
+initAnchorNavigation(hero, header);
 
 // The explorer owns its native dialog and scroll lock; the hero keeps its timeline.
 initPortfolio(hero);
