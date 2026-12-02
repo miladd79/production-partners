@@ -14,6 +14,10 @@ try{
     $mediaRequest=$m==='GET'&&($_GET['mode']??'')==='media';
     if(!$summary&&!$mediaRequest)pp_chat_prune($db);
     $c=pp_chat_token($token)?pp_chat_by_token($db,$token):null;
+    if(($_GET['mode']??'')==='push'){
+        if(!$c)pp_chat_json(409,['error'=>'Start a conversation before enabling desktop notifications.']);
+        pp_chat_json(200,$m==='GET'?pp_push_status($db,'visitor',(int)$c['id']):pp_push_manage($db,'visitor',(int)$c['id'],pp_chat_input()));
+    }
     if($mediaRequest){if(!$c)pp_chat_json(404,['error'=>'Attachment unavailable.']);pp_chat_media_output($db,$_GET['id']??null,(int)$c['id']);}
     if($summary){
         if(!$c)pp_chat_json(200,['active'=>false,'unread_visitor'=>0,'latest_incoming'=>'0']);

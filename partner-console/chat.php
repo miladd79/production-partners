@@ -4,6 +4,7 @@ if (!defined('PP_CONSOLE_ENTRY')) { http_response_code(404); exit; }
 
 require_once __DIR__.'/chat-media.php';
 require_once __DIR__.'/telegram-notifications.php';
+require_once __DIR__.'/chat-push.php';
 
 function pp_chat_migrate(PDO $db): void {
     $db->exec("CREATE TABLE IF NOT EXISTS chat_conversations (

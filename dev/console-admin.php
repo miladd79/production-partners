@@ -34,14 +34,15 @@ try {
             pp_tg_delivery_migrate($db);
             pp_tg_notifications_migrate($db);
             pp_tg_direct_migrate($db);
+            pp_push_migrate($db);
         } finally { $db->query("SELECT RELEASE_LOCK('pp_console_migrate')"); }
-        echo "Migrations 13.2.001, 13.3.001, 13.3.002, 13.4.001, 13.4.002, 13.4.003, 13.5.001, 13.5.002, 14.1.001, 14.1.002, 14.1.003, 14.2.001 14.3.001 14.3.002 14.3.003 and 14.3.004 ready.\n";
+        echo "Migrations 13.2.001, 13.3.001, 13.3.002, 13.4.001, 13.4.002, 13.4.003, 13.5.001, 13.5.002, 14.1.001, 14.1.002, 14.1.003, 14.2.001 14.3.001 14.3.002 14.3.003 14.3.004 and 14.3.005 ready.\n";
     } elseif ($command==='check') {
         echo "Database connection: OK\n";
         if (strlen(pp_env('PP_CONSOLE_KEY'))<32) throw new RuntimeException('Console key is missing or too short');
         echo "Console key: configured\n";
         $versions=$db->query('SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN);
-        foreach (['13.2.001','13.3.001','13.3.002','13.4.001','13.4.002','13.4.003','13.5.001','13.5.002','14.1.001','14.1.002','14.1.003','14.2.001','14.3.001','14.3.002','14.3.003','14.3.004'] as $version) {
+        foreach (['13.2.001','13.3.001','13.3.002','13.4.001','13.4.002','13.4.003','13.5.001','13.5.002','14.1.001','14.1.002','14.1.003','14.2.001','14.3.001','14.3.002','14.3.003','14.3.004','14.3.005'] as $version) {
             if (!in_array($version,$versions,true)) throw new RuntimeException('Missing migration '.$version.'; run -Action Migrate');
             echo "Migration $version: OK\n";
         }
@@ -55,6 +56,8 @@ try {
         $db->query('SELECT telegram_actor FROM chat_messages LIMIT 0');
         $db->query('SELECT id,recipient,conversation_id,revision,cursor_id,opened_at,expires_at,closed_at FROM telegram_reply_sessions LIMIT 0');
         $db->query('SELECT session_id,telegram_message_id,direction FROM telegram_reply_messages LIMIT 0');
+        $db->query('SELECT endpoint_hash,scope,conversation_id,admin_session_id,subscription_json,cursor_id,next_check FROM chat_push_subscriptions LIMIT 0');
+        echo 'Web Push runtime: '.(pp_push_keys()?'configured':'optional; run PushSetup')."\n";
         // Check actual columns and tables, not only migration markers.
         foreach ([
             'SELECT id,public_reference,request_key,payload_hash,name,company,email,phone,brief,stage,timeline,status,browser,device,created_at,updated_at,source_label,source_host,source_medium FROM project_inquiries LIMIT 0',
@@ -94,10 +97,17 @@ try {
             catch(Throwable $e){fwrite(STDERR,"Telegram worker tick failed: ".get_class($e)."\n");if($command==='telegram-tick')exit(1);}
             if($command==='telegram-worker')sleep(3);
         }while($command==='telegram-worker');
+    } elseif (in_array($command,['push-tick','push-worker'],true)) {
+        if(!pp_push_keys())throw new RuntimeException('Run PushSetup or configure the private push runtime.');
+        do{
+            try{echo json_encode(pp_push_tick($db),JSON_THROW_ON_ERROR)."\n";}
+            catch(Throwable $e){fwrite(STDERR,"Push tick failed: ".get_class($e)."\n");if($command==='push-tick')exit(1);}
+            if($command==='push-worker')sleep(4);
+        }while($command==='push-worker');
     } elseif ($command==='chat-tick') {
         if(!pp_chat_ready($db)) throw new RuntimeException('Run Migrate first');
         pp_chat_prune($db,1000);
         foreach(pp_query($db,"SELECT id FROM chat_conversations WHERE status='waiting' AND fallback_sent_at IS NULL AND waiting_since<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 3 MINUTE) ORDER BY waiting_since LIMIT 200")->fetchAll(PDO::FETCH_COLUMN) as $id) pp_chat_fallback($db,(int)$id);
         echo "Chat tick complete.\n";
-    } else { fwrite(STDERR,"Usage: php dev/console-admin.php migrate|check|create-admin [username]|prune|chat-tick|telegram-tick|telegram-worker [--poll]\n"); exit(2); }
+    } else { fwrite(STDERR,"Usage: php dev/console-admin.php migrate|check|create-admin [username]|prune|chat-tick|telegram-tick|telegram-worker [--poll]|push-tick|push-worker\n"); exit(2); }
 } catch(Throwable $e) { fwrite(STDERR,"Console command failed: ".$e->getMessage()."\n"); exit(1); }

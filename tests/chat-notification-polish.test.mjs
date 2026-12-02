@@ -22,14 +22,14 @@ test('new-message watermark is scoped, authenticated, and independent of read re
  assert.ok(chat.includes("sender IN ('admin','system')"));assert.ok(chat.includes("m.sender='visitor'"));
  assert.ok(api.includes("pp_chat_latest_incoming($db,(int)$c['id'])"));
  assert.ok(admin.indexOf('if(!$user)')<admin.indexOf("==='notification'"));
- assert.ok(admin.includes("['latest_incoming'=>pp_chat_latest_incoming($db)]"));
+ assert.ok(admin.includes("['latest_incoming'=>pp_chat_latest_incoming($db),'unread'"));
  assert.ok(widget.includes('incoming(c.latest_incoming)'));assert.ok(widget.includes('incoming(data.latest_incoming)'));
- assert.ok(index.includes('chat-notification.js?v=14.3.4.1'));assert.ok(live.includes('chat-notification.js?v=14.3.4.1'));
+ assert.ok(index.includes('chat-notification.js?v=14.3.4.2'));assert.ok(live.includes('chat-notification.js?v=14.3.4.2'));
 });
 test('tracker suppresses initial history, duplicates, regressions and invalid IDs without integer precision loss',()=>{
- const w={};w.top=w;w.self=w;
- const doc={documentElement:{dataset:{}},addEventListener(){},querySelector(){return null;}};
- new Function('window','document','location',js)(w,doc,{pathname:'/'});
+ const w={addEventListener(){}};w.top=w;w.self=w;
+ const doc={title:'Test',documentElement:{dataset:{}},addEventListener(){},querySelector(){return null;},querySelectorAll(){return [];}};
+ new Function('window','document','location','navigator',js)(w,doc,{pathname:'/'},{});
  let sounds=0;const observe=w.PPChatNotification.tracker(()=>sounds++);
  assert.equal(observe('50'),false);assert.equal(observe('50'),false);assert.equal(observe('49'),false);assert.equal(observe(null),false);
  assert.equal(observe('51'),true);assert.equal(observe('51'),false);assert.equal(observe('0'),false);

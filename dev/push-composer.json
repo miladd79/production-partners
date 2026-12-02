@@ -1,0 +1,14 @@
+{
+  "name": "iasidea/chat-push-runtime",
+  "require": {
+    "php": ">=8.2",
+    "minishlink/web-push": "^11.0",
+    "guzzlehttp/guzzle": "^7.9"
+  },
+  "config": {
+    "allow-plugins": {
+      "php-http/discovery": false
+    },
+    "sort-packages": true
+  }
+}

@@ -38,7 +38,7 @@ function pp_settings_save_profile(PDO $db,array $user,array $values,bool $confir
 function pp_settings_return(array $get,array $pages): string {
     $page=is_string($get['page']??null)&&isset($pages[$get['page']])?$get['page']:'overview';
     $query=['page'=>$page];
-    if($page==='settings'&&($get['tab']??null)==='telegram')$query['tab']='telegram';
+    if($page==='settings'&&in_array($get['tab']??null,['telegram','notifications'],true))$query['tab']=$get['tab'];
     if($page==='inquiries') {
         $filters=pp_inquiry_filters($get);
         foreach(['q','status','sort','p'] as $key) if(isset($get[$key])) $query[$key]=$filters[$key];

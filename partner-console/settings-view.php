@@ -5,7 +5,10 @@ $locked=(bool)$user['must_change_password'];
 ?>
 <div class="pp-settings">
   <?php if(!$locked): ?>
-  <nav class="pp-settings-tabs" aria-label="Settings sections"><a href="?page=settings" <?=($settingsTab??'account')!=='telegram'?'aria-current="page"':''?>>Account &amp; security</a><a href="?page=settings&amp;tab=telegram" <?=($settingsTab??'account')==='telegram'?'aria-current="page"':''?>><?=pp_settings_icon('telegram')?> Telegram Integration</a></nav>
+  <nav class="pp-settings-tabs" aria-label="Settings sections"><a href="?page=settings" <?=($settingsTab??'account')==='account'?'aria-current="page"':''?>>Account &amp; security</a><a href="?page=settings&amp;tab=telegram" <?=($settingsTab??'account')==='telegram'?'aria-current="page"':''?>><?=pp_settings_icon('telegram')?> Telegram Integration</a><a href="?page=settings&amp;tab=notifications" <?=($settingsTab??'account')==='notifications'?'aria-current="page"':''?>>Notifications</a></nav>
+  <?php if(($settingsTab??'account')==='notifications'): ?>
+  <article class="card pp-settings-card pn-console-card"><?php require dirname(__DIR__).'/components/chat-notification-preferences.php'; ?><p class="pn-hint">Admin Web Push subscriptions expire with the current console session. Sign in and enable again after expiry.</p></article>
+  </div><?php return; endif; ?>
   <?php if(($settingsTab??'account')==='telegram'): require __DIR__.'/telegram-view.php'; ?>
   </div><?php return; endif; ?>
   <?php endif; ?>

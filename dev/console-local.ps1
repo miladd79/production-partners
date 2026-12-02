@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Setup','Migrate','Check','Serve','Prune','ChatTick','TelegramWorker','TelegramTick')][string]$Action = 'Setup',
+    [ValidateSet('Setup','Migrate','Check','Serve','Prune','ChatTick','TelegramWorker','TelegramTick','PushSetup','PushWorker','PushTick')][string]$Action = 'Setup',
     [ValidateRange(1,65535)][int]$Port = 8001,
     [string]$Username = 'admin',
     [switch]$EnableAnalytics,
@@ -32,6 +32,7 @@ $env:PP_DB_PASSWORD = $lines[0].Substring('PP_DB_PASSWORD='.Length).Trim()
 $env:PP_CONSOLE_KEY = (Get-Content -LiteralPath $secretFile -Raw).Trim()
 $env:PP_DB_HOST = '127.0.0.1'; $env:PP_DB_PORT = '3307'; $env:PP_DB_NAME = 'production_partners'; $env:PP_DB_USER = 'pp_app'
 $env:PP_CONSOLE_SESSION_PATH = $sessionDir
+$env:PP_PUSH_RUNTIME = Join-Path $parent 'production-partners-push-runtime'
 $phpExe = (php -r 'echo PHP_BINARY;').Trim()
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $phpExe)) { throw 'PHP executable not found.' }
 $modules = @(& $phpExe -m)
@@ -58,6 +59,18 @@ if ($Action -eq 'Setup') {
 } elseif ($Action -eq 'Check') {
     & $phpExe dev/console-admin.php check
     if ($LASTEXITCODE -ne 0) { throw 'Readiness check failed. Review the preceding error; do not delete your database.' }
+} elseif ($Action -eq 'PushSetup') {
+    if (-not (Get-Command composer -ErrorAction SilentlyContinue)) { throw 'Composer is required for Web Push. Install Composer first.' }
+    New-Item -ItemType Directory -Force -Path $env:PP_PUSH_RUNTIME | Out-Null
+    Copy-Item -LiteralPath (Join-Path $repo 'dev/push-composer.json') -Destination (Join-Path $env:PP_PUSH_RUNTIME 'composer.json') -Force
+    & composer --working-dir="$env:PP_PUSH_RUNTIME" install --no-dev --no-interaction --prefer-dist --no-plugins --no-scripts
+    if ($LASTEXITCODE -ne 0) { throw 'Private push runtime installation failed.' }
+    & $phpExe dev/push-keys.php
+    if ($LASTEXITCODE -ne 0) { throw 'VAPID setup failed.' }
+} elseif ($Action -eq 'PushWorker' -or $Action -eq 'PushTick') {
+    $pushCommand = if ($Action -eq 'PushWorker') { 'push-worker' } else { 'push-tick' }
+    & $phpExe dev/console-admin.php $pushCommand
+    if ($LASTEXITCODE -ne 0) { throw 'Push worker failed.' }
  } elseif ($Action -eq 'TelegramWorker' -or $Action -eq 'TelegramTick') {
     $env:PP_TELEGRAM_WORKER_ENABLED = '1'
     $telegramCommand = if ($Action -eq 'TelegramWorker') { 'telegram-worker' } else { 'telegram-tick' }

@@ -13,9 +13,11 @@ try{
     $in=$m==='POST'?pp_chat_media_input():$_GET;
     if($m==='POST'&&!pp_csrf_ok($in['csrf']??null))pp_chat_json(403,['error'=>'Refresh the console and try again.']);
     if($m==='POST'&&in_array($in['action']??'',['send','send_media','revoke_marketing','revoke_chat'],true))pp_query($db,'UPDATE admin_sessions SET last_seen_at=UTC_TIMESTAMP() WHERE id=? AND revoked_at IS NULL',[$user['session_id']]);
+    $pushCsrf=$_SESSION['csrf']??'';
     session_write_close();
+    if(($_GET['mode']??'')==='push')pp_chat_json(200,$m==='GET'?pp_push_status($db,'admin',(int)$user['session_id'])+['csrf'=>$pushCsrf]:pp_push_manage($db,'admin',(int)$user['session_id'],$in));
     if($m==='GET'&&($in['mode']??'')==='media')pp_chat_media_output($db,$in['id']??null,null);
-    if($m==='GET'&&($in['mode']??'')==='notification')pp_chat_json(200,['latest_incoming'=>pp_chat_latest_incoming($db)]);
+    if($m==='GET'&&($in['mode']??'')==='notification')pp_chat_json(200,['latest_incoming'=>pp_chat_latest_incoming($db),'unread'=>(int)pp_query($db,"SELECT COALESCE(SUM(unread_admin),0) FROM chat_conversations WHERE status<>'resolved' AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY)")->fetchColumn()]);
     pp_chat_prune($db);
     if($m==='POST'&&($in['action']??'')==='revoke_marketing'){
         $contact=pp_chat_public_id($in['reference']??null);
