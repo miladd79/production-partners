@@ -28,7 +28,7 @@
   document.querySelectorAll('[data-pn-retry]').forEach(n=>{n.hidden=!(prefs.desktop&&permission()==='granted'&&!pushActive&&pushSupported()&&(admin||active));n.disabled=desktopBusy;});
   document.querySelectorAll('[data-pn-state]').forEach(n=>{n.dataset.state=pushActive?'push':prefs.desktop&&permission()==='granted'?'browser':'off';n.textContent=pushActive?'Web Push enabled':prefs.desktop&&permission()==='granted'?'Browser alerts enabled':permission()==='denied'?'Blocked by browser':!desktopSupported()?'Not supported':'Desktop alerts off';});
   document.querySelectorAll('[data-pn-toggle]').forEach(n=>{n.dataset.enabled=String(prefs.desktop&&permission()==='granted');});
-  document.querySelectorAll('[data-pn-audio]').forEach(n=>{const ready=context?.state==='running'&&!!buffer;n.textContent=!prefs.sound?'Sound off':ready?'Sound ready':'Enable sound';n.dataset.ready=String(ready);n.disabled=!prefs.sound;});
+  document.querySelectorAll('[data-pn-audio]').forEach(n=>{const ready=context?.state==='running'&&!!buffer;const label=!prefs.sound?'Message sound disabled in Settings':ready?'Message sound enabled':'Enable message sound';n.dataset.ready=String(ready);n.dataset.soundOff=String(!prefs.sound);n.setAttribute('aria-label',label);n.setAttribute('title',label);n.disabled=!prefs.sound;});
   updateTitle();
  }
  function save(){try{localStorage.setItem(storageKey,JSON.stringify(prefs));}catch{}syncUI();}

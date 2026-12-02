@@ -20,7 +20,7 @@ test('single existing notification count feeds header on initial load, polling, 
  assert.ok(ws.includes('window.PPChatNotification?.setUnread(data.chatUnread)'));
  assert.ok(chat.includes('window.PPChatNotification.setUnread(Number(total))'));
  assert.ok(ws.includes("mobileChat.setAttribute('aria-current','page')"));
- assert.ok(live.includes('data-pp-mobile-account'));assert.ok(live.includes('data-pn-audio'));
+ assert.ok(live.includes('class="pp-mobile-account"'));assert.ok(live.includes('data-pn-audio'));
 });
 test('drawer opens, traps focus, closes on Escape/backdrop/navigation and desktop resize',()=>{
  const handlers={},winEvents={},mediaEvents={},classes=new Set(),doc={activeElement:null};

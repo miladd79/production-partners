@@ -12,7 +12,7 @@ test('notification controller lives on persistent shell, not chat view; server b
  assert.ok(js.includes('admin&&!inChat()'));assert.ok(js.includes('markKey+\':sound\''));
 });
 test('overview receives first new message, toast/title/badge, pending sound after gesture, duplicates silent',async()=>{
- const events={},storage=new Map(),toast={hidden:true},boot={dataset:{pnLatest:'100',pnUnread:'0'}},audio={dataset:{}};
+ const events={},storage=new Map(),toast={hidden:true},boot={dataset:{pnLatest:'100',pnUnread:'0'}},audio={dataset:{},setAttribute(){}};
  let badge=null,plays=0,polls=0;const mobileCount={hidden:true,textContent:''},mobile={label:'',querySelector:()=>mobileCount,setAttribute(k,v){if(k==='aria-label')this.label=v;}};
  const link={querySelector:()=>badge,append:n=>{badge=n}};
  const doc={title:'Partner Console',hidden:false,documentElement:{dataset:{}},addEventListener:(k,fn)=>{(events[k]??=[]).push(fn)},querySelector:s=>s==='[data-pn-console]'?boot:s==='[data-pn-inbox-toast]'?toast:s==='[data-pp-mobile-chat]'?mobile:s.includes('a[href=')?link:null,querySelectorAll:s=>s==='[data-pn-audio]'?[audio]:[],createElement:()=>({setAttribute(){},remove(){badge=null;}})};

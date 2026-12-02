@@ -6,24 +6,21 @@ $base=['page'=>'sessions','days'=>$visitorFilters['days'],'device'=>$visitorFilt
 $link=static fn(array $extra=[]):string=>'?'.http_build_query(array_replace($base,$extra),'','&',PHP_QUERY_RFC3986);
 ?>
 <div class="pa-workspace">
- <div class="pa-intro card">
-  <div><div class="eyebrow">Behavior / visitor activity</div><h2>Understand the visitor journey.</h2><p class="muted">Pseudonymous session activity, section reach and engagement. No form contents or identity reconstruction.</p></div>
-  <div class="pa-collector"><span class="pa-dot <?=pp_analytics_enabled()?'pa-on':''?>"></span><b><?=pp_analytics_enabled()?(pp_analytics_local_auto()?'Automatic local test collection':(pp_analytics_production_auto()?'Automatic collection enabled':'Opt-in collection enabled')):'Collection disabled'?></b><small><?=pp_analytics_scope()==='local'?'Local test environment':'Production environment'?> · 90-day retention policy</small></div>
- </div>
+ <?php if(!pp_analytics_enabled()): ?><p class="notice">Analytics collection disabled.</p><?php endif; ?>
  <form class="pa-filter card" method="get">
    <input type="hidden" name="page" value="sessions">
-   <label class="field"><span class="label">Reporting period</span><select name="days"><?php foreach([7,30,90] as $d): ?><option value="<?=$d?>" <?=$visitorFilters['days']===$d?'selected':''?>>Last <?=$d?> days</option><?php endforeach; ?></select></label>
+   <label class="field"><span class="label">Reporting period<?=$visitorFilters&&pp_analytics_scope()==='local'?' · Test data':''?></span><select name="days"><?php foreach([7,30,90] as $d): ?><option value="<?=$d?>" <?=$visitorFilters['days']===$d?'selected':''?>>Last <?=$d?> days</option><?php endforeach; ?></select></label>
    <label class="field"><span class="label">Device</span><select name="device"><option value="">All devices</option><?php foreach(['Desktop','Mobile','Tablet','Unknown'] as $d): ?><option value="<?=pp_e($d)?>" <?=$visitorFilters['device']===$d?'selected':''?>><?=pp_e($d)?></option><?php endforeach; ?></select></label>
    <button class="btn primary" type="submit">Apply filters</button><a class="btn" href="?page=sessions">Reset</a>
  </form>
  <div class="pa-metrics"><?php foreach([['Total sessions',$total,'Recorded sessions','device'],['Unique visitors',(int)$t['unique_visitors'],'Recognized browsers · estimate','person'],['Page views',(int)$t['page_views'],'Recorded page loads','device'],['Avg. engagement',$total?pp_analytics_duration((int)round($t['active_ms']/$total)):'—','Active time / session','history']] as [$label,$value,$note,$icon]): ?><article class="card pa-metric"><div class="pa-metric-top"><span><?=pp_e($label)?></span><?=pp_settings_icon($icon)?></div><strong><?=pp_e(is_int($value)?number_format($value):$value)?></strong><small><?=pp_e($note)?></small></article><?php endforeach; ?></div>
  <div class="pa-secondary-metrics card"><div><span>Events</span><strong><?=number_format((int)$t['events'])?></strong></div><div><span>Clicks</span><strong><?=number_format((int)$t['clicks'])?></strong></div><div><span>Visitor coverage</span><strong><?=$total?round((int)$t['identified_sessions']/$total*100):0?>%</strong></div></div>
- <p class="pa-metric-note">Unique visitors estimates distinct recognized browsers, not people. Coverage is the share of sessions with a browser identifier. Page views count explicit page loads recorded since this update. Earlier sessions remain in the totals.</p>
+ 
  <div class="pa-insights">
-  <article class="card pa-card"><div class="pa-heading"><?=pp_settings_icon('pulse')?><div><h2>Section reach</h2><p>Unique sessions reaching each section · split-stage coverage shown separately</p></div></div>
-  <?php if($total): ?><div class="pa-bars"><?php foreach(PP_ANALYTICS_SECTIONS as $id=>$label): $n=(int)($r['reach'][$id]??0);$split=in_array($id,['hero-intro','work-section'],true);$denominator=$id==='site-header'?(int)$r['header_sessions']:($split?(int)$r['split_sessions']:$total);$pct=$denominator?min(100,round($n/$denominator*100)):0; ?><div class="pa-bar"><div><span><?=pp_e($label)?></span><small><?=$denominator?pp_e($n.' / '.$denominator.' · '.$pct.'%'):'Not measured yet'?></small></div><div class="pa-track"><span style="width:<?=$pct?>%"></span></div></div><?php endforeach; ?></div><?php if(!empty($r['reach'][PP_ANALYTICS_LEGACY_SECTION])): ?><p class="pa-metric-note">Historical shared-stage reach: <?=number_format((int)$r['reach'][PP_ANALYTICS_LEGACY_SECTION])?> sessions. Earlier combined events are not assigned to either new section. <a href="?page=heatmaps&amp;section=hero-experience">View legacy report</a>.</p><?php endif; ?><p class="pa-metric-note">Hero and Selected Work use <?=number_format((int)$r['split_sessions'])?> sessions with at least one split-stage reach event as their denominator. Header reach uses sessions with recorded header exposure; other sections use all selected sessions. Earlier unseparated data is excluded from the split-stage percentages.</p><?php else: ?><p class="pa-empty">No measured section reach for this period.</p><?php endif; ?></article>
+  <article class="card pa-card"><div class="pa-heading"><?=pp_settings_icon('pulse')?><div><h2>Section reach</h2><p>Sessions / measured sessions</p></div></div>
+  <?php if($total): ?><div class="pa-bars"><?php foreach(PP_ANALYTICS_SECTIONS as $id=>$label): $n=(int)($r['reach'][$id]??0);$split=in_array($id,['hero-intro','work-section'],true);$denominator=$id==='site-header'?(int)$r['header_sessions']:($split?(int)$r['split_sessions']:$total);$pct=$denominator?min(100,round($n/$denominator*100)):0; ?><div class="pa-bar"><div><span><?=pp_e($label)?></span><small><?=$denominator?pp_e($n.' / '.$denominator.' · '.$pct.'%'):'Not measured yet'?></small></div><div class="pa-track"><span style="width:<?=$pct?>%"></span></div></div><?php endforeach; ?></div><?php if(!empty($r['reach'][PP_ANALYTICS_LEGACY_SECTION])): ?><p class="pa-metric-note">Historical shared-stage reach: <?=number_format((int)$r['reach'][PP_ANALYTICS_LEGACY_SECTION])?> sessions. <a href="?page=heatmaps&amp;section=hero-experience">View legacy report</a>.</p><?php endif; ?><?php else: ?><p class="pa-empty">No measured section reach for this period.</p><?php endif; ?></article>
   <div class="pa-column">
-   <article class="card pa-card"><div class="pa-heading"><?=pp_settings_icon('device')?><div><h2>Device distribution</h2><p>Browser-reported device categories</p></div></div>
+   <article class="card pa-card"><div class="pa-heading"><?=pp_settings_icon('device')?><div><h2>Device distribution</h2></div></div>
    <?php if($total): ?><?php foreach($r['devices'] as $d): ?><div class="pa-stat"><span><?=pp_e($d['device'])?></span><b><?=pp_e($d['n'])?></b><small><?=round($d['n']/$total*100)?>%</small></div><?php endforeach; ?><?php else: ?><p class="pa-empty">No device data yet.</p><?php endif; ?></article>
    <article class="card pa-card"><div class="pa-heading"><?=pp_settings_icon('person')?><div><h2>Top acquisition sources</h2><p>Reported, not verified</p></div></div>
    <?php if($total): ?><?php foreach($r['sources'] as $d): ?><div class="pa-stat"><span><?=pp_e($d['source_label'])?></span><b><?=pp_e($d['n'])?></b><small><?=round($d['n']/$total*100)?>%</small></div><?php endforeach; ?><?php else: ?><p class="pa-empty">No attributed sessions yet.</p><?php endif; ?></article>
@@ -40,7 +37,7 @@ $link=static fn(array $extra=[]):string=>'?'.http_build_query(array_replace($bas
  </article>
  <?php if(isset($_GET['sid'])): ?>
  <article class="card pa-card" id="visitor-record">
-  <div class="pa-heading"><?=pp_settings_icon('device')?><div><h2>Session record</h2><p>Observed visitor activity</p></div><a class="btn" href="<?=pp_e($link())?>#visitor-inbox">Close record</a></div>
+  <div class="pa-heading"><?=pp_settings_icon('device')?><div><h2>Session record</h2></div><a class="btn" href="<?=pp_e($link())?>#visitor-inbox">Close record</a></div>
   <?php if(!$visitorDetail): ?><p class="pa-empty">This session is unavailable or was withdrawn.</p><?php else: require __DIR__.'/session-record.php'; endif; ?>
  </article>
  <?php endif; ?>
@@ -56,5 +53,5 @@ $link=static fn(array $extra=[]):string=>'?'.http_build_query(array_replace($bas
   <div class="pa-dialog-body" data-pa-body></div>
   <p class="pa-sr-only" role="status" aria-live="polite" data-pa-announcement></p>
  </dialog>
- <p class="pa-footnote">Only sessions in the selected environment are shown. Local test grants are not evidence of production visitor consent. Active time is an estimate; pointer movement is not gaze. No identity or inquiry link is inferred.</p>
+ 
 </div>

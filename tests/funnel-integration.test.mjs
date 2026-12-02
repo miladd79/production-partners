@@ -24,7 +24,7 @@ test('cohort dedup, nested milestones, independent CRM count',()=>{
  assert.match(server,/SUM\(GREATEST\(q\.reached,q\.started,q\.reviewed,q\.completed\)\)/);
  assert.match(server,/SUM\(CASE WHEN q\.verified>0 THEN 1 ELSE 0 END\)/);
  assert.match(server,/FROM project_inquiries"\.\$crmWhere/);
- assert.match(view,/CRM counts use inquiry creation dates/);
+ assert.match(view,/CRM inquiries and tracked sessions are separate cohorts/);
 });
 test('existing authenticated AJAX workspace and automatic filters',()=>{
  assert.match(live,/\$user && \$page==='funnel' && !\(int\)\$user\['must_change_password'\]/);

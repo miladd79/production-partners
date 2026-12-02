@@ -25,7 +25,7 @@
  .live-shell.pp-mobile-ready .live-side{display:flex;flex-direction:column;gap:5px;overflow:visible}
  .live-shell.pp-mobile-ready .live-side .navitem{width:100%;min-height:44px;white-space:normal;flex:none;padding:11px 13px;font-size:13px}
  .live-shell.pp-mobile-ready .pp-mobile-account{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding:12px 0 0;border-top:1px solid var(--line)}
- .pp-mobile-account-copy{display:grid;gap:2px;min-width:0}.pp-mobile-account-copy strong{overflow-wrap:anywhere;font-size:12px}
+ .live-shell.pp-mobile-ready .pp-mobile-account{justify-content:flex-end}.pp-mobile-account .pn-audio-icon{width:44px;height:44px}
  .live-shell.pp-mobile-ready .pp-side-controls{margin-top:0;padding-top:0;border-top:0;justify-content:space-between}
  .live-shell.pp-mobile-ready .pp-side-controls .live-logout{flex:1}
  .live-shell.pp-mobile-ready .pp-mobile-backdrop:not([hidden]){display:block;position:fixed;inset:0;z-index:95;background:#080e0bc0;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}

@@ -18,7 +18,7 @@ $events=['reach'=>'Section reached','state'=>'State changed','click'=>'Click'];
  <nav class="pa-record-tabs" data-pa-tabs hidden aria-label="Session sections"><button type="button" data-pa-tab="overview"><?=pp_settings_icon('device')?>Overview</button><button type="button" data-pa-tab="sections"><?=pp_settings_icon('pulse')?>Section activity</button><button type="button" data-pa-tab="timeline"><?=pp_settings_icon('history')?>Timeline</button></nav>
  <section class="pa-record-panel" data-pa-panel="overview" aria-label="Overview">
   <article class="pa-record-card">
-   <div class="pa-record-heading"><?=pp_settings_icon('device')?><div><h3>Visit context</h3><p>Browser, acquisition and approximate location</p></div></div>
+   <div class="pa-record-heading"><?=pp_settings_icon('device')?><div><h3>Visit context</h3></div></div>
    <dl class="pa-record-facts">
     <?php foreach([['Session ID',$v['public_id']],['Browser',$v['browser']],['Device',$v['device']],['Viewport',$v['viewport']],['Approx. country',pp_analytics_country_label($v['country_code'],pp_analytics_scope())],['Acquisition source',$v['source_label']],['Source medium',$v['source_medium']??'Not recorded'],['Layout version',$v['layout_version']]] as [$label,$value]): ?><div><dt><?=pp_e($label)?></dt><dd><?=pp_e($value)?></dd></div><?php endforeach; ?>
    </dl>
@@ -39,7 +39,7 @@ $events=['reach'=>'Section reached','state'=>'State changed','click'=>'Click'];
     <?php endforeach; ?>
    </div>
    <?php if($legacy): ?><div class="pa-record-section"><b><?=pp_e(PP_ANALYTICS_LEGACY_LABEL)?></b><small><?=number_format((int)$legacy['events'])?> events · <?=pp_e(pp_analytics_duration((int)$legacy['active_ms']))?></small><p class="pa-metric-note">Recorded before independent tracking. Not attributed to either Hero or Selected Work.</p></div><?php endif; ?>
-   <p class="pa-metric-note">Depth measures observed section progress, not proof of reading. Hero and Selected Work use separate progress ranges in motion mode and native section depth in static mode. No recorded activity does not prove a section was never visited.</p>
+   <p class="pa-metric-note">Observed depth is not proof of reading. Missing data does not prove a section was not visited.</p>
   </article>
  </section>
  <section class="pa-record-panel" data-pa-panel="timeline" aria-label="Timeline">

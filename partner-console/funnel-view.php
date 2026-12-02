@@ -22,7 +22,7 @@ foreach($r['stages'] as $i=>$stage){if(!$i||$stage['previous']===null||$stage['n
  </div>
  <div class="fn-main">
   <article class="card fn-chart">
-   <header class="fn-head"><div><span class="eyebrow">Session journey</span><h2>Visit to inquiry</h2><p>Share of tracked sessions reaching each milestone</p></div><span class="fn-period">Last <?=$f['days']?> days</span></header>
+   <header class="fn-head"><div><h2>Visit to inquiry</h2><p>Share of tracked sessions reaching each milestone</p></div><span class="fn-period">Last <?=$f['days']?> days</span></header>
    <?php if(!$t['sessions']):?><div class="fn-empty"><b>No tracked sessions</b><p>Conversion rates will appear when authorized visits are recorded.</p></div><?php else:?>
    <div class="fn-stages">
     <?php foreach($r['stages'] as $i=>$s):?>
@@ -34,18 +34,18 @@ foreach($r['stages'] as $i=>$stage){if(!$i||$stage['previous']===null||$stage['n
     <?php endforeach;?>
    </div>
    <?php endif;?>
-   <p class="fn-note">Cumulative observed milestones, not a replay or strict event sequence. Later milestones imply earlier ones. Sessions still in progress may advance later.</p>
+   <p class="fn-note">Cumulative milestones; active sessions may still progress.</p>
   </article>
   <div class="fn-side">
    <article class="card fn-insight"><span class="eyebrow">Largest observed gap</span>
     <?php if($biggest):?><h2><?=pp_e($biggest['label'])?></h2><strong><?=$pct(round(100-$biggest['previous'],1))?></strong><p><?=$num($biggest['not_advanced'])?> sessions have not reached this milestone yet.</p><?php else:?><h2>Not enough progression data</h2><p>A gap will appear once measurable stage differences exist.</p><?php endif;?>
-    <small>This identifies a stage to investigate, not the reason for leaving.</small>
+    
    </article>
    <article class="card fn-verification"><h2>Completion evidence</h2>
     <div><span>Server-confirmed sessions</span><b><?=$num($t['verified_sessions'])?></b></div>
     <div><span>Server-confirmed submissions</span><b><?=$num($t['verified_submissions'])?></b></div>
     <div><span>Receipt-only sessions</span><b><?=$num($t['receipt_only'])?></b></div>
-    <p class="fn-note">Receipt-only includes historical client observations. Server confirmation applies to new, attributable submissions; not every CRM inquiry has analytics consent or a recorded session.</p>
+    <p class="fn-note">CRM inquiries and tracked sessions are separate cohorts.</p>
    </article>
    <article class="card fn-verification"><h2>CRM outcomes</h2>
     <div><span>Accepted submissions</span><b><?=$num($crm['total'])?></b></div>
@@ -64,5 +64,5 @@ foreach($r['stages'] as $i=>$stage){if(!$i||$stage['previous']===null||$stage['n
   </tbody></table></div><?php endif;?></article>
  <?php endforeach;?>
  </div>
- <details class="fn-method"><summary>How these numbers are calculated</summary><p>Analytics uses sessions started during the selected rolling period, within the current local or production scope and retention policy. CRM counts use inquiry creation dates in this database; they are not the same cohort. Completion includes a recorded successful receipt or server-confirmed submission. Historical measurements may miss milestones; sessions without a confirmed attribution are never matched by email, IP or identity. No personal form content is used in conversion analytics.</p></details>
+ 
 </div>

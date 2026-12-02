@@ -6,7 +6,7 @@ if(!defined('PP_CONSOLE_ENTRY')||empty($user)){http_response_code(404);exit;}
 <?php else: ?>
 <section class="lc-workspace" data-live-chat data-csrf="<?=pp_e($_SESSION['csrf'])?>">
   <aside class="lc-inbox" aria-label="Conversations">
-    <header><div><span class="eyebrow">Customer support</span><h2>Conversations</h2></div><span class="lc-unread" data-lc-total>0</span></header>
+    <header><div><h2>Conversations</h2></div><span class="lc-unread" data-lc-total>0</span></header>
     <input type="search" data-lc-search placeholder="Search conversations…" aria-label="Search conversations">
     <div class="lc-filters" role="group" aria-label="Filter conversations">
       <button type="button" data-lc-filter="all" aria-pressed="true">All</button>
@@ -16,7 +16,7 @@ if(!defined('PP_CONSOLE_ENTRY')||empty($user)){http_response_code(404);exit;}
     <div class="lc-list" data-lc-list aria-label="Conversation list"></div>
   </aside>
   <section class="lc-conversation" aria-label="Selected conversation">
-    <div data-lc-empty class="lc-empty"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 8h34v25H23L12 41v-8H7Z"/><path d="M14 17h20m-20 8h13"/></svg><h2>Every project starts with a conversation.</h2><p>Select a conversation to reply. New messages appear here automatically.</p></div>
+    <div data-lc-empty class="lc-empty"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 8h34v25H23L12 41v-8H7Z"/><path d="M14 17h20m-20 8h13"/></svg><h2>Select a conversation</h2></div>
     <div data-lc-thread class="lc-thread" hidden>
       <header class="lc-thread-head">
         <button class="lc-back" type="button" data-lc-back aria-label="Back to conversations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6M9 12h12"/></svg></button>

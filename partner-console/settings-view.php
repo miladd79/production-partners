@@ -15,8 +15,8 @@ $locked=(bool)$user['must_change_password'];
   <?php if(!$locked): ?>
   <header class="pp-settings-profile">
     <div class="pp-settings-avatar"><?=pp_settings_icon('person')?></div>
-    <div class="pp-settings-identity"><span class="eyebrow">Administrator account</span><h2><?=pp_e($user['display_name'])?></h2><p>@<?=pp_e($user['username'])?><?php if(!empty($user['email'])): ?> · <?=pp_e($user['email'])?><?php endif; ?></p></div>
-    <span class="pp-settings-state"><?=pp_settings_icon('shield')?> Signed in</span>
+    <div class="pp-settings-identity"><h2><?=pp_e($user['display_name'])?></h2><p>@<?=pp_e($user['username'])?><?php if(!empty($user['email'])): ?> · <?=pp_e($user['email'])?><?php endif; ?></p></div>
+    
   </header>
   <?php if($profilePending): ?>
   <section class="card pp-settings-confirm" aria-labelledby="pp-settings-confirm-title">
@@ -30,7 +30,7 @@ $locked=(bool)$user['must_change_password'];
   <div class="pp-settings-grid">
     <?php if(!$locked): ?>
     <article class="card pp-settings-card">
-      <div class="pp-settings-heading"><?=pp_settings_icon('person')?><div><h2>Account settings</h2><p>Update your personal and sign-in details.</p></div></div>
+      <div class="pp-settings-heading"><?=pp_settings_icon('person')?><div><h2>Account settings</h2></div></div>
       <form class="pp-settings-form" method="post">
         <?php pp_fields('profile'); pp_field('Display name','display_name','text',$user['display_name'],'required maxlength="100" autocomplete="name"'); pp_field('Username','username','text',$user['username'],'required maxlength="48" autocomplete="username"'); pp_field('Email','email','email',$user['email']??'','maxlength="254" autocomplete="email"'); ?>
         <div class="pp-settings-form-end"><button class="btn primary" type="submit">Save account</button><small>Username or email changes require confirmation.</small></div>
@@ -38,7 +38,7 @@ $locked=(bool)$user['must_change_password'];
     </article>
     <?php endif; ?>
     <article class="card pp-settings-card <?=$locked?'pp-settings-locked':''?>">
-      <div class="pp-settings-heading"><?=pp_settings_icon('shield')?><div><h2>Password &amp; security</h2><p>Protect access to your workspace.</p></div></div>
+      <div class="pp-settings-heading"><?=pp_settings_icon('shield')?><div><h2>Password &amp; security</h2></div></div>
       <?php if($locked): ?><p class="notice">Change the temporary password to unlock your workspace.</p><?php endif; ?>
       <form class="pp-settings-form" method="post">
         <?php pp_fields('password'); pp_field('Current password','current','password','','required autocomplete="current-password" maxlength="72"'); pp_field('New password','new','password','','required autocomplete="new-password" minlength="14" maxlength="72"'); pp_field('Confirm password','confirm','password','','required autocomplete="new-password" minlength="14" maxlength="72"'); ?>
@@ -49,7 +49,7 @@ $locked=(bool)$user['must_change_password'];
   </div>
   <?php if(!$locked): ?>
   <article class="card pp-settings-card pp-settings-health">
-    <div class="pp-settings-heading"><?=pp_settings_icon('pulse')?><div><h2>System health</h2><p>Live runtime and connection details.</p></div></div>
+    <div class="pp-settings-heading"><?=pp_settings_icon('pulse')?><div><h2>System health</h2></div></div>
     <dl class="pp-settings-health-grid">
       <div><dt>Database</dt><dd class="pp-settings-good">Connected</dd></div>
       <div><dt>PHP version</dt><dd><?=pp_e(PHP_VERSION)?></dd></div>
@@ -58,7 +58,7 @@ $locked=(bool)$user['must_change_password'];
     </dl>
   </article>
   <article class="card pp-settings-card">
-    <div class="pp-settings-heading"><?=pp_settings_icon('device')?><div><h2>Active sessions</h2><p>Manage devices signed in to your account. Times shown in Toronto.</p></div><span class="pp-settings-count"><?=count($sessions)?><?=count($sessions)===100?'+':''?></span></div>
+    <div class="pp-settings-heading"><?=pp_settings_icon('device')?><div><h2>Active sessions</h2><p>Toronto time</p></div><span class="pp-settings-count"><?=count($sessions)?><?=count($sessions)===100?'+':''?></span></div>
     <div class="pp-settings-session-list">
       <?php foreach($sessions as $session): $current=(string)$session['id']===(string)$user['session_id']; ?>
       <div class="pp-settings-session"><span class="pp-settings-session-icon"><?=pp_settings_icon('device')?></span><div class="pp-settings-session-info"><b><?=pp_e($session['client_label'])?></b><small>Last active <?=pp_e(pp_date($session['last_seen_at']))?></small><small>Signed in <?=pp_e(pp_date($session['created_at']))?></small></div>
@@ -68,7 +68,7 @@ $locked=(bool)$user['must_change_password'];
     </div><small>Sessions expire after 30 minutes idle or 12 hours total.</small>
   </article>
   <article class="card pp-settings-card">
-    <div class="pp-settings-heading"><?=pp_settings_icon('history')?><div><h2>Activity log</h2><p>Latest account and workspace security events · Toronto time.</p></div></div>
+    <div class="pp-settings-heading"><?=pp_settings_icon('history')?><div><h2>Activity log</h2></div></div>
     <div class="tablewrap pp-settings-audit"><table><thead><tr><th>Activity</th><th>Outcome</th><th>Toronto time</th></tr></thead><tbody>
       <?php foreach($audit as $a): ?><tr><td data-label="Activity"><?=pp_e(ucfirst(str_replace('_',' ',$a['action'])))?></td><td data-label="Outcome"><span class="pp-settings-outcome" data-outcome="<?=pp_e($a['outcome'])?>"><?=pp_e(ucfirst($a['outcome']))?></span></td><td data-label="Toronto time"><?=pp_e(pp_date($a['occurred_at']))?></td></tr><?php endforeach; ?>
       <?php if(!$audit): ?><tr><td colspan="3">No activity recorded.</td></tr><?php endif; ?>

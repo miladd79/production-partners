@@ -39,7 +39,7 @@ if(!$engagement&&count($states)>1)$fields['state']=array_combine($states,array_m
   <?php if($sessions>0):?>
    <section class="hm-breakdown hm-report"><header><h3>Scroll distribution</h3><small>Share of measured sessions reaching each depth</small></header>
    <?php foreach(range(0,10) as $d):$count=(int)($r['depth'][$d]??0);$pct=round($count/$sessions*100,1);$tone=$pct>=90?'hot':($pct>=70?'warm':($pct>=40?'mid':'cool'));?><div class="hm-depth-row"><span class="hm-depth-label"><?=$d*10?>%</span><div class="hm-meter hm-depth-meter" aria-hidden="true"><i class="hm-tone-<?=$tone?>" style="width:<?=$pct?>%"></i></div><span class="hm-depth-value"><strong><?=number_format($pct,1)?>%</strong><small><?=number_format($count)?> sessions</small></span></div><?php endforeach;?>
-   <p class="hm-report-note">Depth is observed progress, not proof of reading. For Hero and Selected Work, progress is measured within each scroll stage.</p></section>
+   <p class="hm-report-note">Observed scroll progress, not reading time.</p></section>
   <?php else:?><div class="hm-report-empty"><b>No depth measurements</b><p>There are no recorded depth samples for this selection.</p></div><?php endif;?>
   <?php elseif($engagement):
   $ms=(int)$summary['metric'];$avg=pp_heatmap_average_time($ms,$sessions);
@@ -52,7 +52,7 @@ if(!$engagement&&count($states)>1)$fields['state']=array_combine($states,array_m
   <?php if($sessions>0&&$r['rows']):?>
    <section class="hm-breakdown hm-report"><header><h3>Time by component state</h3><small>Share of total recorded active time</small></header>
    <?php foreach($r['rows'] as $row):$time=(int)$row['n'];$share=$ms>0?round($time/$ms*100,1):0;?><div class="hm-activity-row hm-time-row"><div><b><?=pp_e(pp_heatmap_state_label($row['label']))?></b><small><?=number_format((int)$row['sessions'])?> sessions</small><strong><?=pp_e(pp_analytics_duration($time))?> <span><?=number_format($share,1)?>%</span></strong></div><div class="hm-meter" aria-hidden="true"><i style="width:<?=$share?>%"></i></div></div><?php endforeach;?>
-   <p class="hm-report-note">Active time is sampled while a section is dominant, the page is visible and recent interaction is detected. It is not total page-open time.</p></section>
+   <p class="hm-report-note">Active interaction time, not total time on page.</p></section>
   <?php else:?><div class="hm-report-empty"><b>No active time recorded</b><p>There are no engagement samples for this selection.</p></div><?php endif;?>
   <?php endif;?>
  </article>
