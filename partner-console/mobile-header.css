@@ -1,0 +1,38 @@
+/* Compact responsive shell. Desktop remains unchanged. No-JS retains the existing navigation. */
+.pp-mobile-header,.pp-mobile-close,.pp-mobile-account,.pp-mobile-backdrop{display:none}
+.pp-mobile-icon{position:relative;display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--ink);text-decoration:none;flex:none;transition:background .18s,border-color .18s,transform .18s}
+.pp-mobile-icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.pp-mobile-icon:hover,.pp-mobile-icon[aria-current=page]{background:var(--surface3);border-color:var(--green);color:var(--green)}
+.pp-mobile-icon:active{transform:scale(.96)}
+.pp-mobile-chat-count{position:absolute;z-index:1;right:-5px;top:-5px;min-width:20px;height:20px;padding:0 4px;display:grid;place-items:center;border:2px solid var(--bg);border-radius:999px;background:#d73630;color:#fff;font-size:10px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+.pp-mobile-chat-count[hidden],.pp-mobile-backdrop[hidden]{display:none!important}
+.pp-mobile-brand{display:grid;place-items:center;min-width:0;height:100%;text-decoration:none;justify-self:center}
+.pp-mobile-brand .pp-brand-logo{width:90px;max-width:100%;height:auto}
+.pp-mobile-close.pp-mobile-icon{display:none}
+@media(max-width:1024px), (pointer:coarse) and (max-width:1366px){
+ .live-shell.pp-mobile-ready{display:block;--pp-mobile-header-height:68px}
+ .live-shell.pp-mobile-ready .main{width:100%;min-width:0}
+ .live-shell.pp-mobile-ready .topbar{position:sticky;top:0;z-index:30;height:calc(var(--pp-mobile-header-height) + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));display:block;background:var(--bg);background:color-mix(in srgb,var(--bg) 93%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+ .live-shell.pp-mobile-ready .topbar>.breadcrumb,.live-shell.pp-mobile-ready .topbar>.account,.live-shell.pp-mobile-ready .topbar>.pn-audio{display:none}
+ .live-shell.pp-mobile-ready .pp-mobile-header{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;align-items:center;width:100%;height:100%;gap:8px;direction:ltr}
+ .pp-mobile-menu{justify-self:start}.pp-mobile-chat,.pp-mobile-spacer{justify-self:end}
+ .live-shell.pp-mobile-ready .pp-mobile-brand .pp-brand-logo{width:96px}
+ .live-shell.pp-mobile-ready .sidebar{position:fixed;inset:0 auto 0 0;width:min(320px,calc(100vw - 42px));height:100dvh;max-height:100dvh;padding:max(22px,env(safe-area-inset-top,0px)) 16px max(16px,env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px;z-index:96;overflow:auto;overscroll-behavior:contain;visibility:hidden;transform:translateX(-104%);transition:transform .26s cubic-bezier(.22,1,.36,1),visibility 0s .26s;box-shadow:18px 0 50px #0004}
+ .live-shell.pp-mobile-ready[data-menu-open=true] .sidebar{transform:none;visibility:visible;transition-delay:0s}
+ .live-shell.pp-mobile-ready .sidebar .brand{padding:0 54px 15px 3px;border-bottom:1px solid var(--line)}
+ .live-shell.pp-mobile-ready .sidebar .brand .pp-brand-logo{width:90px;margin-bottom:8px}
+ .live-shell.pp-mobile-ready .pp-mobile-close{display:grid;position:absolute;top:max(18px,env(safe-area-inset-top,0px));right:16px}
+ .live-shell.pp-mobile-ready .live-side{display:flex;flex-direction:column;gap:5px;overflow:visible}
+ .live-shell.pp-mobile-ready .live-side .navitem{width:100%;min-height:44px;white-space:normal;flex:none;padding:11px 13px;font-size:13px}
+ .live-shell.pp-mobile-ready .pp-mobile-account{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding:12px 0 0;border-top:1px solid var(--line)}
+ .pp-mobile-account-copy{display:grid;gap:2px;min-width:0}.pp-mobile-account-copy strong{overflow-wrap:anywhere;font-size:12px}
+ .live-shell.pp-mobile-ready .pp-side-controls{margin-top:0;padding-top:0;border-top:0;justify-content:space-between}
+ .live-shell.pp-mobile-ready .pp-side-controls .live-logout{flex:1}
+ .live-shell.pp-mobile-ready .pp-mobile-backdrop:not([hidden]){display:block;position:fixed;inset:0;z-index:95;background:#080e0bc0;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+ html.pp-mobile-menu-lock,html.pp-mobile-menu-lock body{overflow:hidden;overscroll-behavior:none}
+ .live-shell.pp-mobile-ready .content{padding:20px 16px}
+ .live-shell.pp-mobile-ready .pp-workspace-status:not([data-kind=loading]){top:calc(var(--pp-mobile-header-height) + env(safe-area-inset-top,0px))}
+ .live-shell.pp-mobile-ready .pn-inbox-toast{bottom:max(12px,env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:520px){.live-shell.pp-mobile-ready{--pp-mobile-header-height:64px}.live-shell.pp-mobile-ready .content{padding:16px 12px}.live-shell.pp-mobile-ready .pp-mobile-brand .pp-brand-logo{width:88px}}
+@media(prefers-reduced-motion:reduce){.pp-mobile-icon,.live-shell.pp-mobile-ready .sidebar{transition:none!important}}

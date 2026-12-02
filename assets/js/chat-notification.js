@@ -19,7 +19,7 @@
  const pushSupported=()=>desktopSupported()&&'serviceWorker' in navigator&&'PushManager' in window;
  const feedback=t=>document.querySelectorAll('[data-pn-feedback]').forEach(n=>n.textContent=t);
  function updateTitle(){document.title=prefs.title&&unread>0?'('+ (unread>99?'99+':unread)+') '+baseTitle:baseTitle;}
- function setUnread(n){unread=Number.isSafeInteger(n)&&n>=0?n:0;updateTitle();if(admin){const link=document.querySelector('.live-side a[href="?page=chat"]');if(link){let badge=link.querySelector('[data-chat-unread]');if(unread){if(!badge){badge=document.createElement('span');badge.className='crm-count';badge.setAttribute('data-chat-unread','');link.append(badge);}badge.textContent=String(unread);}else badge?.remove();}}}
+ function setUnread(n){unread=Number.isSafeInteger(n)&&n>=0?n:0;updateTitle();if(admin){const link=document.querySelector('.live-side a[href="?page=chat"]');if(link){let badge=link.querySelector('[data-chat-unread]');if(unread){if(!badge){badge=document.createElement('span');badge.className='crm-count';badge.setAttribute('data-chat-unread','');link.append(badge);}badge.textContent=String(unread);}else badge?.remove();}const mobile=document.querySelector('[data-pp-mobile-chat]');if(mobile){const count=mobile.querySelector('[data-pp-mobile-unread]');if(count){count.hidden=unread===0;count.textContent=unread>99?'99+':String(unread);}mobile.setAttribute('aria-label','Live Chat'+(unread?', '+unread+' unread messages':''));}}}
  function syncUI(){
   document.querySelectorAll('[data-pn-pref]').forEach(n=>{n.checked=!!prefs[n.dataset.pnPref];});
   document.querySelectorAll('[data-pn-desktop]').forEach(n=>{

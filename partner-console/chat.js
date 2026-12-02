@@ -30,6 +30,7 @@
   }
   function queueReceipts(){cancelAnimationFrame(receiptFrame);receiptFrame=requestAnimationFrame(receipts);}
   function sidebarUnread(total){
+   if(window.PPChatNotification){window.PPChatNotification.setUnread(Number(total));return;}
    const link=document.querySelector('.live-side a[href="?page=chat"]');if(!link)return;
    let b=link.querySelector('[data-chat-unread]');
    if(total>0){if(!b){b=node('span','crm-count');b.setAttribute('data-chat-unread','');link.append(b);}b.textContent=String(total);}else b?.remove();

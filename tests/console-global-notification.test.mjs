@@ -13,16 +13,16 @@ test('notification controller lives on persistent shell, not chat view; server b
 });
 test('overview receives first new message, toast/title/badge, pending sound after gesture, duplicates silent',async()=>{
  const events={},storage=new Map(),toast={hidden:true},boot={dataset:{pnLatest:'100',pnUnread:'0'}},audio={dataset:{}};
- let badge=null,plays=0,polls=0;
+ let badge=null,plays=0,polls=0;const mobileCount={hidden:true,textContent:''},mobile={label:'',querySelector:()=>mobileCount,setAttribute(k,v){if(k==='aria-label')this.label=v;}};
  const link={querySelector:()=>badge,append:n=>{badge=n}};
- const doc={title:'Partner Console',hidden:false,documentElement:{dataset:{}},addEventListener:(k,fn)=>{(events[k]??=[]).push(fn)},querySelector:s=>s==='[data-pn-console]'?boot:s==='[data-pn-inbox-toast]'?toast:s.includes('a[href=')?link:null,querySelectorAll:s=>s==='[data-pn-audio]'?[audio]:[],createElement:()=>({setAttribute(){},remove(){badge=null;}})};
+ const doc={title:'Partner Console',hidden:false,documentElement:{dataset:{}},addEventListener:(k,fn)=>{(events[k]??=[]).push(fn)},querySelector:s=>s==='[data-pn-console]'?boot:s==='[data-pn-inbox-toast]'?toast:s==='[data-pp-mobile-chat]'?mobile:s.includes('a[href=')?link:null,querySelectorAll:s=>s==='[data-pn-audio]'?[audio]:[],createElement:()=>({setAttribute(){},remove(){badge=null;}})};
  class AudioContext{constructor(){this.state='suspended';this.destination={};}resume(){this.state='running';return Promise.resolve();}decodeAudioData(){return Promise.resolve({});}createBufferSource(){return {connect(){},disconnect(){},start(){plays++}};}createGain(){return {gain:{},connect(){},disconnect(){}}}}
  const w={AudioContext,addEventListener(){}};w.top=w;w.self=w;
  const fetch=async url=>url.includes('mp3')?{ok:true,arrayBuffer:async()=>new ArrayBuffer(4)}:{ok:true,json:async()=>({latest_incoming:'101',unread:1})};
  const settle=async()=>{for(let i=0;i<20;i++)await Promise.resolve()};
  new Function('window','document','location','navigator','localStorage','fetch','setTimeout','clearTimeout','performance','URLSearchParams','AbortController',js)(w,doc,{pathname:'/partner-console/',search:'?page=overview'},{},{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},fetch,()=>++polls,()=>{}, {now:()=>2000},URLSearchParams,AbortController);
- await settle();assert.equal(toast.hidden,false);assert.equal(doc.title,'(1) Partner Console');assert.equal(badge.textContent,'1');assert.equal(plays,0);
+ await settle();assert.equal(toast.hidden,false);assert.equal(doc.title,'(1) Partner Console');assert.equal(badge.textContent,'1');assert.equal(mobileCount.hidden,false);assert.equal(mobileCount.textContent,'1');assert.equal(plays,0);
  events.pointerdown.forEach(fn=>fn());await settle();assert.equal(plays,1);assert.equal(audio.dataset.ready,'true');
  w.PPChatNotification.observe('101');await settle();assert.equal(plays,1);
- w.PPChatNotification.setUnread(0);assert.equal(doc.title,'Partner Console');assert.equal(badge,null);
+ w.PPChatNotification.setUnread(0);assert.equal(doc.title,'Partner Console');assert.equal(badge,null);assert.equal(mobileCount.hidden,true);assert.equal(mobile.label,'Live Chat');w.PPChatNotification.setUnread(120);assert.equal(mobileCount.textContent,'99+');assert.equal(mobile.label,'Live Chat, 120 unread messages');
 });

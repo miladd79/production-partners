@@ -24,7 +24,7 @@ test('new-message watermark is scoped, authenticated, and independent of read re
  assert.ok(admin.indexOf('if(!$user)')<admin.indexOf("==='notification'"));
  assert.ok(admin.includes("['latest_incoming'=>pp_chat_latest_incoming($db),'unread'"));
  assert.ok(widget.includes('incoming(c.latest_incoming)'));assert.ok(widget.includes('incoming(data.latest_incoming)'));
- assert.ok(index.includes('chat-notification.js?v=14.3.5'));assert.ok(live.includes('chat-notification.js?v=14.3.5'));
+ assert.ok(index.includes('chat-notification.js?v=14.3.6.1'));assert.ok(live.includes('chat-notification.js?v=14.3.6.1'));
 });
 test('tracker suppresses initial history, duplicates, regressions and invalid IDs without integer precision loss',()=>{
  const w={addEventListener(){}};w.top=w;w.self=w;

@@ -26,7 +26,7 @@
   const [name,file]=spec;if(typeof window[name]==='function')return Promise.resolve(window[name]);
   if(!loaded.has(name)){
    loaded.set(name,new Promise((resolve,reject)=>{
-    const script=document.createElement('script');script.src='/partner-console/'+file+(page==='chat'||page==='chat-contacts'?'?v=14.3.3':'?v=13.5.7');script.async=true;
+    const script=document.createElement('script');script.src='/partner-console/'+file+(page==='chat'||page==='chat-contacts'?'?v=14.3.6.1':'?v=13.5.7');script.async=true;
     const timer=setTimeout(()=>{script.remove();reject(Error('Workspace controls timed out.'));},12000);
     script.onload=()=>{clearTimeout(timer);typeof window[name]==='function'?resolve(window[name]):reject(Error('Workspace controls unavailable.'));};
     script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error('Workspace controls unavailable.'));};document.head.append(script);
@@ -58,7 +58,10 @@
     let badge=link.querySelector('[data-chat-unread]');if(data.chatUnread>0){if(!badge){badge=document.createElement('span');badge.className='crm-count';badge.setAttribute('data-chat-unread','');link.append(badge);}badge.textContent=String(data.chatUnread);}else badge?.remove();
    }
   }
-  const crumb=shell.querySelector('.breadcrumb b'),account=shell.querySelector('.topbar .account'),theme=shell.querySelector('[data-pp-theme]');
+  const crumb=shell.querySelector('.breadcrumb b'),account=shell.querySelector('.topbar .account'),mobileAccount=shell.querySelector('[data-pp-mobile-account]'),theme=shell.querySelector('[data-pp-theme]');
+  const mobileChat=shell.querySelector('[data-pp-mobile-chat]');if(mobileChat){if(data.page==='chat')mobileChat.setAttribute('aria-current','page');else mobileChat.removeAttribute('aria-current');}
+  if(Number.isSafeInteger(data.chatUnread)&&data.chatUnread>=0)window.PPChatNotification?.setUnread(data.chatUnread);
+  if(mobileAccount)mobileAccount.textContent=data.account;
   if(crumb)crumb.textContent=data.title;if(account)account.textContent=data.account;
   const returnURL=localURL('/partner-console/'+data.themeReturn);if(theme&&returnURL)theme.setAttribute('action',returnURL.href);
  }
