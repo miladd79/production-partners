@@ -3,9 +3,9 @@ declare(strict_types=1);
 if(!defined('PP_CONSOLE_ENTRY')||empty($user)||(int)$user['must_change_password']||empty($visitorDetail)){http_response_code(404);exit;}
 $v=$visitorDetail;
 $sections=array_column($v['sections'],null,'section_id');
-$sectionCount=count($sections);
+$sectionCount=count(array_intersect_key($sections,PP_ANALYTICS_SECTIONS));
+$legacy=$sections[PP_ANALYTICS_LEGACY_SECTION]??null;
 $events=['reach'=>'Section reached','state'=>'State changed','click'=>'Click'];
-$targets=['section'=>'Section','service-tab'=>'Service tab','stage-nav'=>'Process stage','review-nav'=>'Review navigation','faq-nav'=>'FAQ category','faq-question'=>'FAQ question','inquiry-service'=>'Service selection','inquiry-continue'=>'Continue inquiry','inquiry-back'=>'Back','inquiry-edit'=>'Edit inquiry','inquiry-send'=>'Send inquiry','inquiry-review'=>'Review inquiry','inquiry-received'=>'View confirmation'];
 ?>
 <section class="pa-record" id="<?=!empty($sessionFragment)?'pa-record-content':'pa-record-inline'?>" aria-label="Session details">
  <div class="pa-record-identity">
@@ -38,14 +38,15 @@ $targets=['section'=>'Section','service-tab'=>'Service tab','stage-nav'=>'Proces
     </div>
     <?php endforeach; ?>
    </div>
-   <p class="pa-metric-note">Depth measures observed section progress, not proof of reading. No recorded activity does not prove a section was never visited.</p>
+   <?php if($legacy): ?><div class="pa-record-section"><b><?=pp_e(PP_ANALYTICS_LEGACY_LABEL)?></b><small><?=number_format((int)$legacy['events'])?> events · <?=pp_e(pp_analytics_duration((int)$legacy['active_ms']))?></small><p class="pa-metric-note">Recorded before independent tracking. Not attributed to either Hero or Selected Work.</p></div><?php endif; ?>
+   <p class="pa-metric-note">Depth measures observed section progress, not proof of reading. Hero and Selected Work use separate progress ranges in motion mode and native section depth in static mode. No recorded activity does not prove a section was never visited.</p>
   </article>
  </section>
  <section class="pa-record-panel" data-pa-panel="timeline" aria-label="Timeline">
   <article class="pa-record-card">
    <div class="pa-record-heading"><?=pp_settings_icon('history')?><div><h3>Recent interactions</h3><p>Latest 40 events · newest first · server receipt time</p></div></div>
    <div class="pa-record-timeline"><?php foreach($v['timeline'] as $e): ?>
-    <div class="pa-record-event" data-event-type="<?=pp_e($e['event_type'])?>"><span class="pa-record-event-icon"><?=pp_settings_icon($e['event_type']==='click'?'person':($e['event_type']==='state'?'pulse':'device'))?></span><div class="pa-record-event-content"><div class="pa-record-event-head"><b><?=pp_e($events[$e['event_type']]??$e['event_type'])?></b><small><?=pp_e(pp_date($e['received_at']))?></small></div><p><?=pp_e(PP_ANALYTICS_SECTIONS[$e['section_id']]??$e['section_id'])?></p><small><?=pp_e($targets[$e['element_id']]??$e['element_id'])?><?php if($e['component_state']!=='default'): ?> · State: <?=pp_e($e['component_state'])?><?php endif; ?></small></div></div>
+    <div class="pa-record-event" data-event-type="<?=pp_e($e['event_type'])?>"><span class="pa-record-event-icon"><?=pp_settings_icon($e['event_type']==='click'?'person':($e['event_type']==='state'?'pulse':'device'))?></span><div class="pa-record-event-content"><div class="pa-record-event-head"><b><?=pp_e($events[$e['event_type']]??$e['event_type'])?></b><small><?=pp_e(pp_date($e['received_at']))?></small></div><p><?=pp_e(pp_analytics_section_label($e['section_id']))?></p><small><?=pp_e(pp_analytics_control_label($e['element_id']))?><?php if($e['component_state']!=='default'): ?> · State: <?=pp_e($e['component_state'])?><?php endif; ?></small></div></div>
    <?php endforeach; ?><?php if(!$v['timeline']): ?><p class="pa-empty">No reach, state or click events recorded yet.</p><?php endif; ?></div>
   </article>
  </section>

@@ -65,7 +65,7 @@ $mobileMax = max(1, (int)($heroMediaConfig['video']['mobile_max_width'] ?? 800))
         </span>
       </div>
     </div>
-    <section class="work" aria-labelledby="work-title">
+    <section class="work" id="work-section" aria-labelledby="work-title">
       <div class="work-heading" id="work-heading">
         <div class="section-eyebrow"><p class="eyebrow">WHAT WE DELIVER</p></div>
         <h2 id="work-title" tabindex="-1">Design made <span>tangible.</span></h2>

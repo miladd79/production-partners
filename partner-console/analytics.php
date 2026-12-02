@@ -3,7 +3,11 @@ declare(strict_types=1);
 if(!defined('PP_CONSOLE_ENTRY')){http_response_code(404);exit;}
 const PP_ANALYTICS_LAYOUT='pp-landing-13.4.1';
 const PP_ANALYTICS_POLICY='analytics-v1';
-const PP_ANALYTICS_SECTIONS=['hero-experience'=>'Hero & selected work','beyond-design'=>'Beyond the design','why-partner'=>'Our capabilities','white-label-partnership'=>'White-label partnership','how-we-work'=>'How we work','testimonials'=>'Testimonials','faq'=>'FAQ','project-handoff'=>'Project inquiry','site-footer'=>'Footer'];
+const PP_ANALYTICS_SECTIONS=['hero-intro'=>'Hero','work-section'=>'Selected Work','beyond-design'=>'Beyond the design','why-partner'=>'Our capabilities','white-label-partnership'=>'White-label partnership','how-we-work'=>'How we work','testimonials'=>'Testimonials','faq'=>'FAQ','project-handoff'=>'Project inquiry','site-footer'=>'Footer'];
+const PP_ANALYTICS_LEGACY_SECTION='hero-experience';
+const PP_ANALYTICS_LEGACY_LABEL='Legacy shared-stage activity';
+function pp_analytics_section_label(string $id):string{return $id===PP_ANALYTICS_LEGACY_SECTION?PP_ANALYTICS_LEGACY_LABEL:(PP_ANALYTICS_SECTIONS[$id]??$id);}
+function pp_analytics_control_label(string $id):string{static $labels=['section'=>'Section','hero-project-cta'=>'Discuss Your Project','hero-explore-work'=>'Explore Our Work','hero-scroll-explore'=>'Scroll to explore','hero-video-toggle'=>'Background video control','work-card-1'=>'Project card 1','work-card-2'=>'Project card 2','work-card-3'=>'Project card 3','work-card-4'=>'Project card 4','work-card-5'=>'Project card 5','service-tab'=>'Service tab','stage-nav'=>'Process stage','review-nav'=>'Review navigation','faq-nav'=>'FAQ category','faq-question'=>'FAQ question','inquiry-service'=>'Service selection','inquiry-continue'=>'Continue inquiry','inquiry-back'=>'Back','inquiry-edit'=>'Edit inquiry','inquiry-send'=>'Send inquiry','inquiry-review'=>'Review inquiry','inquiry-received'=>'View confirmation'];return $labels[$id]??ucfirst(str_replace('-',' ',$id));}
 const PP_ANALYTICS_TYPES=['reach','scroll','engagement','click','pointer','state','page_view'];
 function pp_analytics_enabled():bool{return getenv('PP_ANALYTICS_ENABLED')==='1'&&(pp_local()||pp_https());}
 function pp_analytics_scope():string{return pp_local()?'local':'production';}
@@ -78,6 +82,8 @@ function pp_analytics_state(string $section,mixed $state):string{
     if(!is_string($state)||strlen($state)>32)throw new InvalidArgumentException('Invalid state');
     $pattern=match($section){
         'hero-experience'=>'/\A(?:default|p(?:[0-9]|10))\z/',
+        'hero-intro'=>'/\A(?:default|p[0-7])\z/',
+        'work-section'=>'/\A(?:default|p(?:8|9|10))\z/',
         'why-partner'=>'/\A(?:default|print|fabricate|install)\z/',
         'how-we-work'=>'/\A(?:default|a[1-4])\z/',
         'testimonials'=>'/\A(?:default|r[0-7]-s[124])\z/',
@@ -91,14 +97,16 @@ function pp_analytics_state(string $section,mixed $state):string{
 function pp_analytics_event(mixed $raw):array{
     if(!is_array($raw)||array_is_list($raw)||array_diff(array_keys($raw),['id','page','seq','type','section','state','element','viewport','theme','layout','x','y','metric','offset']))throw new InvalidArgumentException('Invalid event fields');
     $type=pp_analytics_enum($raw['type']??null,PP_ANALYTICS_TYPES);
-    $section=pp_analytics_enum($raw['section']??null,$type==='page_view'?['page']:array_keys(PP_ANALYTICS_SECTIONS));
-    $element=pp_analytics_enum($raw['element']??null,['section','service-tab','stage-nav','review-nav','faq-nav','faq-question','inquiry-service','inquiry-continue','inquiry-back','inquiry-edit','inquiry-send','inquiry-review','inquiry-received']);
+    $section=pp_analytics_enum($raw['section']??null,$type==='page_view'?['page']:array_merge(array_keys(PP_ANALYTICS_SECTIONS),[PP_ANALYTICS_LEGACY_SECTION]));
+    $element=pp_analytics_enum($raw['element']??null,['section','hero-project-cta','hero-explore-work','hero-scroll-explore','hero-video-toggle','work-card-1','work-card-2','work-card-3','work-card-4','work-card-5','service-tab','stage-nav','review-nav','faq-nav','faq-question','inquiry-service','inquiry-continue','inquiry-back','inquiry-edit','inquiry-send','inquiry-review','inquiry-received']);
     $allowedElements=match($section){
+        'hero-intro'=>['section','hero-project-cta','hero-explore-work','hero-scroll-explore','hero-video-toggle'],
+        'work-section'=>['section','work-card-1','work-card-2','work-card-3','work-card-4','work-card-5'],
         'why-partner'=>['section','service-tab'],'how-we-work'=>['section','stage-nav'],'testimonials'=>['section','review-nav'],'faq'=>['section','faq-nav','faq-question'],'project-handoff'=>['section','inquiry-service','inquiry-continue','inquiry-back','inquiry-edit','inquiry-send','inquiry-review','inquiry-received'],default=>['section']};
     if(!in_array($element,$allowedElements,true)||($type!=='click'&&$element!=='section'))throw new InvalidArgumentException('Invalid target');
     if($section==='project-handoff'&&$type==='click'&&$element==='section')throw new InvalidArgumentException('Form coordinates not allowed');
     $x=$raw['x']??null;$y=$raw['y']??null;$metric=$raw['metric']??null;
-    $spatial=in_array($type,['click','pointer'],true)&&!in_array($section,['hero-experience','project-handoff'],true);
+    $spatial=in_array($type,['click','pointer'],true)&&!in_array($section,['hero-experience','hero-intro','work-section','project-handoff'],true);
     if($spatial){$x=pp_analytics_int($x,0,100);$y=pp_analytics_int($y,0,100);}
     elseif($x!==null||$y!==null||$type==='pointer')throw new InvalidArgumentException('Invalid coordinates');
     if($type==='scroll')$metric=pp_analytics_int($metric,0,10);
@@ -199,8 +207,9 @@ function pp_analytics_report(PDO $db,array $filters):array{
     $devices=pp_query($db,'SELECT s.device,COUNT(*) n'.$from.$where.' GROUP BY s.device ORDER BY n DESC',$params)->fetchAll();
     $sources=pp_query($db,'SELECT s.source_label,COUNT(*) n'.$from.$where.' GROUP BY s.source_label ORDER BY n DESC LIMIT 6',$params)->fetchAll();
     $reach=pp_query($db,"SELECT e.section_id,COUNT(DISTINCT s.id) n".$from." JOIN analytics_events e ON e.session_id=s.id AND e.event_type='reach'".$where.' GROUP BY e.section_id',$params)->fetchAll(PDO::FETCH_KEY_PAIR);
+    $splitSessions=(int)pp_query($db,"SELECT COUNT(DISTINCT s.id)".$from." JOIN analytics_events e ON e.session_id=s.id AND e.event_type='reach' AND e.section_id IN ('hero-intro','work-section')".$where,$params)->fetchColumn();
     $countries=pp_query($db,'SELECT s.country_code,COUNT(*) n'.$from.$where.' GROUP BY s.country_code ORDER BY n DESC,s.country_code',$params)->fetchAll();
-    return ['totals'=>$totals,'rows'=>$rows,'devices'=>$devices,'sources'=>$sources,'reach'=>$reach,'countries'=>$countries,'p'=>$p,'pages'=>max(1,(int)ceil((int)$totals['sessions']/20))];
+    return ['totals'=>$totals,'rows'=>$rows,'devices'=>$devices,'sources'=>$sources,'reach'=>$reach,'split_sessions'=>$splitSessions,'countries'=>$countries,'p'=>$p,'pages'=>max(1,(int)ceil((int)$totals['sessions']/20))];
 }
 function pp_analytics_detail(PDO $db,mixed $id):?array{
     if(!is_string($id)||!preg_match('/\A[a-f0-9]{16}\z/',$id))return null;

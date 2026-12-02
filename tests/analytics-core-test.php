@@ -36,4 +36,12 @@ check(pp_analytics_request_country(['GEOIP_COUNTRY_CODE'=>'CA'],'local')===null,
 check(pp_analytics_request_country(['GEOIP_COUNTRY_CODE'=>'CA'],'production')==='CA','trusted server geo variable');
 check(pp_analytics_request_country(['PP_GEO_COUNTRY'=>['CA'],'MM_COUNTRY_CODE'=>'GB'],'production')==='GB','invalid value falls back to valid server variable');
 check(pp_analytics_country_label(null,'local')==='Local test'&&pp_analytics_country_label(null,'production')==='Unknown','accurate missing geography labels');
+$hero=array_replace($e,['section'=>'hero-intro','state'=>'p7','element'=>'hero-explore-work','x'=>null,'y'=>null]);
+$work=array_replace($hero,['section'=>'work-section','state'=>'p10','element'=>'work-card-1']);
+check(pp_analytics_event($hero)===$hero&&pp_analytics_event($work)===$work,'independent hero and work controls');
+check(rejects(array_replace($hero,['element'=>'work-card-1']))&&rejects(array_replace($work,['element'=>'hero-project-cta'])),'cross-section control rejected');
+check(rejects(array_replace($hero,['state'=>'p8']))&&rejects(array_replace($work,['state'=>'p7'])),'state boundary enforced');
+check(rejects(array_replace($work,['x'=>10,'y'=>20])),'no shared-stage spatial coordinates');
+check(pp_analytics_event(array_replace($hero,['section'=>'hero-experience','state'=>'p10','element'=>'section']))['section']==='hero-experience','cached legacy collector stays historical');
+check(count(PP_ANALYTICS_SECTIONS)===10&&!isset(PP_ANALYTICS_SECTIONS['hero-experience']),'ten distinct current sections');
 echo "$n checks passed.\n";

@@ -1,4 +1,4 @@
-// Phase 13.4.3: browser-scoped visitor estimate, one view per document, existing collection gates.
+// Phase 13.5.2: independent hero and selected-work reporting without changing scroll motion.
 (()=>{
  const root=document.documentElement,box=document.querySelector('#pp-analytics-choice'),trigger=document.querySelector('#pp-an-trigger');
  if(!box||!trigger)return;
@@ -11,13 +11,14 @@
  const visitorKey='pp-analytics-browser-v1',approvalKey='pp-analytics-metrics-optin-v1';
  let visitor=null,documentPage='',documentViewSent=false;
  const key='pp-analytics-tab-v1',allow=box.querySelector('#pp-an-allow'),decline=box.querySelector('#pp-an-decline'),status=box.querySelector('#pp-an-status');
- const registry=['hero-experience','beyond-design','why-partner','white-label-partnership','how-we-work','testimonials','faq','project-handoff','site-footer'];
+ const registry=['hero-intro','work-section','beyond-design','why-partner','white-label-partnership','how-we-work','testimonials','faq','project-handoff','site-footer'];
  const sectionSelector=registry.map(id=>'#'+id).join(',');
  const random=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');
  let saved='';try{saved=sessionStorage.getItem(key)||'';}catch{}
  const savedMatch=/^(?:(pending|withdraw|expired|paused):)?([a-f0-9]{64})$/.exec(saved);
  let permission=savedMatch?.[1]||'',token=savedMatch?.[2]||'',active=false,busy=false,generation=0,queue=[],seq=0,page='',started=0,lastActivity=0,lastTick=0,lastPointer=0,lastFlush=0,timer=0,flushing=false,source=null,abort=null,retryAt=0;
  const reached=new Set(),progress=new Map(),states=new Map();
+ let lastMeasured=null,stageKey='',stageTimer=0;
  function browserVisitor(create=false){
   try{
    const saved=JSON.parse(localStorage.getItem(visitorKey)||'null');
@@ -52,9 +53,45 @@
   }catch{}
   return {label,medium:['organic','cpc','ppc','paid','paid_social','social','email','referral','display','affiliate','sms','qr','video'].includes(medium)?medium:null};
  }
+ // The controller's gallery morph and heading begin at 0.736 (hero-motion-config.js).
+ // This is an analytics-only boundary, not a change to the animation timeline.
+ const WORK_START=0.736;
+ const sharedIds=['hero-intro','work-section'];
+ const isShared=id=>sharedIds.includes(id);
+ function stageRegion(p){return p<WORK_START?'hero-intro':'work-section';}
+ function stageState(id,p){return 'p'+(id==='hero-intro'?int(p*10,0,7):int(p*10,8,10));}
+ function visibleHeight(r){return Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.top,0));}
+ function sectionObservation(el){
+  const h=window.__PP_HERO__;
+  if(isShared(el.id)&&h?.motion){
+   const p=h.progress;
+   if(!Number.isFinite(p)||stageRegion(p)!==el.id)return null;
+   const r=h.stage.getBoundingClientRect(),track=h.track.getBoundingClientRect();
+   // The opaque Beyond section covers the settled sticky gallery.
+   const cover=h.beyond?.getBoundingClientRect().top??Infinity;
+   const height=Math.max(0,Math.min(r.bottom,track.bottom,innerHeight,cover)-Math.max(r.top,track.top,0));
+   if(!r.height||height<Math.min(60,r.height*.15))return null;
+   const local=el.id==='hero-intro'?p/WORK_START:(p-WORK_START)/(1-WORK_START);
+   return {height,depth:int(Math.floor(local*10),0,10)};
+  }
+  const r=el.getBoundingClientRect(),height=visibleHeight(r);
+  if(!r.height||height<Math.min(60,r.height*.15))return null;
+  return {height,depth:int(Math.floor((Math.min(r.bottom,innerHeight)-r.top)/r.height*10),0,10)};
+ }
+ function interactionSection(target){
+  const el=target.closest?.(sectionSelector);
+  const h=window.__PP_HERO__;
+  if(h?.motion&&target.closest?.('#hero-stage')){
+   const owner=document.getElementById(stageRegion(h.progress));
+   if(!owner||!sectionObservation(owner)||(el&&el!==owner))return null;
+   return owner;
+  }
+  return el&&(!isShared(el.id)||sectionObservation(el))?el:null;
+ }
  function state(el){
   switch(el.id){
-   case 'hero-experience':{const p=window.__PP_HERO__?.progress;return Number.isFinite(p)?'p'+int(p*10,0,10):'default';}
+   case 'hero-experience':{const p=window.__PP_HERO__?.progress;return Number.isFinite(p)?'p'+int(p*10,0,10):'default';} // shared visual reference only, never emitted by registry
+   case 'hero-intro':case 'work-section':{const h=window.__PP_HERO__;return h?.motion&&Number.isFinite(h.progress)?stageState(el.id,h.progress):'default';}
    case 'why-partner':return ['print','fabricate','install'].includes(el.dataset.wpActive)?el.dataset.wpActive:'default';
    case 'how-we-work':{const i=el.querySelector('[data-hww-go][aria-current="step"]')?.dataset.hwwGo;return /^[0-3]$/.test(i||'')?'a'+(Number(i)+1):'default';}
    case 'testimonials':return /^r[0-7]-s[124]$/.test(el.dataset.analyticsPage||'')?el.dataset.analyticsPage:'default';
@@ -81,6 +118,13 @@
    return {'pp-ph-continue':'inquiry-continue','pp-ph-back':'inquiry-back','pp-ph-edit':'inquiry-edit','pp-ph-send':'inquiry-send','pp-ph-review':'inquiry-review','pp-ph-view-receipt':'inquiry-received'}[b.id]||null;
   }
   if(t.closest('form'))return null;
+  if(el.id==='hero-intro'){
+   if(t.closest('a.button-cta-primary[href="#project-handoff"]'))return 'hero-project-cta';
+   if(t.closest('a.text-link[href="#selected-work"]'))return 'hero-explore-work';
+   if(t.closest('a.scroll-link[href="#selected-work"]'))return 'hero-scroll-explore';
+   if(t.closest('#hero-video-toggle'))return 'hero-video-toggle';
+  }
+  if(el.id==='work-section'){const card=t.closest('.project-card');if(card&&/^[0-4]$/.test(card.dataset.index||''))return 'work-card-'+(Number(card.dataset.index)+1);}
   if(el.id==='why-partner'&&t.closest('[data-wp-tab]'))return 'service-tab';
   if(el.id==='how-we-work'&&t.closest('[data-hww-go],[data-hww-prev],[data-hww-next]'))return 'stage-nav';
   if(el.id==='testimonials'&&t.closest('[data-ts-prev],[data-ts-next]'))return 'review-nav';
@@ -90,35 +134,51 @@
  }
  function click(e){
   if(!active||!visible()||overlay()||!e.isTrusted)return;
-  const el=e.target.closest?.(sectionSelector);if(!el)return;
+  const el=interactionSection(e.target);if(!el)return;
   const target=element(e,el);if(!target)return;
   const extra={element:target};
-  if(!['hero-experience','project-handoff'].includes(el.id)){if(e.detail===0)return;const p=position(e,el);if(!p)return;Object.assign(extra,p);}
+  if(!isShared(el.id)&&el.id!=='project-handoff'){if(e.detail===0)return;const p=position(e,el);if(!p)return;Object.assign(extra,p);}
+  if(isShared(el.id))observeSection(el,sectionObservation(el));
   enqueue('click',el,extra);
  }
  function pointer(e){
   if(!active||!visible()||overlay()||!e.isTrusted||e.pointerType!=='mouse'||performance.now()-lastPointer<500)return;
-  const el=e.target.closest?.(sectionSelector);if(!el||['hero-experience','project-handoff'].includes(el.id)||!element(e,el))return;
+  const el=interactionSection(e.target);if(!el||isShared(el.id)||el.id==='project-handoff'||!element(e,el))return;
   const p=position(e,el);if(!p)return;lastPointer=performance.now();lastActivity=lastPointer;enqueue('pointer',el,p);
  }
  function interact(e){if(active&&e.isTrusted&&visible()&&!overlay())lastActivity=performance.now();}
+ function observeSection(el,observation){
+  if(!observation)return;
+  const k=el.id+'|'+viewport()+'|'+theme(),s=state(el);
+  if(!reached.has(k)){reached.add(k);enqueue('reach',el);}
+  if(states.get(k)!==s){states.set(k,s);if(s!=='default')enqueue('state',el);}
+  const d=observation.depth;
+  if(d!==null&&d>(progress.get(k)??-1)){progress.set(k,d);enqueue('scroll',el,{metric:d});}
+ }
  function sample(){
   if(!active)return;
   const now=performance.now(),dt=Math.min(5000,Math.max(0,Math.round(now-lastTick)));lastTick=now;
-  if(!visible()||overlay())return;
-  let dominant=null,area=0;
+  if(!visible()||overlay()){lastMeasured=null;return;}
+  // Attribute elapsed time to the previous measured owner, never both shared sections.
+  if(lastMeasured&&dt>0&&now-lastActivity<=30000)enqueue('engagement',lastMeasured.el,{metric:dt,state:lastMeasured.state,viewport:lastMeasured.viewport,theme:lastMeasured.theme});
+  let dominant=null,area=0,nextStage='';
   for(const id of registry){
    const el=document.getElementById(id);if(!el)continue;
-   const r=el.getBoundingClientRect(),h=Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.top,0));
-   if(!r.height||h<Math.min(60,r.height*.15))continue;
-   const k=id+'|'+viewport()+'|'+theme(),s=state(el);
-   if(!reached.has(k)){reached.add(k);enqueue('reach',el);}
-   if(states.get(k)!==s){states.set(k,s);if(s!=='default')enqueue('state',el);}
-   const d=id==='hero-experience'?(/^p\d+$/.test(s)?Number(s.slice(1)):null):int(Math.floor((Math.min(r.bottom,innerHeight)-r.top)/r.height*10),0,10);
-   if(d!==null&&d>(progress.get(k)??-1)){progress.set(k,d);enqueue('scroll',el,{metric:d});}
-   if(h>area){area=h;dominant=el;}
+   const observation=sectionObservation(el);if(!observation)continue;
+   observeSection(el,observation);
+   if(isShared(id))nextStage+=id+'|'+state(el)+';';
+   if(observation.height>area){area=observation.height;dominant=el;}
   }
-  if(dominant&&dt>0&&now-lastActivity<=30000)enqueue('engagement',dominant,{metric:dt});
+  stageKey=nextStage;
+  lastMeasured=dominant?{el:dominant,state:state(dominant),viewport:viewport(),theme:theme()}:null;
+ }
+ function scheduleStageSample(){
+  if(!active||stageTimer)return;
+  stageTimer=setTimeout(()=>{
+   stageTimer=0;if(!active||!visible()||overlay())return;
+   const next=sharedIds.map(id=>document.getElementById(id)).filter(el=>el&&sectionObservation(el)).map(el=>el.id+'|'+state(el)+';').join('');
+   if(next!==stageKey)sample();
+  },150);
  }
  async function post(payload,keepalive=false,signal){
   const r=await fetch('/api/analytics/index.php',{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),keepalive,signal});
@@ -126,7 +186,7 @@
   const data=await r.json();if(data.ok!==true)throw Error('Analytics request not confirmed');return data;
  }
  function timed(payload){const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);return post(payload,false,c.signal).finally(()=>clearTimeout(t));}
- function stop(){active=false;documentViewSent=false;generation++;clearInterval(timer);timer=0;queue=[];abort?.abort();abort=null;flushing=false;reached.clear();progress.clear();states.clear();}
+ function stop(){active=false;documentViewSent=false;generation++;clearTimeout(stageTimer);stageTimer=0;lastMeasured=null;stageKey='';clearInterval(timer);timer=0;queue=[];abort?.abort();abort=null;flushing=false;reached.clear();progress.clear();states.clear();}
  async function flush(keepalive=false){
   if(!active||flushing||!queue.length||performance.now()<retryAt)return;
   const stamp=generation,batch=queue.slice(0,40);flushing=true;abort=new AbortController();const c=abort,t=setTimeout(()=>c.abort(),10000);
@@ -179,7 +239,10 @@
  document.addEventListener('click',click,true);
  document.addEventListener('pointermove',pointer,{passive:true});
  for(const name of ['pointerdown','wheel','scroll','keydown','touchstart'])window.addEventListener(name,interact,{passive:true,capture:true});
- document.addEventListener('visibilitychange',()=>{lastTick=performance.now();if(document.hidden)void flush(true);});
+ window.addEventListener('scroll',scheduleStageSample,{passive:true});
+ window.addEventListener('blur',()=>{lastTick=performance.now();lastMeasured=null;});
+ window.addEventListener('focus',()=>{lastTick=performance.now();lastMeasured=null;scheduleStageSample();});
+ document.addEventListener('visibilitychange',()=>{lastTick=performance.now();lastMeasured=null;if(document.hidden)void flush(true);else scheduleStageSample();});
  window.addEventListener('pagehide',()=>void flush(true));
  // Consent is tab-scoped and expires at the server, not a persistent tracking cookie.
  // Never open a privacy panel automatically, including error states.

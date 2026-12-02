@@ -69,9 +69,14 @@ def tracking_contract():
     php = (ROOT / 'partner-console/analytics.php').read_text(encoding='utf-8')
     layout = re.search(r"const PP_ANALYTICS_LAYOUT='([^']+)'", php).group(1)
     registry = re.search(r'const registry=(\[[^\n]+\]);', js).group(1)
-    if json.loads(registry.replace("'", '"')) != SECTIONS or not re.fullmatch(r'[a-z0-9.-]{1,32}', layout) or f"layout:'{layout}'" not in js:
+    # Capture the unchanged physical stage; analytics now has two independent regions.
+    tracked = json.loads(registry.replace("'", '"'))
+    expected = ['hero-intro', 'work-section'] + SECTIONS[1:]
+    if tracked != expected or not re.fullmatch(r'[a-z0-9.-]{1,32}', layout) or f"layout:'{layout}'" not in js:
         raise RuntimeError('Collector contract changed; update the capture script before proceeding.')
     state = js[js.index(' function state(el){'):js.index(' function enqueue(')]
+    # Only the shared-stage visual state is used for hero snapshots; state() also
+    # references stageState for the new logical regions, which are not captured here.
     observe = "(id)=>{const int=(v,min,max)=>Math.max(min,Math.min(max,Math.round(v)));" + state + """
       const el=document.getElementById(id),r=el.getBoundingClientRect();
       return {state:state(el),theme:document.documentElement.dataset.theme,
