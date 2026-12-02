@@ -27,4 +27,13 @@ putenv('PP_CONSOLE_KEY='.str_repeat('z',64));
 try{pp_tg_decrypt($cipher);throw new RuntimeException('Wrong key accepted');}catch(RuntimeException $e){tg_check($e->getMessage()!=='Wrong key accepted','wrong key rejected');}
 $public=pp_tg_public(['token_cipher'=>$cipher,'revision'=>1,'ids'=>$ids,'bot_username'=>null]);
 tg_check($public['has_token']&&!array_key_exists('token_cipher',$public),'safe public projection');
-try{pp_tg_call($token,'sendMessage');throw new RuntimeException('Mutating method accepted');}catch(InvalidArgumentException){echo "PASS transport rejects mutating methods\n";}
+try{pp_tg_call($token,'deleteWebhook');throw new RuntimeException('Mutating method accepted');}catch(InvalidArgumentException){echo "PASS transport rejects unsupported methods\n";}
+
+$id='123456789';
+tg_check(pp_tg_delivery_result($id,['ok'=>true,'result'=>['chat'=>['id'=>123456789,'type'=>'private'],'message_id'=>7]])['state']==='connected','confirmed private recipient');
+tg_check(pp_tg_delivery_result($id,['ok'=>true,'result'=>['chat'=>['id'=>123456789,'type'=>'group'],'message_id'=>7]])['state']==='unknown','non-private result not connected');
+tg_check(pp_tg_delivery_result($id,['ok'=>true,'result'=>['chat'=>['id'=>987654321,'type'=>'private'],'message_id'=>7]])['state']==='unknown','wrong recipient not connected');
+tg_check(pp_tg_delivery_result($id,['ok'=>false,'state'=>'not_reachable'])['state']==='failed','blocked recipient');
+tg_check(pp_tg_delivery_result($id,['ok'=>false,'state'=>'network_error'])['state']==='unknown','network failure is not proof of rejection');
+$filtered=pp_tg_public(['token_cipher'=>$cipher,'ids'=>[$id],'admin_results'=>json_encode([['id'=>$id,'state'=>'connected','label'=>'ok'],['id'=>'987654321','state'=>'connected','label'=>'ok']])]);
+tg_check(count($filtered['admin_results'])===1&&!array_key_exists('token_cipher',$filtered),'stale recipient filtered out');

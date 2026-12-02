@@ -114,3 +114,23 @@
 .pp-tg-disconnect .btn{justify-self:start}
 @media(max-width:920px){.pp-tg-grid{grid-template-columns:1fr}}
 @media(max-width:540px){.pp-tg-health{grid-template-columns:1fr}.pp-tg-hero{flex-wrap:wrap;padding:15px}.pp-tg-title h2{font-size:20px}.pp-tg-state{margin-left:69px}.pp-tg-metric{padding:12px}.pp-settings-tabs a{padding:9px 8px;font-size:12px}}
+
+/* Phase 14.3.2 diagnostics — tint the entire administrator row, including its input. */
+.pp-tg-admin{transition:background .18s ease,border-color .18s ease}
+.pp-tg-admin[data-delivery=connected]{--tg-result:#32764c;background:color-mix(in srgb,var(--surface) 83%,#65b783 17%);border-color:color-mix(in srgb,var(--line) 32%,#65b783 68%)}
+.pp-tg-admin[data-delivery=failed],.pp-tg-admin[data-delivery=unknown]{--tg-result:#a44343;background:color-mix(in srgb,var(--surface) 89%,#e68484 11%);border-color:color-mix(in srgb,var(--line) 55%,#e68484 45%)}
+[data-theme=dark] .pp-tg-admin[data-delivery=connected]{--tg-result:#a4deb4}
+[data-theme=dark] .pp-tg-admin[data-delivery=failed],[data-theme=dark] .pp-tg-admin[data-delivery=unknown]{--tg-result:#f1afaf}
+.pp-tg-admin[data-delivery=connected] input,.pp-tg-admin[data-delivery=failed] input,.pp-tg-admin[data-delivery=unknown] input{background:transparent;border-color:color-mix(in srgb,var(--tg-result) 42%,var(--line))}
+.pp-tg-admin-result{color:var(--tg-result,var(--muted));font-size:10px;line-height:1.4;overflow-wrap:anywhere}
+.pp-tg-admin-result:empty,.pp-tg-test-feedback:empty,.pp-tg-warning[hidden]{display:none}
+.pp-tg-admin[data-delivery=connected] .pp-tg-admin-icon,.pp-tg-admin[data-delivery=failed] .pp-tg-admin-icon,.pp-tg-admin[data-delivery=unknown] .pp-tg-admin-icon{color:var(--tg-result);background:color-mix(in srgb,var(--surface) 65%,var(--tg-result) 35%)}
+.pp-tg-slots i[data-delivery=connected]{background:#65b783}
+.pp-tg-slots i[data-delivery=failed],.pp-tg-slots i[data-delivery=unknown]{background:#e68484}
+.pp-tg-test-feedback{font-size:12px;color:var(--muted);line-height:1.5}
+[data-tg-test][data-testing] button{cursor:wait;opacity:.7}
+[data-tg-test][data-testing] .pp-settings-icon{animation:pp-tg-check 1s ease-in-out infinite}
+@keyframes pp-tg-check{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.pp-tg-admin{transition:none}[data-tg-test][data-testing] .pp-settings-icon{animation:none}}
+
+.pp-tg-slots i[data-delivery=neutral]{background:var(--line)}

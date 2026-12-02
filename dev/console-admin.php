@@ -31,20 +31,21 @@ try {
             pp_chat_presence_migrate($db);
             pp_chat_media_migrate($db);
             pp_tg_migrate($db);
+            pp_tg_delivery_migrate($db);
         } finally { $db->query("SELECT RELEASE_LOCK('pp_console_migrate')"); }
-        echo "Migrations 13.2.001, 13.3.001, 13.3.002, 13.4.001, 13.4.002, 13.4.003, 13.5.001, 13.5.002, 14.1.001, 14.1.002, 14.1.003, 14.2.001 and 14.3.001 ready.\n";
+        echo "Migrations 13.2.001, 13.3.001, 13.3.002, 13.4.001, 13.4.002, 13.4.003, 13.5.001, 13.5.002, 14.1.001, 14.1.002, 14.1.003, 14.2.001 14.3.001 and 14.3.002 ready.\n";
     } elseif ($command==='check') {
         echo "Database connection: OK\n";
         if (strlen(pp_env('PP_CONSOLE_KEY'))<32) throw new RuntimeException('Console key is missing or too short');
         echo "Console key: configured\n";
         $versions=$db->query('SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN);
-        foreach (['13.2.001','13.3.001','13.3.002','13.4.001','13.4.002','13.4.003','13.5.001','13.5.002','14.1.001','14.1.002','14.1.003','14.2.001','14.3.001'] as $version) {
+        foreach (['13.2.001','13.3.001','13.3.002','13.4.001','13.4.002','13.4.003','13.5.001','13.5.002','14.1.001','14.1.002','14.1.003','14.2.001','14.3.001','14.3.002'] as $version) {
             if (!in_array($version,$versions,true)) throw new RuntimeException('Missing migration '.$version.'; run -Action Migrate');
             echo "Migration $version: OK\n";
         }
         if(!extension_loaded('fileinfo'))throw new RuntimeException('Enable PHP fileinfo for chat attachments.');
         if((int)$db->query('SELECT @@max_allowed_packet')->fetchColumn()<12*1024*1024)throw new RuntimeException('MariaDB max_allowed_packet must be at least 12 MiB for chat attachments.');
-        $db->query('SELECT revision,token_cipher,admin_ids,check_state,checked_at FROM telegram_integration LIMIT 0');
+        $db->query('SELECT revision,token_cipher,admin_ids,check_state,checked_at,admin_results FROM telegram_integration LIMIT 0');
         echo 'Telegram runtime: '.(function_exists('curl_init')&&function_exists('openssl_encrypt')?'ready for diagnostics':'enable PHP cURL and OpenSSL for diagnostics')."\n";
         // Check actual columns and tables, not only migration markers.
         foreach ([

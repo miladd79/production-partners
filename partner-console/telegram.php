@@ -17,8 +17,12 @@ function pp_tg_migrate(PDO $db): void {
     pp_query($db,'INSERT IGNORE INTO telegram_integration(id) VALUES (1)');
     pp_query($db,'INSERT IGNORE INTO schema_migrations(version) VALUES (?)',['14.3.001']);
 }
+function pp_tg_delivery_migrate(PDO $db): void {
+    $db->exec("ALTER TABLE telegram_integration ADD COLUMN IF NOT EXISTS admin_results TEXT NULL");
+    pp_query($db,'INSERT IGNORE INTO schema_migrations(version) VALUES (?)',['14.3.002']);
+}
 function pp_tg_ready(PDO $db): bool {
-    return (bool)pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['14.3.001'])->fetchColumn();
+    return (bool)pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['14.3.002'])->fetchColumn();
 }
 function pp_tg_id(mixed $value): ?string {
     if(is_int($value))$value=(string)$value;
@@ -70,7 +74,11 @@ function pp_tg_config(PDO $db,bool $lock=false): array {
 // The view receives only this projection. Never serialize ciphertext or plaintext tokens.
 function pp_tg_public(array $row): array {
     $keys=['revision','ids','notify_new','notify_messages','notify_media','bot_id','bot_username','checked_at','check_state','webhook_present','pending_updates','updated_at'];
-    return array_intersect_key($row,array_flip($keys))+['has_token'=>!empty($row['token_cipher'])];
+    $results=[];
+    foreach(json_decode($row['admin_results']??'[]',true)??[] as $result){
+        if(is_array($result)&&in_array($result['id']??null,$row['ids']??[],true)&&in_array($result['state']??null,['connected','failed','unknown'],true))$results[]=$result;
+    }
+    return array_intersect_key($row,array_flip($keys))+['has_token'=>!empty($row['token_cipher']),'admin_results'=>$results];
 }
 function pp_tg_authorized_actor(array $ids,array $from,array $chat): ?string {
     // Future update handlers must re-read the current allowlist, and call this after
@@ -97,15 +105,16 @@ function pp_tg_save(PDO $db,array $input,int $admin,bool $disconnect=false): voi
         $cipher=$disconnect?null:($token!==''?pp_tg_encrypt($token):$old['token_cipher']);
         if(!$disconnect&&$cipher===null&&$ids)throw new InvalidArgumentException('Add a bot token before saving administrators.');
         $flags=array_map(static fn($key)=>!$disconnect&&($input[$key]??null)==='1'?1:0,['notify_new','notify_messages','notify_media']);
+        $clearResults=$replace||$ids!==$old['ids']||$old['check_state']==='checking';
         $reset=($replace||$old['check_state']==='checking')?',bot_id=NULL,bot_username=NULL,checked_at=NULL,check_state=NULL,webhook_present=NULL,pending_updates=NULL':'';
-        pp_query($db,'UPDATE telegram_integration SET token_cipher=?,admin_ids=?,notify_new=?,notify_messages=?,notify_media=?,revision=revision+1,updated_by=?,updated_at=UTC_TIMESTAMP()'.$reset.' WHERE id=1',array_merge([$cipher,json_encode($ids,JSON_THROW_ON_ERROR)],$flags,[$admin]));
+        pp_query($db,'UPDATE telegram_integration SET token_cipher=?,admin_ids=?,notify_new=?,notify_messages=?,notify_media=?,revision=revision+1,updated_by=?,updated_at=UTC_TIMESTAMP()'.$reset.($clearResults?',admin_results=NULL':'').' WHERE id=1',array_merge([$cipher,json_encode($ids,JSON_THROW_ON_ERROR)],$flags,[$admin]));
         pp_audit($db,$admin,$disconnect?'telegram_disconnected':'telegram_settings_saved');
         $db->commit();
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 }
 // Fixed HTTPS destination and method allowlist. Never log URLs, tokens, response bodies or cURL errors.
 function pp_tg_call(string $token,string $method,array $data=[]): array {
-    if(!pp_tg_token($token)||!in_array($method,['getMe','getWebhookInfo'],true))throw new InvalidArgumentException('Unsupported Telegram request.');
+    if(!pp_tg_token($token)||!in_array($method,['getMe','getWebhookInfo','sendMessage'],true))throw new InvalidArgumentException('Unsupported Telegram request.');
     if(!function_exists('curl_init'))return ['ok'=>false,'state'=>'curl_missing'];
     $ch=curl_init('https://api.telegram.org/bot'.$token.'/'.$method);
     if($ch===false)return ['ok'=>false,'state'=>'network_error'];
@@ -127,16 +136,34 @@ function pp_tg_call(string $token,string $method,array $data=[]): array {
 function pp_tg_state_label(?string $state): string {
     return match($state){'ok'=>'Connection verified','invalid_token'=>'Token rejected','network_error'=>'Telegram unreachable','curl_missing'=>'PHP cURL required','rate_limited'=>'Telegram rate limit','not_reachable'=>'Recipient unavailable','request_rejected'=>'Request rejected','api_error'=>'Telegram API error','secret_error'=>'Saved token unavailable','checking'=>'Check in progress',default=>'Not tested'};
 }
-function pp_tg_test(PDO $db,int $admin,int $revision): string {
+function pp_tg_delivery_result(string $id,array $response): array {
+    $chat=$response['result']['chat']??[];
+    if(($response['ok']??false)===true&&($chat['type']??null)==='private'&&pp_tg_id($chat['id']??null)===$id&&!empty($response['result']['message_id']))return ['id'=>$id,'state'=>'connected','label'=>'Test message accepted'];
+    $state=$response['state']??'api_error';
+    return ['id'=>$id,'state'=>in_array($state,['request_rejected','not_reachable'],true)?'failed':'unknown','label'=>match($state){
+        'request_rejected'=>'Chat unavailable. Check ID and press Start.',
+        'not_reachable'=>'Bot blocked or chat unavailable.',
+        'rate_limited'=>'Telegram rate limit. Retry later.',
+        'network_error'=>'Network error. Delivery not confirmed.',
+        'invalid_token'=>'Token rejected. Delivery not confirmed.',
+        default=>'Delivery not confirmed.'
+    }];
+}
+function pp_tg_test(PDO $db,int $admin,int $revision): array {
+    if((int)$db->query("SELECT GET_LOCK('pp_tg_connection_test',0)")->fetchColumn()!==1)throw new DomainException('A connection test is already running.');
+    try{return pp_tg_test_locked($db,$admin,$revision);}
+    finally{$db->query("SELECT RELEASE_LOCK('pp_tg_connection_test')");}
+}
+function pp_tg_test_locked(PDO $db,int $admin,int $revision): array {
     $db->beginTransaction();
     try{
         $row=pp_tg_config($db,true);
         if((int)$row['revision']!==$revision||empty($row['token_cipher']))throw new DomainException('Save your bot token first or reload changed settings.');
-        if($row['checked_at']&&strtotime($row['checked_at'].' UTC')>time()-20)throw new DomainException('Wait 20 seconds before testing again.');
-        pp_query($db,"UPDATE telegram_integration SET checked_at=UTC_TIMESTAMP(),check_state='checking' WHERE id=1");
+        if($row['checked_at']&&strtotime($row['checked_at'].' UTC')>time()-60)throw new DomainException('Wait 60 seconds between connection tests.');
+        pp_query($db,"UPDATE telegram_integration SET checked_at=UTC_TIMESTAMP(),check_state='checking',admin_results=NULL WHERE id=1");
         $db->commit();
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
-    $state='secret_error';$botId=$username=null;$webhook=$pending=null;
+    $state='secret_error';$botId=$username=null;$webhook=$pending=null;$results=[];
     try{
         $token=pp_tg_decrypt($row['token_cipher']);$me=pp_tg_call($token,'getMe');
         $state=$me['ok']?'api_error':$me['state'];
@@ -151,8 +178,17 @@ function pp_tg_test(PDO $db,int $admin,int $revision): string {
             }
         }
     }catch(Throwable $e){$state='secret_error';}
-    $changed=pp_query($db,'UPDATE telegram_integration SET check_state=?,bot_id=?,bot_username=?,webhook_present=?,pending_updates=? WHERE id=1 AND revision=?',[$state,$state==='ok'?$botId:null,$state==='ok'?$username:null,$webhook,$pending,$revision])->rowCount();
+    foreach($row['ids'] as $id){
+        // Only the saved allowlist is used. Stop if configuration was replaced/revoked during the test.
+        if((int)pp_query($db,'SELECT revision FROM telegram_integration WHERE id=1')->fetchColumn()!==$revision)throw new DomainException('Settings changed during the test. Save and test again.');
+        if($state!=='ok'){$results[]=['id'=>$id,'state'=>'unknown','label'=>'Bot connection not verified'];continue;}
+        try{$result=pp_tg_call($token,'sendMessage',['chat_id'=>$id,'text'=>"I as Idea — Partner Console\nConnection test: this Telegram account can receive support notifications.",'disable_notification'=>true]);$results[]=pp_tg_delivery_result($id,$result);}
+        catch(Throwable $e){$results[]=['id'=>$id,'state'=>'unknown','label'=>'Delivery not confirmed.'];}
+    }
+    $changed=pp_query($db,'UPDATE telegram_integration SET check_state=?,bot_id=?,bot_username=?,webhook_present=?,pending_updates=?,admin_results=? WHERE id=1 AND revision=?',[$state,$state==='ok'?$botId:null,$state==='ok'?$username:null,$webhook,$pending,json_encode($results,JSON_THROW_ON_ERROR),$revision])->rowCount();
     if(!$changed)throw new DomainException('Settings changed during the test. Run it again.');
     pp_audit($db,$admin,'telegram_connection_test',$state==='ok'?'success':'denied');
-    return pp_tg_state_label($state).'.';
+    $public=pp_tg_public(pp_tg_config($db));
+    if((int)$public['revision']!==$revision)throw new DomainException('Settings changed during the test. Save and test again.');
+    return ['message'=>pp_tg_state_label($state).'.','settings'=>$public,'state_label'=>pp_tg_state_label($state),'checked_label'=>pp_date($public['checked_at'])];
 }
