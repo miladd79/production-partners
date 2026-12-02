@@ -29,7 +29,7 @@ test('unique legacy control center is explicitly estimated, unknown and incompat
  assert.equal(fixture(r,null)({target_id:'service-tab',x:null,y:null},r),null);
 });
 test('anchor registry parity, section-scoped server allowlist',()=>{
- const a=JSON.parse(anchors.slice(anchors.indexOf('const registry=')+15,anchors.indexOf(';\n function locate')));
+ const a=JSON.parse(anchors.match(/const registry\s*=\s*(\{[\s\S]*?^\});/m)[1]);
  const ids=Object.values(a).flatMap(Object.keys);
  assert.equal(ids.length,84);assert.equal(new Set(ids).size,84);
  for(const [section,map] of Object.entries(a)){

@@ -14,7 +14,7 @@ test('partnership precedes How We Work and replaces the temporary closing sectio
 });
 test('copy addresses brand, team and scope without promising unconfirmed service availability', () => {
   for (const phrase of ['Your brand.','Your team.','Your scope.','Need one service or coordinated project support?', 'confirm the right scope']) assert.ok(component.includes(phrase));
-  assert.ok(component.includes("href=\"<?= e($site['contact']) ?>\""));
+  assert.ok(component.includes('href="#project-handoff"'));
   assert.ok(hww.includes('production-ready specifications'));
   assert.ok(hww.includes('your approved design'));
   assert.ok(!component.includes('#project-enquiry'));
@@ -39,7 +39,7 @@ test('both contexts render a single vector master with namespaced gradient refer
   assert.ok(logo.includes('class="pp-brand-logo"'));
   assert.ok(logo.includes('pp-logo-leaf'));
   assert.ok(!/<(?:image|text)\b/.test(logo));
-  assert.ok(index.includes('href="assets/css/brand-logo.css"'));
+  assert.match(index, /href="assets\/css\/brand-logo\.css(?:\?v=[\d.]+)?"/);
   assert.ok(brand.includes('@keyframes pp-logo-frame'));
   assert.ok(brand.includes('@keyframes pp-logo-fill'));
 });

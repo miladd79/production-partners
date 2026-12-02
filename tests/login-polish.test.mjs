@@ -22,7 +22,7 @@ test('login uses shared header keyframes, respects reduced motion and natural ov
 });
 test('workspace no longer presents implementation phase labels',()=>{
  assert.doesNotMatch(workspace,/Phase\s+\d/);
- assert.ok(workspace.includes('Management workspace'));
+ assert.ok(workspace.includes('<h2>Quick access</h2>'));
 });
 test('reviews link and expanded responsive desktop spacing',()=>{
  assert.ok(header.includes('<a href="#testimonials">Google Reviews</a>'));

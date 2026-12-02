@@ -53,7 +53,7 @@ test('A3 captions connect to samples and the quality-control mark draws after pr
 
 test('A4 contains an installation frame, moving LED sweep, level target and final installed stamp', () => {
   for (const cls of ['hww-light', 'hww-led-sweep', 'hww-delivery', 'hww-install-outline', 'hww-install-corner-4', 'hww-install-level', 'hww-install-target', 'hww-install-stamp', 'hww-install-check']) {
-    assert.ok(component.includes('class="' + cls), 'missing ' + cls);
+    assert.ok(Array.from(component.matchAll(/class="([^"]+)"/g)).some(([, classes]) => classes.split(/\s+/).includes(cls)), 'missing ' + cls);
   }
   assert.ok(component.includes('>INSTALLED</text>'));
   assert.ok(styles.includes('@keyframes hww-led-travel'));

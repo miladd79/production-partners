@@ -39,6 +39,6 @@ test('admin security, safe status, migration and Linux worker',()=>{
  assert.ok(!projection.includes('webhook_secret'));assert.ok(!v.includes('webhook_secret_cipher'));
  assert.ok(v.includes('Production Webhook'));assert.ok(v.includes('Refresh transport health'));assert.ok(v.includes('Last accepted webhook'));
  assert.ok(cli.includes('pp_tg_webhook_migrate($db)'));assert.ok(cli.includes('14.3.007'));
- assert.ok(read('dev/production/telegram-worker.service').includes('telegram-worker\n'));
+ assert.match(read('dev/production/telegram-worker.service'), /^ExecStart=.*console-admin\.php telegram-worker\r?$/m);
  assert.ok(read('dev/production/telegram-tick.sh').includes('telegram-tick "$@"'));
 });

@@ -14,7 +14,7 @@ function withDriver(run) {
       scrollTo({top}) { y = Math.round(top); },
       addEventListener(name, fn) { callbacks.set(name, fn); }
     },
-    document: { hidden: false, documentElement: { hasAttribute: () => false },
+    document: { hidden: false, documentElement: { dataset: {}, hasAttribute: () => false },
       querySelector: () => null, addEventListener() {} },
     performance: { now: () => now },
     Element: class {},

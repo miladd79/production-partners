@@ -1,6 +1,6 @@
 """Run against a disposable, freshly bootstrapped live console only.
 Set PP_TEST_PASSWORD to the temporary CLI password, PP_TEST_USERNAME if not admin.
-The test changes the password and prints the new one only on successful rotation.
+The test changes the password. Set PP_TEST_NEW_PASSWORD to retain a known credential.
 Never run on production or an existing admin account.
 """
 import os, re, secrets, urllib.request, urllib.parse, urllib.error, http.cookiejar
@@ -23,10 +23,8 @@ check(req('live.php')[0]==404,'direct live blocked')
 check(req('',{'action':'login','csrf':'bad','username':user,'password':temp})[0]==403,'CSRF rejected')
 status,body=req('',{'action':'login','csrf':token(body),'username':user,'password':temp}); check(status==200 and 'Change the temporary password' in body,'first login forces password change')
 check(req('',{'action':'theme','csrf':token(body),'theme':'light'})[0]==403,'forced rotation blocks changes')
-# Print recovery value before modifying the disposable account, so a later test failure cannot lose it.
-print('Disposable account new password (keep privately):',new,flush=True)
 status,body=req('',{'action':'password','csrf':token(body),'current':temp,'new':new,'confirm':new}); check(status==200 and 'Sign in again' in body,'password rotated and session ended')
-status,body=req('',{'action':'login','csrf':token(body),'username':user,'password':new}); check(status==200 and 'Workspace operational' in body,'new credential works')
+status,body=req('',{'action':'login','csrf':token(body),'username':user,'password':new}); check(status==200 and 'id="pp-workspace" data-page="overview"' in body,'new credential works')
 status,body=req('?page=settings'); check(status==200 and 'Active sessions' in body,'authenticated settings')
 # Normal profile update requires no password; sensitive update must not be applied before confirmation.
 status,body=req('?page=settings',{'action':'profile','csrf':token(body),'username':user,'display_name':'QA Administrator','email':''})
