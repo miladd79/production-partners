@@ -2,15 +2,29 @@
  const root=document.querySelector('[data-hm-live]');if(!root)return;
  const frame=root.querySelector('iframe'),stage=root.querySelector('.hm-live-stage'),status=root.querySelector('[data-hm-status]'),details=root.querySelector('[data-hm-details]');
  const points=JSON.parse(root.dataset.points),total=Number(root.dataset.total),mode=root.dataset.mode;
- let preview=null,geometry=null,initializing=false;
- function size(){if(!geometry)return;const scale=Math.min(1,stage.clientWidth/geometry.width);frame.style.transform='scale('+scale+')';frame.style.top=(-geometry.cropTop*scale)+'px';frame.style.left=((stage.clientWidth-geometry.width*scale)/2)+'px';stage.style.height=Math.max(1,geometry.cropHeight*scale)+'px';}
+ let preview=null,geometry=null,initializing=false,scale=1;
+ // The console uses document scrolling today. Also support a future enclosing
+ // scrollable workspace/dialog without forcing the document to jump.
+ function forwardScroll(delta){
+  if(!Number.isFinite(delta)||!delta)return;
+  let remaining=delta;
+  for(let el=stage.parentElement;el&&el!==document.body&&el!==document.documentElement;el=el.parentElement){
+   if(!/^(auto|scroll|overlay)$/.test(getComputedStyle(el).overflowY))continue;
+   const max=Math.max(0,el.scrollHeight-el.clientHeight),before=el.scrollTop;
+   const next=Math.max(0,Math.min(max,before+remaining));
+   if(next!==before)el.scrollTo({top:next,behavior:'instant'});
+   remaining-=next-before;if(Math.abs(remaining)<.0001)return;
+  }
+  window.scrollBy({top:remaining,behavior:'instant'});
+ }
+ function size(){if(!geometry)return;scale=Math.min(1,stage.clientWidth/geometry.width);frame.style.transform='scale('+scale+')';frame.style.top=(-geometry.cropTop*scale)+'px';frame.style.left=((stage.clientWidth-geometry.width*scale)/2)+'px';stage.style.height=Math.max(1,geometry.cropHeight*scale)+'px';}
  function render(){if(!preview)return;const r=preview.render(points,mode);if(geometry&&!geometry.warning)status.textContent=['click','pointer'].includes(mode)&&r.mapped<total?'Live section · '+r.mapped.toLocaleString()+' of '+total.toLocaleString()+' mapped':'Live section';if(details&&['click','pointer'].includes(mode))details.textContent='Element mapped: '+r.element.toLocaleString()+' · Matching geometry: '+r.geometry.toLocaleString()+' · Relative estimate: '+r.relative.toLocaleString()+' · Control center estimate: '+r.center.toLocaleString()+' · Count only: '+Math.max(0,total-r.mapped).toLocaleString()+'. Historical and responsive positions may be approximate.';}
  async function init(){if(initializing)return;initializing=true;try{
    for(let i=0;i<100;i++){preview=frame.contentWindow?.PPHeatmapPreview;if(preview)break;await new Promise(r=>setTimeout(r,100));}
    if(!preview)throw Error('Preview unavailable. Reload the console.');
    geometry=await Promise.race([preview.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('Preview timed out. Reload to retry.')),20000))]);
    frame.style.width=geometry.width+'px';frame.style.height=geometry.height+'px';
-   size();render();if(geometry.warning)status.textContent=geometry.warning;root.dataset.ready='1';
+   size();preview.connectScroll({scale:()=>scale,forward:forwardScroll});render();if(geometry.warning)status.textContent=geometry.warning;root.dataset.ready='1';
   }catch(e){preview=null;status.textContent='Live preview unavailable. Recorded totals are retained.';root.dataset.ready='error';if(details)details.textContent=total.toLocaleString()+' samples recorded; preview could not be rendered. Reload to retry.';}}
  frame.addEventListener('load',init,{once:true});void init();
  if(window.ResizeObserver)new ResizeObserver(size).observe(stage);else window.addEventListener('resize',size);

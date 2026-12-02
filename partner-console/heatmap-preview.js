@@ -62,6 +62,63 @@
   for(const p of [...cells.values()].sort((a,b)=>a.n-b.n)){const level=Math.min(5,Math.max(0,Math.ceil(Math.sqrt(p.n/peak)*6)-1));shape.append(node('circle',{cx:p.x/p.n,cy:p.y/p.n,r:radius,fill:'url(#pp-hm-'+level+')'}));}
   return counts;
  }
+ // Wheel input is expressed in visible panel CSS pixels, while the iframe
+ // scrolls in its original (unscaled) CSS pixels. Consume only its available
+ // distance and hand off the remainder synchronously to the containing panel.
+ function splitScrollDelta(y,min,max,delta){
+  const next=Math.max(min,Math.min(max,y+delta));
+  return {next,remainder:delta-(next-y)};
+ }
+ let scrollBridge=null,virtualY=null,actualY=null,touch=null;
+ function routeVertical(delta){
+  if(!scrollBridge||!range||!Number.isFinite(delta)||delta===0)return false;
+  const scale=scrollBridge.scale();
+  if(!Number.isFinite(scale)||scale<=0)return false;
+  const current=window.scrollY;
+  if(virtualY===null||actualY!==current)virtualY=Math.max(range.min,Math.min(range.max,current));
+  const result=splitScrollDelta(virtualY,range.min,range.max,delta/scale);
+  virtualY=result.next;
+  if(!locked&&Math.abs(current-result.next)>.01)window.scrollTo({top:result.next,behavior:'instant'});
+  actualY=window.scrollY;
+  const remainder=result.remainder*scale;
+  if(Math.abs(remainder)>.0001)scrollBridge.forward(remainder);
+  return true;
+ }
+ function onWheel(e){
+  if(!e.cancelable||e.ctrlKey||e.metaKey||e.shiftKey||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+  const scale=scrollBridge?.scale()??1;
+  const unit=e.deltaMode===1?16:e.deltaMode===2?innerHeight*scale:1;
+  if(routeVertical(e.deltaY*unit)){e.preventDefault();e.stopImmediatePropagation();}
+ }
+ function onTouchStart(e){
+  touch=e.touches.length===1?{id:e.touches[0].identifier,x:e.touches[0].screenX,y:e.touches[0].screenY,axis:null}:null;
+ }
+ function onTouchMove(e){
+  if(!touch||e.touches.length!==1){touch=null;return;}
+  const t=e.touches[0];if(t.identifier!==touch.id||!e.cancelable)return;
+  const dx=touch.x-t.screenX,dy=touch.y-t.screenY;
+  if(!touch.axis){
+   if(Math.max(Math.abs(dx),Math.abs(dy))<4)return;
+   touch.axis=Math.abs(dy)>=Math.abs(dx)?'y':'x';
+  }
+  if(touch.axis==='y'&&routeVertical(dy)){e.preventDefault();e.stopImmediatePropagation();}
+  touch.x=t.screenX;touch.y=t.screenY;
+ }
+ function onScrollKey(e){
+  if(!e.cancelable||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
+  const page=innerHeight*(scrollBridge?.scale()??1)*.9;
+  const delta=({'ArrowDown':40,'ArrowUp':-40,'PageDown':page,'PageUp':-page,' ':e.shiftKey?-page:page,'Home':-1000000,'End':1000000})[e.key];
+  if(delta!==undefined&&routeVertical(delta)){e.preventDefault();e.stopImmediatePropagation();}
+ }
+ function connectScroll(bridge){
+  if(scrollBridge||!range||!bridge||typeof bridge.forward!=='function'||typeof bridge.scale!=='function')return;
+  scrollBridge=bridge;
+  window.addEventListener('wheel',onWheel,{capture:true,passive:false});
+  window.addEventListener('touchstart',onTouchStart,{capture:true,passive:true});
+  window.addEventListener('touchmove',onTouchMove,{capture:true,passive:false});
+  for(const name of ['touchend','touchcancel'])window.addEventListener(name,()=>{touch=null;},{capture:true,passive:true});
+  window.addEventListener('keydown',onScrollKey,true);
+ }
  function clampScroll(){
   if(!range||locked)return;
   const y=Math.min(range.max,Math.max(range.min,scrollY));
@@ -112,7 +169,9 @@
   if(section!=='site-header')html.setAttribute('data-hm-hide-header','');
   const r=rect();if(!r.width||!r.height)throw Error('Section has no measurable geometry');
   locked=section==='site-header'||(shared&&h.motion);
-  const start=scrollY+r.top;range={min:Math.max(0,start),max:Math.max(0,start+Math.max(0,r.height-innerHeight))};
+  const start=scrollY+r.top,limit=Math.max(0,document.scrollingElement.scrollHeight-innerHeight);
+  const min=Math.max(0,Math.min(limit,Math.round(start)));
+  range=locked?{min:scrollY,max:scrollY}:{min,max:Math.max(min,Math.min(limit,Math.round(start+Math.max(0,r.height-innerHeight))))};
   if(locked){html.setAttribute('data-hm-lock','');h.stageScroll?.cancel();const pin=scrollY;addEventListener('scroll',()=>{if(Math.abs(scrollY-pin)>1)scrollTo(0,pin);},{passive:true});}
   layer=document.createElement('div');layer.id='pp-hm-live-layer';shape=node('svg',{preserveAspectRatio:'none','aria-hidden':'true'});layer.append(shape);document.body.append(layer);
   addEventListener('scroll',clampScroll,{passive:true});
@@ -121,5 +180,5 @@
  }
  const ready=prepare();ready.catch(()=>{});
  // No requests, persistence, navigation or public analytics from this API.
- window.PPHeatmapPreview={ready,render(points,kind){lastPoints=Array.isArray(points)?points:[];mode=kind;return draw();}};
+ window.PPHeatmapPreview={ready,connectScroll,render(points,kind){lastPoints=Array.isArray(points)?points:[];mode=kind;return draw();}};
 })();
