@@ -1,0 +1,10 @@
+/* Persistent workspace shell; status occupies no space during normal use. */
+.pp-workspace-status[hidden],.pp-workspace-status [hidden]{display:none!important}
+.pp-workspace-status{position:sticky;top:0;z-index:25;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 18px;background:var(--surface2);border-bottom:1px solid var(--line);color:var(--muted);font-size:12px;min-height:38px}
+.pp-workspace-status[data-kind=loading]{position:fixed;top:0;left:0;right:0;height:3px;min-height:0;padding:0;border:0;overflow:hidden;background:transparent;pointer-events:none;z-index:100}
+.pp-workspace-status[data-kind=loading]::after{content:'';height:3px;width:35%;background:var(--green);animation:pp-workspace-progress .95s ease-in-out infinite}
+.pp-workspace-status[data-kind=loading]>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pp-workspace-status[data-kind=error]{color:var(--red)}
+#pp-workspace[aria-busy=true]{cursor:progress}
+@keyframes pp-workspace-progress{from{transform:translateX(-100%)}to{transform:translateX(385%)}}
+@media(prefers-reduced-motion:reduce){.pp-workspace-status[data-kind=loading]::after{animation:none;width:100%;transform:none}}

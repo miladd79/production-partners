@@ -10,7 +10,7 @@
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
     try{
       const data=new URLSearchParams(new FormData(form));data.set('theme',theme);
-      const r=await fetch(form.action,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},body:data,signal:controller.signal});
+      const r=await fetch(form.getAttribute('action')||location.href,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'},body:data,signal:controller.signal});
       if(!r.ok||!r.headers.get('Content-Type')?.includes('application/json'))throw Error('Theme not confirmed');
       const result=await r.json();if(result.ok!==true||result.theme!==theme)throw Error('Theme not confirmed');
       document.documentElement.dataset.theme=theme;

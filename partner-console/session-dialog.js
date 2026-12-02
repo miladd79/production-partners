@@ -1,6 +1,6 @@
 // Read-only session record, fetched only when requested.
-(()=>{
- const dialog=document.querySelector('#pa-session-dialog');
+window.PPConsoleSession=function(root=document){
+ const dialog=root.querySelector('#pa-session-dialog');
  if(!dialog?.showModal||!window.fetch||!window.AbortController)return;
  const body=dialog.querySelector('[data-pa-body]'),title=dialog.querySelector('#pa-dialog-title'),announcement=dialog.querySelector('[data-pa-announcement]');
  let opener=null,request=null,outside=false,epoch=0;
@@ -38,7 +38,7 @@
   }catch(e){if(dialog.open&&stamp===epoch)message(e.name==='AbortError'?'Request timed out. Please retry.':e.message,true);}
   finally{clearTimeout(timer);if(stamp===epoch){request=null;body.removeAttribute('aria-busy');}}
  }
- document.addEventListener('click',e=>{
+ root.addEventListener('click',e=>{
   const link=e.target.closest?.('[data-pa-open]');if(!link||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||dialog.open)return;
   try{dialog.showModal();}catch{return;}e.preventDefault();opener=link;dialog.scrollTop=0;title.focus({preventScroll:true});void load(link);
  });
@@ -56,4 +56,5 @@
   epoch++;request?.abort();request=null;outside=false;body.replaceChildren();body.removeAttribute('aria-busy');announcement.textContent='';
   opener?.focus({preventScroll:true});opener=null;
  });
-})();
+ return ()=>{epoch++;request?.abort();request=null;if(dialog.open)dialog.close();};
+};

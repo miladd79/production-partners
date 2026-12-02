@@ -1,8 +1,9 @@
 // Native top layer; only authenticated, on-demand detail fragments are loaded.
-(()=>{
-  const dialog=document.querySelector('#crm-inquiry-dialog');if(!dialog?.showModal)return;
+window.PPConsoleInquiry=function(root=document){
+  const dialog=root.querySelector('#crm-inquiry-dialog');if(!dialog?.showModal)return;
   const body=dialog.querySelector('[data-crm-body]'),title=dialog.querySelector('#crm-dialog-title');
   let opener=null,detailURL=null,controller=null,busy=false,dirty=false,refreshing=false,outside=false,activeTab='overview';
+  let disposed=false;const refreshController=new AbortController();
   const announcement=dialog.querySelector('[data-crm-announcement]');
   const error=message=>{const p=document.createElement('p');p.className='notice';p.setAttribute('role','alert');p.textContent=message;return p;};
   async function load(url,options={},signal){
@@ -46,7 +47,7 @@
     e.preventDefault();selectTab(tabs[next].dataset.crmTab,true);
   });
   async function open(link){
-    if(dialog.open||refreshing)return;
+    if(disposed||dialog.open||refreshing)return;
     opener=link;detailURL=new URL(link.href,location.href);detailURL.searchParams.set('fragment','inquiry');
     activeTab='overview';announcement.textContent='Loading inquiry…';body.textContent='Loading inquiry…';dialog.showModal();dialog.scrollTop=0;title.focus({preventScroll:true});
     controller=new AbortController();const current=controller;
@@ -54,17 +55,23 @@
     catch(e){if(dialog.open&&controller===current&&e.name!=='AbortError')body.replaceChildren(error(e.message));}
   }
   async function refresh(){
-    const r=await fetch(location.href,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000)});
+    const url=location.href;
+    const r=await fetch(url,{credentials:'same-origin',cache:'no-store',headers:{'X-PP-Workspace':'1',Accept:'application/json'},signal:AbortSignal.any([AbortSignal.timeout(15000),refreshController.signal])});
     if(!r.ok)throw Error();
-    const d=new DOMParser().parseFromString(await r.text(),'text/html');
+    const data=await r.json();
+    if(data.version!==1||data.page!=='inquiries'||typeof data.html!=='string'||!Number.isSafeInteger(data.newCount)||data.newCount<0)throw Error();
+    const d=new DOMParser().parseFromString(data.html,'text/html');
     if(!d.querySelector('.crm-inbox')||!d.querySelector('.crm-metrics'))throw Error();
-    for(const selector of ['.crm-inbox','.crm-metrics','.live-side']){
-      const old=document.querySelector(selector),next=d.querySelector(selector);
+    if(disposed||!dialog.isConnected||location.href!==url)return;
+    for(const selector of ['.crm-inbox','.crm-metrics']){
+      const old=root.querySelector(selector),next=d.querySelector(selector);
       if(old&&next)old.replaceWith(document.importNode(next,true));
     }
+    const link=document.querySelector('.live-side a[href="?page=inquiries"]');
+    if(link){let badge=link.querySelector('.crm-count');if(data.newCount){if(!badge){badge=document.createElement('span');badge.className='crm-count';link.append(badge);}badge.textContent=String(data.newCount);}else badge?.remove();}
   }
   function close(){if(!busy&&dialog.open)dialog.close();}
-  document.addEventListener('click',e=>{
+  root.addEventListener('click',e=>{
     const link=e.target.closest?.('[data-crm-open]');
     if(!link||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
     e.preventDefault();void open(link);
@@ -76,7 +83,9 @@
   dialog.addEventListener('close',async()=>{
     controller?.abort();controller=null;outside=false;
     const href=opener?.getAttribute('href');
-    if(dirty){dirty=false;refreshing=true;try{await refresh();}catch{document.querySelector('.crm-inbox')?.prepend(error('Changes may be saved. Reload the inbox for current data.'));}finally{refreshing=false;}}
+    if(disposed)return;
+    if(dirty){dirty=false;refreshing=true;try{await refresh();}catch{if(!disposed)root.querySelector('.crm-inbox')?.prepend(error('Changes may be saved. Reload the inbox for current data.'));}finally{refreshing=false;}}
+    if(disposed)return;
     const next=[...document.querySelectorAll('[data-crm-open]')].find(a=>a.getAttribute('href')===href);
     (next||document.querySelector('.crm-filters input[name=q]'))?.focus({preventScroll:true});
     body.replaceChildren();announcement.textContent='';activeTab='overview';opener=null;detailURL=null;
@@ -94,4 +103,5 @@
     catch(e){announcement.textContent='Unable to confirm changes.';form.prepend(error(e.message+' Your input is retained; check the record before retrying.'));}
     finally{busy=false;dialog.removeAttribute('aria-busy');buttons.forEach(b=>b.disabled=false);}
   });
-})();
+  return ()=>{disposed=true;controller?.abort();refreshController.abort();if(dialog.open)dialog.close();};
+};

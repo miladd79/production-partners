@@ -48,7 +48,7 @@ test('parent hands off to nearest scrollable ancestor and remaining document',()
  const code=parent.slice(parent.indexOf(' function forwardScroll('),parent.indexOf(' function size('));
  const body={},html={},el={parentElement:body,scrollHeight:1000,clientHeight:400,scrollTop:580,scrollTo({top}){this.scrollTop=top}};
  const stage={parentElement:el};let outer=0;
- const run=new Function('stage','document','getComputedStyle','window',code+'\nreturn forwardScroll;')(stage,{body,documentElement:html},()=>({overflowY:'auto'}),{scrollBy({top}){outer+=top}});
+ const run=new Function('stage','document','getComputedStyle','window','disposed','root',code+'\nreturn forwardScroll;')(stage,{body,documentElement:html},()=>({overflowY:'auto'}),{scrollBy({top}){outer+=top}},false,{isConnected:true});
  run(50);assert.equal(el.scrollTop,600);assert.equal(outer,30);run(-40);assert.equal(el.scrollTop,560);assert.equal(outer,30);
 });
 test('bridge connected on ready, loading frame cannot trap pointer',()=>{
