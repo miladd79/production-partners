@@ -43,6 +43,12 @@ function pp_settings_return(array $get,array $pages): string {
         foreach(['q','status','sort','p'] as $key) if(isset($get[$key])) $query[$key]=$filters[$key];
         $id=pp_inquiry_id($get['id']??null); if($id!==null)$query['id']=$id;
     }
+    if($page==='sessions'){
+        if(in_array($get['days']??null,['7','30','90'],true))$query['days']=$get['days'];
+        if(in_array($get['device']??null,['Desktop','Mobile','Tablet','Unknown'],true))$query['device']=$get['device'];
+        if(is_string($get['p']??null)&&ctype_digit($get['p']))$query['p']=max(1,min(10000,(int)$get['p']));
+        if(is_string($get['sid']??null)&&preg_match('/\A[a-f0-9]{16}\z/',$get['sid']))$query['sid']=$get['sid'];
+    }
     return '?'.http_build_query($query,'','&',PHP_QUERY_RFC3986);
 }
 function pp_settings_icon(string $key): string {

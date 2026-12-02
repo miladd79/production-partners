@@ -37,6 +37,7 @@ export function initTestimonials(root) {
       if(active) card.removeAttribute('aria-hidden');else card.setAttribute('aria-hidden','true');
     }
     prev.disabled=start===0;next.disabled=end>=total;range.textContent=rangeLabel(start,size,total);
+    root.dataset.analyticsPage='r'+start+'-s'+size;
     clearTimeout(changeTimer);root.removeAttribute('data-ts-change');
     if(animate&&motion()){void board.offsetWidth;root.setAttribute('data-ts-change','');changeTimer=setTimeout(()=>root.removeAttribute('data-ts-change'),540);}
   }

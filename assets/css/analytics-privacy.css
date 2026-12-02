@@ -1,0 +1,17 @@
+/* Optional analytics is not a modal and never locks the landing scroll. */
+.pp-an-choice[hidden],.pp-an-trigger[hidden],.pp-an-choice [hidden]{display:none!important}
+.pp-an-choice,.pp-an-trigger{--an-bg:#fafbf7;--an-ink:#203329;--an-line:#cbd5c9;--an-accent:#436d49;--an-muted:#586a5c;font-family:var(--font-body,Manrope,Arial,sans-serif);color:var(--an-ink);background:var(--an-bg)}
+:root[data-theme=dark] .pp-an-choice,:root[data-theme=dark] .pp-an-trigger{--an-bg:#202b23;--an-ink:#f1f2eb;--an-line:#36463b;--an-accent:#a6c5a5;--an-muted:#9faf9f}
+.pp-an-choice{position:fixed;right:18px;bottom:58px;z-index:90;display:flex;align-items:flex-start;gap:12px;width:min(440px,calc(100% - 28px));max-height:calc(100dvh - 80px);overflow:auto;padding:17px;border:1px solid var(--an-line);border-radius:12px;box-shadow:0 12px 48px #0003}
+.pp-an-icon{width:35px;height:35px;flex:none;display:grid;place-items:center;border:1px solid var(--an-line);border-radius:8px;color:var(--an-accent)}
+.pp-an-icon svg,.pp-an-trigger svg{width:18px;height:18px;flex:none}
+.pp-an-content{min-width:0}.pp-an-content h2{font-size:18px;line-height:1.2;margin:3px 0 8px;color:var(--an-ink)}
+.pp-an-kicker{font-size:9px!important;text-transform:uppercase;letter-spacing:.1em;color:var(--an-accent)!important}
+.pp-an-content p{font-size:12px;line-height:1.55;margin:0;color:var(--an-muted)}
+.pp-an-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:13px}
+.pp-an-actions button,.pp-an-trigger{border:1px solid var(--an-line);border-radius:7px;padding:9px 11px;font-size:11px;font-weight:650;background:var(--an-bg);color:var(--an-ink);cursor:pointer}
+.pp-an-actions button{flex:1 1 125px}.pp-an-actions button:last-child{background:var(--an-ink);color:var(--an-bg);border-color:var(--an-ink)}
+.pp-an-actions button:disabled{opacity:.6;cursor:wait}.pp-an-actions button:focus-visible,.pp-an-trigger:focus-visible{outline:2px solid var(--an-accent);outline-offset:3px}
+#pp-an-status:not(:empty){margin-top:9px}
+.pp-an-trigger{position:fixed;right:18px;bottom:15px;z-index:89;display:flex;align-items:center;gap:7px;box-shadow:0 3px 18px #0002}
+@media(max-width:480px){.pp-an-choice{right:14px;padding:13px;gap:9px}.pp-an-trigger{right:14px}}

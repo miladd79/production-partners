@@ -1,0 +1,158 @@
+<?php
+declare(strict_types=1);
+if(!defined('PP_CONSOLE_ENTRY')){http_response_code(404);exit;}
+const PP_ANALYTICS_LAYOUT='pp-landing-13.4.1';
+const PP_ANALYTICS_POLICY='analytics-v1';
+const PP_ANALYTICS_SECTIONS=['hero-experience'=>'Hero & selected work','beyond-design'=>'Beyond the design','why-partner'=>'Our capabilities','white-label-partnership'=>'White-label partnership','how-we-work'=>'How we work','testimonials'=>'Testimonials','faq'=>'FAQ','project-handoff'=>'Project inquiry','site-footer'=>'Footer'];
+const PP_ANALYTICS_TYPES=['reach','scroll','engagement','click','pointer','state'];
+function pp_analytics_enabled():bool{return getenv('PP_ANALYTICS_ENABLED')==='1'&&(pp_local()||pp_https());}
+function pp_analytics_scope():string{return pp_local()?'local':'production';}
+function pp_analytics_migrate(PDO $db):void{
+    if(pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['13.4.001'])->fetch())return;
+    foreach([
+        "CREATE TABLE IF NOT EXISTS privacy_consents (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE, policy_version VARCHAR(32) NOT NULL, scope ENUM('local','production') NOT NULL, granted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, expires_at DATETIME NOT NULL, withdrawn_at DATETIME NULL, event_count INT UNSIGNED NOT NULL DEFAULT 0, INDEX(granted_at)) ENGINE=InnoDB",
+        "CREATE TABLE IF NOT EXISTS visitor_sessions (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, public_id CHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE, consent_id BIGINT UNSIGNED NOT NULL, browser VARCHAR(32) NOT NULL, device VARCHAR(16) NOT NULL, viewport VARCHAR(12) NOT NULL, source_label VARCHAR(64) NOT NULL, source_medium VARCHAR(32) NULL, layout_version VARCHAR(32) NOT NULL, started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, last_seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, event_count INT UNSIGNED NOT NULL DEFAULT 0, active_ms BIGINT UNSIGNED NOT NULL DEFAULT 0, click_count INT UNSIGNED NOT NULL DEFAULT 0, INDEX(consent_id,last_seen_at), INDEX(started_at,device), FOREIGN KEY(consent_id) REFERENCES privacy_consents(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS analytics_events (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, event_key CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE, session_id BIGINT UNSIGNED NOT NULL, page_key CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, sequence_no INT UNSIGNED NOT NULL, event_type VARCHAR(16) NOT NULL, section_id VARCHAR(32) NOT NULL, component_state VARCHAR(32) NOT NULL, element_id VARCHAR(32) NOT NULL, viewport VARCHAR(12) NOT NULL, theme ENUM('light','dark') NOT NULL, layout_version VARCHAR(32) NOT NULL, x TINYINT UNSIGNED NULL, y TINYINT UNSIGNED NULL, metric INT UNSIGNED NULL, offset_ms INT UNSIGNED NOT NULL, received_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX(session_id,id), INDEX(layout_version,viewport,section_id,component_state,event_type,received_at), FOREIGN KEY(session_id) REFERENCES visitor_sessions(id) ON DELETE CASCADE) ENGINE=InnoDB",
+        "CREATE TABLE IF NOT EXISTS analytics_rate_limits (bucket_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, window_started DATETIME NOT NULL, attempts INT UNSIGNED NOT NULL, INDEX(window_started)) ENGINE=InnoDB"
+    ] as $sql)$db->exec($sql);
+    pp_query($db,'INSERT INTO schema_migrations(version) VALUES (?)',['13.4.001']);
+}
+function pp_analytics_token(mixed $value,int $length=64):string{
+    if(!is_string($value)||strlen($value)!==$length||!ctype_xdigit($value)||strtolower($value)!==$value)throw new InvalidArgumentException('Invalid identifier');
+    return $value;
+}
+function pp_analytics_enum(mixed $value,array $allowed):string{
+    if(!is_string($value)||!in_array($value,$allowed,true))throw new InvalidArgumentException('Invalid option');
+    return $value;
+}
+function pp_analytics_int(mixed $value,int $min,int $max):int{
+    if(!is_int($value)||$value<$min||$value>$max)throw new InvalidArgumentException('Invalid number');
+    return $value;
+}
+function pp_analytics_state(string $section,mixed $state):string{
+    if(!is_string($state)||strlen($state)>32)throw new InvalidArgumentException('Invalid state');
+    $pattern=match($section){
+        'hero-experience'=>'/\A(?:default|p(?:[0-9]|10))\z/',
+        'why-partner'=>'/\A(?:default|print|fabricate|install)\z/',
+        'how-we-work'=>'/\A(?:default|a[1-4])\z/',
+        'testimonials'=>'/\A(?:default|r[0-7]-s[124])\z/',
+        'faq'=>'/\A(?:default|g[0-3]-q(?:[0-2]|none))\z/',
+        'project-handoff'=>'/\A(?:default|step[1-4])\z/',
+        default=>'/\Adefault\z/'
+    };
+    if(!preg_match($pattern,$state))throw new InvalidArgumentException('Invalid state');
+    return $state;
+}
+function pp_analytics_event(mixed $raw):array{
+    if(!is_array($raw)||array_is_list($raw)||array_diff(array_keys($raw),['id','page','seq','type','section','state','element','viewport','theme','layout','x','y','metric','offset']))throw new InvalidArgumentException('Invalid event fields');
+    $type=pp_analytics_enum($raw['type']??null,PP_ANALYTICS_TYPES);
+    $section=pp_analytics_enum($raw['section']??null,array_keys(PP_ANALYTICS_SECTIONS));
+    $element=pp_analytics_enum($raw['element']??null,['section','service-tab','stage-nav','review-nav','faq-nav','faq-question','inquiry-service','inquiry-continue','inquiry-back','inquiry-edit','inquiry-send','inquiry-review','inquiry-received']);
+    $allowedElements=match($section){
+        'why-partner'=>['section','service-tab'],'how-we-work'=>['section','stage-nav'],'testimonials'=>['section','review-nav'],'faq'=>['section','faq-nav','faq-question'],'project-handoff'=>['section','inquiry-service','inquiry-continue','inquiry-back','inquiry-edit','inquiry-send','inquiry-review','inquiry-received'],default=>['section']};
+    if(!in_array($element,$allowedElements,true)||($type!=='click'&&$element!=='section'))throw new InvalidArgumentException('Invalid target');
+    if($section==='project-handoff'&&$type==='click'&&$element==='section')throw new InvalidArgumentException('Form coordinates not allowed');
+    $x=$raw['x']??null;$y=$raw['y']??null;$metric=$raw['metric']??null;
+    $spatial=in_array($type,['click','pointer'],true)&&!in_array($section,['hero-experience','project-handoff'],true);
+    if($spatial){$x=pp_analytics_int($x,0,100);$y=pp_analytics_int($y,0,100);}
+    elseif($x!==null||$y!==null||$type==='pointer')throw new InvalidArgumentException('Invalid coordinates');
+    if($type==='scroll')$metric=pp_analytics_int($metric,0,10);
+    elseif($type==='engagement')$metric=pp_analytics_int($metric,1,5000);
+    elseif($metric!==null)throw new InvalidArgumentException('Invalid metric');
+    return ['id'=>pp_analytics_token($raw['id']??null,32),'page'=>pp_analytics_token($raw['page']??null,32),'seq'=>pp_analytics_int($raw['seq']??null,1,1000000),'type'=>$type,'section'=>$section,'state'=>pp_analytics_state($section,$raw['state']??null),'element'=>$element,'viewport'=>pp_analytics_enum($raw['viewport']??null,['mobile','tablet','desktop']),'theme'=>pp_analytics_enum($raw['theme']??null,['light','dark']),'layout'=>pp_analytics_enum($raw['layout']??null,[PP_ANALYTICS_LAYOUT]),'x'=>$x,'y'=>$y,'metric'=>$metric,'offset'=>pp_analytics_int($raw['offset']??null,0,86400000)];
+}
+function pp_analytics_source(mixed $input):array{
+    if($input===null)return ['label'=>'Direct / unknown','medium'=>null];
+    if(!is_array($input)||array_is_list($input)||array_diff(array_keys($input),['label','medium']))throw new InvalidArgumentException('Invalid source');
+    $label=pp_analytics_enum($input['label']??null,['Direct / unknown','Tagged campaign','Referral','Google','Bing','DuckDuckGo','Yahoo','Instagram','Facebook','LinkedIn','TikTok','YouTube','WhatsApp','Telegram','ChatGPT','Newsletter','Email','X']);
+    $medium=$input['medium']??null;
+    if($medium!==null)$medium=pp_analytics_enum($medium,['organic','cpc','ppc','paid','paid_social','social','email','referral','display','affiliate','sms','qr','video']);
+    return ['label'=>$label,'medium'=>$medium];
+}
+function pp_analytics_batch(mixed $input):array{
+    if(!is_array($input)||!array_is_list($input)||count($input)<1||count($input)>40)throw new InvalidArgumentException('Invalid batch');
+    $out=[];foreach($input as $event){$v=pp_analytics_event($event);$out[$v['id']]=$v;}return array_values($out);
+}
+function pp_analytics_rate(PDO $db,string $ip):void{
+    $key=hash_hmac('sha256','analytics:'.$ip,pp_env('PP_CONSOLE_KEY'));
+    $db->beginTransaction();
+    try{
+        pp_query($db,'INSERT IGNORE INTO analytics_rate_limits(bucket_key,window_started,attempts) VALUES (?,UTC_TIMESTAMP(),0)',[$key]);
+        $row=pp_query($db,'SELECT attempts,window_started<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 MINUTE) expired FROM analytics_rate_limits WHERE bucket_key=? FOR UPDATE',[$key])->fetch();
+        if((int)$row['expired']){pp_query($db,'UPDATE analytics_rate_limits SET window_started=UTC_TIMESTAMP(),attempts=0 WHERE bucket_key=?',[$key]);$row['attempts']=0;}
+        if((int)$row['attempts']>=120)throw new OverflowException('Rate limited');
+        pp_query($db,'UPDATE analytics_rate_limits SET attempts=attempts+1 WHERE bucket_key=?',[$key]);$db->commit();
+    }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+}
+function pp_analytics_grant(PDO $db,string $token):void{
+    $hash=hash('sha256',$token);$scope=pp_analytics_scope();
+    pp_query($db,'INSERT IGNORE INTO privacy_consents(token_hash,policy_version,scope,expires_at) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 24 HOUR))',[$hash,PP_ANALYTICS_POLICY,$scope]);
+    $row=pp_query($db,'SELECT id FROM privacy_consents WHERE token_hash=? AND policy_version=? AND scope=? AND withdrawn_at IS NULL AND expires_at>UTC_TIMESTAMP()',[$hash,PP_ANALYTICS_POLICY,$scope])->fetch();
+    if(!$row)throw new DomainException('Consent expired or withdrawn');
+}
+function pp_analytics_revoke(PDO $db,string $token):void{
+    $db->beginTransaction();
+    try{
+        $row=pp_query($db,'SELECT id FROM privacy_consents WHERE token_hash=? AND scope=? FOR UPDATE',[hash('sha256',$token),pp_analytics_scope()])->fetch();
+        if($row){pp_query($db,'DELETE FROM visitor_sessions WHERE consent_id=?',[$row['id']]);pp_query($db,'UPDATE privacy_consents SET withdrawn_at=COALESCE(withdrawn_at,UTC_TIMESTAMP()),event_count=0 WHERE id=?',[$row['id']]);}
+        $db->commit();
+    }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+}
+function pp_analytics_store(PDO $db,string $token,array $events,array $source,string $ua):int{
+    $db->beginTransaction();
+    try{
+        $consent=pp_query($db,'SELECT id,event_count FROM privacy_consents WHERE token_hash=? AND scope=? AND policy_version=? AND withdrawn_at IS NULL AND expires_at>UTC_TIMESTAMP() FOR UPDATE',[hash('sha256',$token),pp_analytics_scope(),PP_ANALYTICS_POLICY])->fetch();
+        if(!$consent)throw new DomainException('Consent expired or withdrawn');
+        $ids=array_column($events,'id');
+        $exists=pp_query($db,'SELECT event_key FROM analytics_events WHERE event_key IN ('.implode(',',array_fill(0,count($ids),'?')).')',$ids)->fetchAll(PDO::FETCH_COLUMN);
+        $events=array_values(array_filter($events,static fn($e)=>!in_array($e['id'],$exists,true)));
+        if(!$events){$db->commit();return 0;}
+        if((int)$consent['event_count']+count($events)>10000)throw new OverflowException('Session allowance reached');
+        $session=pp_query($db,'SELECT id FROM visitor_sessions WHERE consent_id=? AND last_seen_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 MINUTE) AND started_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 12 HOUR) ORDER BY id DESC LIMIT 1',[$consent['id']])->fetch();
+        if(!$session){
+            pp_query($db,'INSERT INTO visitor_sessions(public_id,consent_id,browser,device,viewport,source_label,source_medium,layout_version) VALUES (?,?,?,?,?,?,?,?)',[bin2hex(random_bytes(8)),$consent['id'],pp_inquiry_browser($ua),pp_inquiry_device($ua),$events[0]['viewport'],$source['label']??'Direct / unknown',$source['medium'],PP_ANALYTICS_LAYOUT]);
+            $sid=$db->lastInsertId();
+        }else $sid=$session['id'];
+        $count=$active=$clicks=0;
+        foreach($events as $e){
+            $s=pp_query($db,'INSERT INTO analytics_events(event_key,session_id,page_key,sequence_no,event_type,section_id,component_state,element_id,viewport,theme,layout_version,x,y,metric,offset_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[$e['id'],$sid,$e['page'],$e['seq'],$e['type'],$e['section'],$e['state'],$e['element'],$e['viewport'],$e['theme'],$e['layout'],$e['x'],$e['y'],$e['metric'],$e['offset']]);
+            $count+=$s->rowCount();if($e['type']==='engagement')$active+=$e['metric'];if($e['type']==='click')$clicks++;
+        }
+        pp_query($db,'UPDATE visitor_sessions SET last_seen_at=UTC_TIMESTAMP(),event_count=event_count+?,active_ms=active_ms+?,click_count=click_count+? WHERE id=?',[$count,$active,$clicks,$sid]);
+        pp_query($db,'UPDATE privacy_consents SET event_count=event_count+? WHERE id=?',[$count,$consent['id']]);
+        $db->commit();return $count;
+    }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+}
+function pp_analytics_prune(PDO $db):void{
+    $db->exec('DELETE FROM privacy_consents WHERE granted_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 90 DAY)');
+    $db->exec('DELETE FROM analytics_rate_limits WHERE window_started<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY)');
+}
+function pp_analytics_filters(array $get):array{
+    $days=in_array($get['days']??null,['7','30','90'],true)?(int)$get['days']:7;
+    $device=in_array($get['device']??null,['Desktop','Mobile','Tablet','Unknown'],true)?$get['device']:'';
+    $p=is_string($get['p']??null)&&ctype_digit($get['p'])?max(1,min(10000,(int)$get['p'])):1;
+    return ['days'=>$days,'device'=>$device,'p'=>$p];
+}
+function pp_analytics_report(PDO $db,array $filters):array{
+    $days=$filters['days'];$where=" WHERE c.scope=? AND c.withdrawn_at IS NULL AND c.granted_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 90 DAY) AND s.started_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL $days DAY)";
+    $params=[pp_analytics_scope()];if($filters['device']!==''){$where.=' AND s.device=?';$params[]=$filters['device'];}
+    $from=' FROM visitor_sessions s JOIN privacy_consents c ON c.id=s.consent_id';
+    $totals=pp_query($db,'SELECT COUNT(*) sessions,COALESCE(SUM(s.event_count),0) events,COALESCE(SUM(s.active_ms),0) active_ms,COALESCE(SUM(s.click_count),0) clicks'.$from.$where,$params)->fetch();
+    $p=min($filters['p'],max(1,(int)ceil((int)$totals['sessions']/20)));$offset=($p-1)*20;
+    $rows=pp_query($db,'SELECT s.public_id,s.browser,s.device,s.viewport,s.source_label,s.source_medium,s.started_at,s.last_seen_at,s.event_count,s.active_ms,s.click_count,s.layout_version'.$from.$where." ORDER BY s.started_at DESC,s.id DESC LIMIT 20 OFFSET $offset",$params)->fetchAll();
+    $devices=pp_query($db,'SELECT s.device,COUNT(*) n'.$from.$where.' GROUP BY s.device ORDER BY n DESC',$params)->fetchAll();
+    $sources=pp_query($db,'SELECT s.source_label,COUNT(*) n'.$from.$where.' GROUP BY s.source_label ORDER BY n DESC LIMIT 6',$params)->fetchAll();
+    $reach=pp_query($db,"SELECT e.section_id,COUNT(DISTINCT s.id) n".$from." JOIN analytics_events e ON e.session_id=s.id AND e.event_type='reach'".$where.' GROUP BY e.section_id',$params)->fetchAll(PDO::FETCH_KEY_PAIR);
+    return ['totals'=>$totals,'rows'=>$rows,'devices'=>$devices,'sources'=>$sources,'reach'=>$reach,'p'=>$p,'pages'=>max(1,(int)ceil((int)$totals['sessions']/20))];
+}
+function pp_analytics_detail(PDO $db,mixed $id):?array{
+    if(!is_string($id)||!preg_match('/\A[a-f0-9]{16}\z/',$id))return null;
+    $s=pp_query($db,'SELECT s.* FROM visitor_sessions s JOIN privacy_consents c ON c.id=s.consent_id WHERE s.public_id=? AND c.scope=? AND c.withdrawn_at IS NULL AND c.granted_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 90 DAY)',[$id,pp_analytics_scope()])->fetch();
+    if(!$s)return null;
+    $s['sections']=pp_query($db,"SELECT section_id,COUNT(*) events,SUM(CASE WHEN event_type='engagement' THEN metric ELSE 0 END) active_ms,MAX(CASE WHEN event_type='scroll' THEN metric ELSE NULL END) progress FROM analytics_events WHERE session_id=? GROUP BY section_id",[$s['id']])->fetchAll();
+    $s['timeline']=pp_query($db,'SELECT event_type,section_id,component_state,element_id,received_at FROM analytics_events WHERE session_id=? AND event_type IN (\'reach\',\'state\',\'click\') ORDER BY id DESC LIMIT 40',[$s['id']])->fetchAll();
+    return $s;
+}
+function pp_analytics_duration(int $ms):string{
+    $s=(int)round($ms/1000);return $s>=60?intdiv($s,60).'m '.($s%60).'s':$s.'s';
+}

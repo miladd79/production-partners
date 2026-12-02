@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
-define('PP_CONSOLE_ENTRY',true); require dirname(__DIR__).'/partner-console/core.php'; require dirname(__DIR__).'/partner-console/inquiries.php';
+define('PP_CONSOLE_ENTRY',true); require dirname(__DIR__).'/partner-console/core.php'; require dirname(__DIR__).'/partner-console/inquiries.php'; require dirname(__DIR__).'/partner-console/analytics.php';
 try {
     $db=pp_db(); $command=$argv[1]??'';
     if ($command==='migrate') {
@@ -21,14 +21,15 @@ try {
             }
             pp_inquiry_migrate($db);
             pp_inquiry_attribution_migrate($db);
+            pp_analytics_migrate($db);
         } finally { $db->query("SELECT RELEASE_LOCK('pp_console_migrate')"); }
-        echo "Migrations 13.2.001, 13.3.001 and 13.3.002 ready.\n";
+        echo "Migrations 13.2.001, 13.3.001, 13.3.002 and 13.4.001 ready.\n";
     } elseif ($command==='check') {
         echo "Database connection: OK\n";
         if (strlen(pp_env('PP_CONSOLE_KEY'))<32) throw new RuntimeException('Console key is missing or too short');
         echo "Console key: configured\n";
         $versions=$db->query('SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN);
-        foreach (['13.2.001','13.3.001','13.3.002'] as $version) {
+        foreach (['13.2.001','13.3.001','13.3.002','13.4.001'] as $version) {
             if (!in_array($version,$versions,true)) throw new RuntimeException('Missing migration '.$version.'; run -Action Migrate');
             echo "Migration $version: OK\n";
         }
@@ -41,6 +42,8 @@ try {
             'SELECT id,password_hash FROM admin_users LIMIT 0'
         ] as $sql) $db->query($sql);
         echo "Inquiry schema: OK\n";
+        foreach (['SELECT id,token_hash,scope,policy_version,expires_at,withdrawn_at,event_count FROM privacy_consents LIMIT 0','SELECT id,public_id,consent_id,viewport,event_count,active_ms,click_count FROM visitor_sessions LIMIT 0','SELECT event_key,session_id,page_key,sequence_no,event_type,section_id,component_state,element_id,viewport,theme,layout_version,x,y,metric,offset_ms FROM analytics_events LIMIT 0','SELECT bucket_key,window_started,attempts FROM analytics_rate_limits LIMIT 0'] as $sql) $db->query($sql);
+        echo "Analytics schema: OK\n";
         echo "Read-only readiness check complete. No inquiry was created.\n";
     } elseif ($command==='create-admin') {
         $name=pp_username($argv[2]??'admin'); if (!pp_valid_username($name)) throw new RuntimeException('Username must be 3–48 ASCII letters, numbers, dot, dash or underscore');
@@ -53,6 +56,7 @@ try {
             echo "Username: $name\nTemporary password (change on first login): $password\n";
         } finally { $db->query("SELECT RELEASE_LOCK('pp_console_bootstrap')"); }
     } elseif ($command==='prune') {
+        pp_analytics_prune($db);
         $db->exec('DELETE FROM admin_login_attempts WHERE window_started<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY)');
         $db->exec('DELETE FROM inquiry_rate_limits WHERE window_started<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY)');
         $db->exec('DELETE FROM admin_sessions WHERE expires_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 7 DAY)');
