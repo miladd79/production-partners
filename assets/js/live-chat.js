@@ -24,7 +24,7 @@
  function resetConversation(){
   const hadConversation=!!ref||activeConversation;
   ref=null;activeConversation=false;signature='';pending=null;seen.clear();cancelAnimationFrame(receiptFrame);
-  composer.reset();media.stopAudio(messages);send.reset();messages.querySelectorAll('.pp-chat-message').forEach(n=>n.remove());
+  composer.reset();media.disposeAudio(messages);send.reset();messages.querySelectorAll('.pp-chat-message').forEach(n=>n.remove());
   if(hadConversation)start.reset();
   start.hidden=false;thread.hidden=true;updateUnread(0);
  }
@@ -33,7 +33,7 @@
   if(!c){resetConversation();return;}
   activeConversation=true;updateUnread(c?.unread_visitor??0);
   start.hidden=true;thread.hidden=false;
-  if(ref!==c.reference){ref=c.reference;signature='';pending=null;seen.clear();composer.reset();media.stopAudio(messages);send.reset();messages.querySelectorAll('.pp-chat-message').forEach(n=>n.remove());}
+  if(ref!==c.reference){ref=c.reference;signature='';pending=null;seen.clear();composer.reset();media.disposeAudio(messages);send.reset();messages.querySelectorAll('.pp-chat-message').forEach(n=>n.remove());}
   const sig=c.messages.map(m=>m.id+':'+Number(m.read)).join(',');
   if(sig!==signature){
    const atEnd=messages.scrollHeight-messages.scrollTop-messages.clientHeight<65;
@@ -46,10 +46,10 @@
     if(m.sender==='system'&&wa&&/^https:\/\/wa\.me\/[1-9][0-9]{7,14}$/.test(wa)){const a=document.createElement('a');a.href=wa;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Continue on WhatsApp ↗';div.append(a);}
     messages.append(div);
    }
-   for(const old of existing.values()){media.stopAudio(old);old.remove();}
+   for(const old of existing.values()){media.disposeAudio(old);old.remove();}
    if(initial||atEnd)messages.scrollTop=messages.scrollHeight;else messages.scrollTop=previousTop;
   }
-  send.hidden=false;queueReceipts();
+  send.hidden=false;composer.resize();queueReceipts();
  }
  async function api(payload,signal,summary=false){
   const options={credentials:'same-origin',cache:'no-store',signal,headers:{}};
@@ -84,7 +84,7 @@
  launch.addEventListener('click',()=>toggle(!opened));q('[data-chat-close]').addEventListener('click',()=>toggle(false));
  root.addEventListener('keydown',e=>{if(e.key==='Escape'&&opened){e.stopPropagation();toggle(false);}});
  start.addEventListener('submit',async e=>{e.preventDefault();if(!ready)return;const f=new FormData(start);if(await write({action:'start',name:f.get('name'),email:f.get('email'),phone:f.get('phone'),notice:f.get('notice')==='on',marketing_email:f.get('marketing_email')==='on',marketing_notice:'chat-email-v2'},start)){start.reset();send.elements.body.focus({preventScroll:true});}});
- send.addEventListener('submit',async e=>{e.preventDefault();const body=send.elements.body.value.trim(),attachment=composer.get();if(!ref||composer.recording()||(!body&&!attachment))return;if(!pending||pending.body!==body||pending.attachment!==attachment)pending={body,attachment,request_id:id()};if(await write({action:'send',reference:ref,...pending},send)){pending=null;composer.reset();send.reset();messages.scrollTop=messages.scrollHeight;}});
+ send.addEventListener('submit',async e=>{e.preventDefault();const body=send.elements.body.value.trim(),attachment=composer.get();if(!ref||composer.recording()||(!body&&!attachment))return;if(!pending||pending.body!==body||pending.attachment!==attachment)pending={body,attachment,request_id:id()};const focus=document.activeElement===send.elements.body,current=ref;if(await write({action:'send',reference:ref,...pending},send)){pending=null;composer.reset();send.reset();messages.scrollTop=messages.scrollHeight;}if(focus&&opened&&ref===current&&!document.hidden&&(document.activeElement===document.body||send.contains(document.activeElement)))send.elements.body.focus({preventScroll:true});});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){composer.suspend();media.stopAudio(messages);clearTimeout(timer);if(!busy){++epoch;request?.abort();}}else refresh();});
  messages.addEventListener('scroll',queueReceipts,{passive:true});window.addEventListener('focus',queueReceipts);
  root.hidden=false;refresh();

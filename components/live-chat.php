@@ -30,7 +30,7 @@ $chatWa=pp_chat_contact_url();
         </div>
         <form data-chat-send class="pp-chat-compose">
           <?php require __DIR__.'/chat-media-controls.php'; ?>
-          <textarea name="body" rows="2" maxlength="1500" aria-label="Message" placeholder="Write a message…"></textarea>
+          <textarea name="body" rows="1" enterkeyhint="send" title="Enter to send · Shift+Enter for a new line" maxlength="1500" aria-label="Message" placeholder="Write a message…"></textarea>
           <button class="pp-chat-send" type="submit" aria-label="Send message"><svg viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>
         </form>
       </div>
