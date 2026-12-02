@@ -1,0 +1,7 @@
+# Phase 14.1.3 — Chat revocation
+
+- Contact details now offers Revoke conversation with an inline confirmation and a pending/error state.
+- Revocation uses the existing resolved state, row locking, authenticated admin POST/CSRF and audit entry. Repeat revocation is harmless. Resolved rows are excluded from live inbox, unread counts, visitor credentials and receipt/presence mutations; append checks the state under its existing lock. The previous token hash remains reserved until retention cleanup, so a fresh GET replaces the cookie before registration. The new conversation gets a new reference and does not inherit messages.
+- The visitor widget resets its form, thread, draft and counter on server-confirmed loss of the conversation. Open widget checks every 3.5 s; minimized widget checks every 8 s while active. Hidden pages reconcile on visibility return. A stale send/read receives a reset instruction or the next poll reconciles; no automatic resend. No push or blocking of a customer from making a new request.
+- Old messages are inaccessible in live chat and remain subject to the existing 10-day policy measured from the last human message. Revoke is not a premature deletion or a marketing opt-out. Chat Contacts and its separate marketing permission controls remain unchanged.
+- No new schema required after 14.1.003. Test in two browser profiles with the widget open and minimized, cancellation, stale request, reload, repeated revocation, new registration and unchanged marketing consent. PHP/database/browser verification is required locally.

@@ -32,14 +32,21 @@ try{
     if(($in['action']??'')==='start'){
         if(!$c){pp_chat_rate($db,'start',$ip,5);$c=pp_chat_start($db,$token,$in);}
     }elseif(($in['action']??'')==='send'){
-        if(!$c||($in['reference']??null)!==$c['public_id'])pp_chat_json(404,['error'=>'Conversation unavailable.']);
+        if(!$c||($in['reference']??null)!==$c['public_id'])pp_chat_json(409,['error'=>'This conversation has ended. Start a new conversation.','reset_chat'=>true]);
         pp_chat_rate($db,'send',$token,20);
         pp_chat_append($db,(int)$c['id'],'visitor',pp_chat_text($in['body']??null,6000),pp_chat_request_id($in['request_id']??null));
     }elseif(($in['action']??'')==='read'){
-        if(!$c||($in['reference']??null)!==$c['public_id'])pp_chat_json(404,['error'=>'Conversation unavailable.']);
+        if(!$c||($in['reference']??null)!==$c['public_id'])pp_chat_json(409,['error'=>'This conversation has ended. Start a new conversation.','reset_chat'=>true]);
         pp_chat_rate($db,'read',$token,30);
         pp_chat_mark_read($db,(int)$c['id'],'visitor',$in['ids']??null);
         pp_chat_json(200,['ok'=>true]);
     }else throw new InvalidArgumentException('Unknown action.');
-    $c=pp_chat_by_token($db,$token);if($c&&($_SERVER['HTTP_X_PP_CHAT_PRESENCE']??'')==='1')pp_chat_touch_presence($db,(int)$c['id']);pp_chat_json(200,['conversation'=>$c?pp_chat_snapshot($db,$c):null]);
+    $c=pp_chat_by_token($db,$token);if(!$c)pp_chat_json(409,['error'=>'This conversation has ended. Start a new conversation.','reset_chat'=>true]);if($c&&($_SERVER['HTTP_X_PP_CHAT_PRESENCE']??'')==='1')pp_chat_touch_presence($db,(int)$c['id']);pp_chat_json(200,['conversation'=>$c?pp_chat_snapshot($db,$c):null]);
+ }catch(DomainException $e){
+    // Revocation can race with a send, receipt or registration that passed the initial lookup.
+    // Re-check the authenticated credential, not the error text or a client-supplied ID.
+    if(isset($db,$token)&&pp_chat_token($token)){
+        try{if(!pp_chat_by_token($db,$token))pp_chat_json(409,['error'=>'This conversation has ended. Start a new conversation.','reset_chat'=>true]);}catch(Throwable $ignored){}
+    }
+    pp_chat_failure($e);
 }catch(Throwable $e){pp_chat_failure($e);}

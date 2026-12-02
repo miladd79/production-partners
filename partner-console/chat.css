@@ -101,3 +101,13 @@
 
 .lc-person [data-lc-state][data-online=true]{color:var(--green);font-weight:650}
 .lc-person [data-lc-state][data-online=true]::before{content:"";display:inline-block;width:7px;height:7px;margin-right:5px;vertical-align:1px;border-radius:50%;background:#56b777;box-shadow:0 0 0 2px #56b77726}
+
+.lc-revoke-section{margin-top:19px;padding-top:15px;border-top:1px solid var(--line)}
+.lc-revoke-section p{font-size:12px;color:var(--muted);margin:8px 0;line-height:1.5}
+.lc-revoke-section strong{font-size:14px;color:var(--ink)}
+.lc-revoke-btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:9px 14px;border:1px solid #d25b53;background:#d25b5314;color:#d25b53;font-weight:700;border-radius:9px;cursor:pointer}
+[data-theme=dark] .lc-revoke-btn{color:#ffaaa3;border-color:#a75048}
+.lc-revoke-btn:hover:not(:disabled){background:#d25b5326}
+.lc-revoke-btn:disabled{opacity:.55;cursor:wait}
+.lc-revoke-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:12px}
+.lc-revoke-feedback:empty{display:none}

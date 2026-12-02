@@ -52,7 +52,7 @@ function pp_chat_ready(PDO $db): bool {
 }
 // Presence is separate from the retention clock.
 function pp_chat_touch_presence(PDO $db,int $id): void {
-    pp_query($db,"UPDATE chat_conversations SET visitor_last_seen_at=UTC_TIMESTAMP() WHERE id=? AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY) AND (visitor_last_seen_at IS NULL OR visitor_last_seen_at<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 4 SECOND))",[$id]);
+    pp_query($db,"UPDATE chat_conversations SET visitor_last_seen_at=UTC_TIMESTAMP() WHERE id=? AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY) AND status<>'resolved' AND (visitor_last_seen_at IS NULL OR visitor_last_seen_at<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 4 SECOND))",[$id]);
 }
 function pp_chat_presence(array $c): array {
     $last=$c['visitor_last_seen_at']??null;
@@ -68,13 +68,26 @@ function pp_chat_prune(PDO $db,int $limit=100): int {
     return $db->exec("DELETE FROM chat_conversations WHERE updated_at<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY)
         AND EXISTS (SELECT 1 FROM chat_contacts WHERE source_reference=chat_conversations.public_id) ORDER BY updated_at LIMIT ".$limit);
 }
+// Revocation closes the conversation, invalidates access via the old token,
+ // and preserves its independent contact record and original retention deadline.
+function pp_chat_revoke(PDO $db,string $reference,int $adminId): void {
+    $db->beginTransaction();
+    try{
+        $c=pp_query($db,'SELECT id,status FROM chat_conversations WHERE public_id=? FOR UPDATE',[$reference])->fetch();
+        if($c&&$c['status']!=='resolved'){
+            pp_query($db,"UPDATE chat_conversations SET status='resolved',waiting_since=NULL,unread_admin=0 WHERE id=?",[$c['id']]);
+            pp_audit($db,$adminId,'chat_revoke');
+        }
+        $db->commit();
+    }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+}
 function pp_chat_mark_read(PDO $db,int $id,string $reader,mixed $ids): void {
     if(!in_array($reader,['visitor','admin'],true)||!is_array($ids)||!array_is_list($ids)||count($ids)>100||!$ids)throw new InvalidArgumentException('Invalid read receipt.');
     foreach($ids as $v)if(!is_string($v)||!preg_match('/\A[1-9][0-9]{0,19}\z/',$v))throw new InvalidArgumentException('Invalid message reference.');
     $ids=array_values(array_unique($ids));$sender=$reader==='admin'?'visitor':'admin';
     $db->beginTransaction();
     try{
-        $c=pp_query($db,"SELECT id FROM chat_conversations WHERE id=? AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY) FOR UPDATE",[$id])->fetch();
+        $c=pp_query($db,"SELECT id FROM chat_conversations WHERE id=? AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY) AND status<>'resolved' FOR UPDATE",[$id])->fetch();
         if(!$c)throw new DomainException('Conversation expired.');
         $marks=implode(',',array_fill(0,count($ids),'?'));
         pp_query($db,"UPDATE chat_messages SET read_at=UTC_TIMESTAMP() WHERE conversation_id=? AND sender=? AND read_at IS NULL AND id IN ($marks)",array_merge([$id,$sender],$ids));
@@ -125,7 +138,7 @@ function pp_chat_rate(PDO $db,string $kind,string $key,int $max): void {
 }
 function pp_chat_by_token(PDO $db,string $token): ?array {
     if(!pp_chat_token($token))return null;
-    return pp_query($db,'SELECT * FROM chat_conversations WHERE token_hash=? AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY)',[hash('sha256',$token)])->fetch()?:null;
+    return pp_query($db,'SELECT * FROM chat_conversations WHERE token_hash=? AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY) AND status<>\'resolved\'',[hash('sha256',$token)])->fetch()?:null;
 }
 function pp_chat_start(PDO $db,string $token,array $in): array {
     $existing=pp_chat_by_token($db,$token);if($existing)return $existing;
@@ -149,7 +162,7 @@ function pp_chat_append(PDO $db,int $id,string $sender,string $body,string $requ
     $db->beginTransaction();
     try{
         $c=pp_query($db,'SELECT status FROM chat_conversations WHERE id=? AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY) FOR UPDATE',[$id])->fetch();
-        if(!$c)throw new DomainException('Conversation unavailable.');
+        if(!$c||$c['status']==='resolved')throw new DomainException('Conversation unavailable.');
         $prior=pp_query($db,'SELECT sender,body FROM chat_messages WHERE conversation_id=? AND request_id=?',[$id,$request])->fetch();
         if($prior){if($prior['sender']!==$sender||$prior['body']!==$body)throw new DomainException('Message reference already used.');$db->commit();return;}
         if((int)pp_query($db,'SELECT COUNT(*) FROM chat_messages WHERE conversation_id=?',[$id])->fetchColumn()>=490)throw new DomainException('Conversation limit reached. Please contact us directly.');

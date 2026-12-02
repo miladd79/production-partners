@@ -33,6 +33,15 @@ if(!defined('PP_CONSOLE_ENTRY')||empty($user)){http_response_code(404);exit;}
   <dialog class="lc-profile" data-lc-profile-dialog aria-labelledby="lc-profile-title">
     <header><div><span class="eyebrow">Website visitor</span><h2 id="lc-profile-title">Contact details</h2></div><button type="button" class="btn" data-lc-close-profile aria-label="Close contact details">✕</button></header>
     <div class="lc-profile-body" data-lc-profile><div class="lc-avatar" data-lc-avatar></div><strong data-lc-profile-name></strong><dl><dt>Email address</dt><dd data-lc-email></dd><dt>Phone number</dt><dd data-lc-phone></dd><dt>Channel</dt><dd>Website chat</dd><dt>Conversation</dt><dd data-lc-reference></dd></dl></div>
+    <div class="lc-revoke-section">
+      <div data-lc-revoke-summary><button type="button" class="lc-revoke-btn" data-lc-revoke>Revoke conversation</button><p>End this chat and return the visitor to the contact form.</p></div>
+      <div data-lc-revoke-confirm hidden>
+        <strong>Revoke this conversation?</strong>
+        <p>The visitor must enter their details again. Saved contact information is retained. Previous messages expire under the existing 10-day policy.</p>
+        <div class="lc-revoke-actions"><button class="btn" type="button" data-lc-revoke-cancel>Cancel</button><button class="lc-revoke-btn" type="button" data-lc-revoke-submit>Confirm revoke</button></div>
+      </div>
+      <p class="lc-revoke-feedback" role="status" data-lc-revoke-feedback></p>
+    </div>
   </dialog>
 </section>
 <?php endif; ?>
