@@ -1,0 +1,36 @@
+/* Shared media UI uses the host chat surface's theme tokens. */
+.pp-chat,.lc-workspace{--pcm-line:var(--chat-line,var(--line));--pcm-muted:var(--chat-muted,var(--muted));--pcm-surface:var(--chat-bubble,var(--surface2));--pcm-ink:var(--chat-ink,var(--ink));--pcm-accent:var(--chat-accent,var(--green))}
+.pp-chat-compose,.lc-compose{flex-wrap:wrap;align-items:flex-end}
+.pcm-preview,.pcm-recording,.pcm-status{flex-basis:100%;min-width:0}
+.pcm-preview,.pcm-recording{display:flex;align-items:center;gap:9px;padding:8px;border:1px solid var(--pcm-line);border-radius:10px;background:var(--pcm-surface)}
+.pcm-preview-content{flex:1;min-width:0;display:flex;align-items:center;gap:9px}
+.pcm-preview-image{width:52px;height:52px;object-fit:cover;border-radius:7px}
+.pcm-preview-label,.pcm-record-label,.pcm-status{font-size:11px;color:var(--pcm-muted)}
+.pcm-status{margin:0;line-height:1.35}
+.pcm-status:empty{display:none}
+.pcm-tools{display:flex;gap:3px;align-items:center;flex:none;align-self:flex-end;padding-bottom:4px}
+.pcm-icon,.pcm-play{display:grid;place-items:center;flex:none;width:31px;height:34px;border:1px solid var(--pcm-line);border-radius:8px;background:transparent;color:var(--pcm-ink);cursor:pointer;padding:0}
+.pcm-icon svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.pcm-icon:hover,.pcm-play:hover{background:var(--pcm-surface)}
+.pcm-icon:disabled,.pcm-play:disabled{opacity:.45;cursor:not-allowed}
+.pcm-record-dot{width:8px;height:8px;flex:none;border-radius:50%;background:#d73630}
+.pcm-recording [data-pcm-clock]{font-size:13px;font-variant-numeric:tabular-nums;font-weight:700}
+.pcm-record-label{flex:1}
+.pcm-stop{border:0;background:#b63232;color:white!important;padding:6px 10px;border-radius:7px;font-size:11px;cursor:pointer}
+.pcm-image-link{display:block;max-width:100%;margin-bottom:6px}
+.pcm-image{display:block;width:auto;max-width:100%;height:auto;max-height:260px;object-fit:contain;border-radius:8px}
+.pcm-player{min-width:0;width:min(215px,100%);padding:4px 0;white-space:normal}
+.pcm-player-controls{display:flex;gap:9px;align-items:center}
+.pcm-play{width:34px;height:34px;border-radius:50%;font-size:13px;color:inherit;border-color:currentColor}
+.pcm-track{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.pcm-track .pcm-seek{width:100%;height:18px;padding:0;background:transparent;accent-color:#739d7e;cursor:pointer}
+.pcm-time,.pcm-audio-status{font-size:10px;line-height:1.3;opacity:.8;font-variant-numeric:tabular-nums}
+.pcm-audio-status:empty{display:none}
+.pcm-caption{margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.pp-chat-message[data-sender=visitor] .pcm-play{color:inherit}
+.lc-compose textarea,.pp-chat-compose textarea{flex:1;min-width:70px;width:auto}
+@media(max-width:380px){.pcm-tools{gap:2px}.pcm-icon{width:28px}.pcm-record-label{display:none}}
+
+.pcm-open-audio{font-size:10px;opacity:.78;text-decoration:underline;color:inherit;display:inline-block;margin-top:3px}
+.pcm-player .pcm-seek:focus-visible{outline:1px solid currentColor;outline-offset:1px}
+@media(prefers-reduced-motion:no-preference){.pcm-record-dot{animation:pcm-record 1.2s ease-in-out infinite}@keyframes pcm-record{50%{opacity:.4}}}

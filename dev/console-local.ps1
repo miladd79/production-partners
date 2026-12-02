@@ -35,6 +35,7 @@ $phpExe = (php -r 'echo PHP_BINARY;').Trim()
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $phpExe)) { throw 'PHP executable not found.' }
 $modules = @(& $phpExe -m)
 if ($modules -notcontains 'pdo_mysql') { throw 'Enable pdo_mysql in the PHP configuration used by Herd first.' }
+if ($modules -notcontains 'fileinfo') { throw 'Enable fileinfo in the PHP configuration used by Herd first.' }
 if ($Action -eq 'Setup') {
     $compose = @('compose','-p','pp-console-dev','--env-file',$dbEnv,'-f','dev/compose.console.yml')
     & docker @compose up -d
@@ -69,5 +70,5 @@ if ($Action -eq 'Setup') {
     Write-Host "Optional analytics: $($env:PP_ANALYTICS_ENABLED) (automatic on direct loopback when enabled; production configured separately)"
     Write-Host "Landing: http://127.0.0.1:$Port/"
     Write-Host "Partner Console: http://127.0.0.1:$Port/partner-console/"
-    & $phpExe -S "127.0.0.1:$Port" -t $repo
+    & $phpExe -d upload_max_filesize=10M -d post_max_size=12M -S "127.0.0.1:$Port" -t $repo
 }

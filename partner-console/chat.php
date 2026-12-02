@@ -2,6 +2,8 @@
 declare(strict_types=1);
 if (!defined('PP_CONSOLE_ENTRY')) { http_response_code(404); exit; }
 
+require_once __DIR__.'/chat-media.php';
+
 function pp_chat_migrate(PDO $db): void {
     $db->exec("CREATE TABLE IF NOT EXISTS chat_conversations (
         id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, public_id CHAR(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
@@ -48,7 +50,7 @@ function pp_chat_presence_migrate(PDO $db): void {
     pp_query($db,'INSERT IGNORE INTO schema_migrations(version) VALUES (?)',['14.1.003']);
 }
 function pp_chat_ready(PDO $db): bool {
-    return (bool)pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['14.1.003'])->fetchColumn();
+    return (bool)pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['14.2.001'])->fetchColumn();
 }
 // Presence is separate from the retention clock.
 function pp_chat_touch_presence(PDO $db,int $id): void {
@@ -154,20 +156,27 @@ function pp_chat_start(PDO $db,string $token,array $in): array {
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 }
 function pp_chat_messages(PDO $db,int $id,int $after=0): array {
-    $rows=pp_query($db,'SELECT id,sender,body,created_at,read_at FROM chat_messages WHERE conversation_id=? AND id>? ORDER BY id LIMIT 500',[$id,max(0,$after)])->fetchAll();
-    return array_map(static fn($r)=>['id'=>(string)$r['id'],'sender'=>$r['sender'],'body'=>$r['body'],'at'=>str_replace(' ','T',$r['created_at']).'Z','read'=>$r['read_at']!==null],$rows);
+    $rows=pp_query($db,'SELECT m.id,m.sender,m.body,m.created_at,m.read_at,a.kind,a.mime,a.bytes,a.width,a.height FROM chat_messages m LEFT JOIN chat_media a ON a.message_id=m.id WHERE m.conversation_id=? AND m.id>? ORDER BY m.id LIMIT 500',[$id,max(0,$after)])->fetchAll();
+    return array_map(static fn($r)=>['id'=>(string)$r['id'],'sender'=>$r['sender'],'body'=>$r['body'],'at'=>str_replace(' ','T',$r['created_at']).'Z','read'=>$r['read_at']!==null,'media'=>$r['kind']===null?null:['kind'=>$r['kind'],'mime'=>$r['mime'],'bytes'=>(int)$r['bytes'],'width'=>(int)$r['width'],'height'=>(int)$r['height']]],$rows);
 }
-function pp_chat_append(PDO $db,int $id,string $sender,string $body,string $request,?int $admin=null): void {
+function pp_chat_append(PDO $db,int $id,string $sender,string $body,string $request,?int $admin=null,?array $media=null): void {
     if(!in_array($sender,['visitor','admin'],true))throw new InvalidArgumentException('Invalid sender.');
-    $body=pp_chat_text($body,6000);$request=pp_chat_request_id($request);
+    $body=$media!==null&&$body===''?'':pp_chat_text($body,6000);$request=pp_chat_request_id($request);
     $db->beginTransaction();
     try{
         $c=pp_query($db,'SELECT status FROM chat_conversations WHERE id=? AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY) FOR UPDATE',[$id])->fetch();
         if(!$c||$c['status']==='resolved')throw new DomainException('Conversation unavailable.');
-        $prior=pp_query($db,'SELECT sender,body FROM chat_messages WHERE conversation_id=? AND request_id=?',[$id,$request])->fetch();
-        if($prior){if($prior['sender']!==$sender||$prior['body']!==$body)throw new DomainException('Message reference already used.');$db->commit();return;}
+        $prior=pp_query($db,'SELECT m.sender,m.body,a.sha256,a.kind FROM chat_messages m LEFT JOIN chat_media a ON a.message_id=m.id WHERE m.conversation_id=? AND m.request_id=?',[$id,$request])->fetch();
+        if($prior){if($prior['sender']!==$sender||$prior['body']!==$body||$prior['sha256']!==($media['sha256']??null)||$prior['kind']!==($media['kind']??null))throw new DomainException('Message reference already used.');$db->commit();return;}
         if((int)pp_query($db,'SELECT COUNT(*) FROM chat_messages WHERE conversation_id=?',[$id])->fetchColumn()>=490)throw new DomainException('Conversation limit reached. Please contact us directly.');
+        if($media!==null&&(int)pp_query($db,'SELECT COALESCE(SUM(a.bytes),0) FROM chat_media a JOIN chat_messages m ON m.id=a.message_id WHERE m.conversation_id=?',[$id])->fetchColumn()+$media['bytes']>50*1024*1024)throw new DomainException('Conversation attachment limit reached.');
         pp_query($db,'INSERT INTO chat_messages(conversation_id,request_id,sender,body,admin_id) VALUES (?,?,?,?,?)',[$id,$request,$sender,$body,$admin]);
+        if($media!==null){
+            $messageId=$db->lastInsertId();
+            $stmt=$db->prepare('INSERT INTO chat_media(message_id,kind,mime,bytes,sha256,width,height,content) VALUES (?,?,?,?,?,?,?,?)');
+            foreach([$messageId,$media['kind'],$media['mime'],$media['bytes'],$media['sha256'],$media['width'],$media['height']] as $i=>$v)$stmt->bindValue($i+1,$v,$v===null?PDO::PARAM_NULL:(is_int($v)?PDO::PARAM_INT:PDO::PARAM_STR));
+            $stmt->bindValue(8,$media['content'],PDO::PARAM_LOB);$stmt->execute();
+        }
         if($sender==='visitor')pp_query($db,"UPDATE chat_conversations SET status='waiting',waiting_since=COALESCE(waiting_since,UTC_TIMESTAMP()),unread_admin=unread_admin+1,updated_at=UTC_TIMESTAMP() WHERE id=?",[$id]);
         else pp_query($db,"UPDATE chat_conversations SET status='active',waiting_since=NULL,fallback_sent_at=NULL,updated_at=UTC_TIMESTAMP() WHERE id=?",[$id]);
         $db->commit();

@@ -24,7 +24,8 @@ if(!defined('PP_CONSOLE_ENTRY')||empty($user)){http_response_code(404);exit;}
       </header>
       <div class="lc-messages" role="log" aria-live="polite" data-lc-messages></div>
       <form class="lc-compose" data-lc-compose>
-        <textarea name="body" aria-label="Reply" rows="2" maxlength="1500" placeholder="Reply to visitor…" required></textarea>
+        <?php require dirname(__DIR__).'/components/chat-media-controls.php'; ?>
+        <textarea name="body" aria-label="Reply" rows="2" maxlength="1500" placeholder="Reply to visitor…"></textarea>
         <button type="submit" class="btn primary">Send <span aria-hidden="true">↗</span></button>
       </form>
     </div>

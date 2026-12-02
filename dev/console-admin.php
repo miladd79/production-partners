@@ -29,17 +29,20 @@ try {
             pp_chat_migrate($db);
             pp_chat_retention_migrate($db);
             pp_chat_presence_migrate($db);
+            pp_chat_media_migrate($db);
         } finally { $db->query("SELECT RELEASE_LOCK('pp_console_migrate')"); }
-        echo "Migrations 13.2.001, 13.3.001, 13.3.002, 13.4.001, 13.4.002, 13.4.003, 13.5.001, 13.5.002, 14.1.001, 14.1.002 and 14.1.003 ready.\n";
+        echo "Migrations 13.2.001, 13.3.001, 13.3.002, 13.4.001, 13.4.002, 13.4.003, 13.5.001, 13.5.002, 14.1.001, 14.1.002, 14.1.003 and 14.2.001 ready.\n";
     } elseif ($command==='check') {
         echo "Database connection: OK\n";
         if (strlen(pp_env('PP_CONSOLE_KEY'))<32) throw new RuntimeException('Console key is missing or too short');
         echo "Console key: configured\n";
         $versions=$db->query('SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN);
-        foreach (['13.2.001','13.3.001','13.3.002','13.4.001','13.4.002','13.4.003','13.5.001','13.5.002','14.1.001','14.1.002','14.1.003'] as $version) {
+        foreach (['13.2.001','13.3.001','13.3.002','13.4.001','13.4.002','13.4.003','13.5.001','13.5.002','14.1.001','14.1.002','14.1.003','14.2.001'] as $version) {
             if (!in_array($version,$versions,true)) throw new RuntimeException('Missing migration '.$version.'; run -Action Migrate');
             echo "Migration $version: OK\n";
         }
+        if(!extension_loaded('fileinfo'))throw new RuntimeException('Enable PHP fileinfo for chat attachments.');
+        if((int)$db->query('SELECT @@max_allowed_packet')->fetchColumn()<12*1024*1024)throw new RuntimeException('MariaDB max_allowed_packet must be at least 12 MiB for chat attachments.');
         // Check actual columns and tables, not only migration markers.
         foreach ([
             'SELECT id,public_reference,request_key,payload_hash,name,company,email,phone,brief,stage,timeline,status,browser,device,created_at,updated_at,source_label,source_host,source_medium FROM project_inquiries LIMIT 0',
@@ -49,7 +52,7 @@ try {
             'SELECT id,password_hash FROM admin_users LIMIT 0'
         ] as $sql) $db->query($sql);
         echo "Inquiry schema: OK\n";
-        foreach (['SELECT public_id,token_hash,waiting_since,fallback_sent_at,unread_admin,visitor_last_seen_at FROM chat_conversations LIMIT 0','SELECT conversation_id,request_id,sender,body,read_at FROM chat_messages LIMIT 0','SELECT source_reference,marketing_email_at,marketing_revoked_at FROM chat_contacts LIMIT 0','SELECT bucket_key,window_started,attempts FROM chat_rate_limits LIMIT 0','SELECT id,token_hash,scope,policy_version,expires_at,withdrawn_at,event_count,visitor_hash FROM privacy_consents LIMIT 0','SELECT id,public_id,consent_id,viewport,event_count,active_ms,click_count,page_views,country_code FROM visitor_sessions LIMIT 0','SELECT event_key,session_id,page_key,sequence_no,event_type,section_id,component_state,element_id,viewport,theme,layout_version,x,y,metric,offset_ms,x_bp,y_bp,geometry_key,anchor_id,anchor_x_bp,anchor_y_bp FROM analytics_events LIMIT 0','SELECT bucket_key,window_started,attempts FROM analytics_rate_limits LIMIT 0'] as $sql) $db->query($sql);
+        foreach (['SELECT public_id,token_hash,waiting_since,fallback_sent_at,unread_admin,visitor_last_seen_at FROM chat_conversations LIMIT 0','SELECT conversation_id,request_id,sender,body,read_at FROM chat_messages LIMIT 0','SELECT message_id,kind,mime,bytes,sha256,width,height,content FROM chat_media LIMIT 0','SELECT source_reference,marketing_email_at,marketing_revoked_at FROM chat_contacts LIMIT 0','SELECT bucket_key,window_started,attempts FROM chat_rate_limits LIMIT 0','SELECT id,token_hash,scope,policy_version,expires_at,withdrawn_at,event_count,visitor_hash FROM privacy_consents LIMIT 0','SELECT id,public_id,consent_id,viewport,event_count,active_ms,click_count,page_views,country_code FROM visitor_sessions LIMIT 0','SELECT event_key,session_id,page_key,sequence_no,event_type,section_id,component_state,element_id,viewport,theme,layout_version,x,y,metric,offset_ms,x_bp,y_bp,geometry_key,anchor_id,anchor_x_bp,anchor_y_bp FROM analytics_events LIMIT 0','SELECT bucket_key,window_started,attempts FROM analytics_rate_limits LIMIT 0'] as $sql) $db->query($sql);
         echo "Analytics schema: OK\n";
         echo "Read-only readiness check complete. No inquiry was created.\n";
     } elseif ($command==='create-admin') {
