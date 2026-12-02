@@ -102,7 +102,10 @@
   messages.addEventListener('scroll',queueReceipts,{passive:true});
   window.addEventListener('focus',queueReceipts);
   function visibility(){if(document.hidden){composer.suspend();media.stopAudio(messages);clearTimeout(timer);++epoch;req?.abort();}else refresh();}
-  document.addEventListener('visibilitychange',visibility);refresh();
+  document.addEventListener('visibilitychange',visibility);
+  const target=new URLSearchParams(location.search).get('reference');
+  if(/^[a-f0-9]{24}$/.test(target||'')){selected=target;el.dataset.screen='thread';}
+  refresh();
   return ()=>{composer.reset();media.disposeAudio(messages);disposed=true;++epoch;req?.abort();clearTimeout(timer);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('focus',queueReceipts);cancelAnimationFrame(receiptFrame);if(profile.open)profile.close();};
  };
 })();

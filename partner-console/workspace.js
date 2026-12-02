@@ -26,7 +26,7 @@
   const [name,file]=spec;if(typeof window[name]==='function')return Promise.resolve(window[name]);
   if(!loaded.has(name)){
    loaded.set(name,new Promise((resolve,reject)=>{
-    const script=document.createElement('script');script.src='/partner-console/'+file+(page==='chat'||page==='chat-contacts'?'?v=14.2.1':'?v=13.5.7');script.async=true;
+    const script=document.createElement('script');script.src='/partner-console/'+file+(page==='chat'||page==='chat-contacts'?'?v=14.3.3':'?v=13.5.7');script.async=true;
     const timer=setTimeout(()=>{script.remove();reject(Error('Workspace controls timed out.'));},12000);
     script.onload=()=>{clearTimeout(timer);typeof window[name]==='function'?resolve(window[name]):reject(Error('Workspace controls unavailable.'));};
     script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error('Workspace controls unavailable.'));};document.head.append(script);

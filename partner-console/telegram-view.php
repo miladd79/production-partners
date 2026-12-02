@@ -32,13 +32,14 @@ if(!defined('PP_CONSOLE_ENTRY')||empty($user)||(int)$user['must_change_password'
           <label class="pp-tg-admin" data-tg-admin data-saved-id="<?=pp_e($savedId)?>" data-delivery="<?=pp_e($result['state']??'neutral')?>"><span class="pp-tg-admin-icon"><?=pp_settings_icon('person')?></span><span class="pp-tg-admin-field"><span class="label">Administrator <?=$i+1?></span><input name="admin_ids[]" type="text" inputmode="numeric" maxlength="16" pattern="[1-9][0-9]{0,15}" autocomplete="off" spellcheck="false" placeholder="Telegram user ID" value="<?=pp_e($savedId)?>"><small class="pp-tg-admin-result" data-tg-admin-result><?=pp_e($result['label']??($savedId!==''?'Not tested':''))?></small></span><span class="pp-tg-slot-num"><?=str_pad((string)($i+1),2,'0',STR_PAD_LEFT)?></span></label>
           <?php endfor; ?>
         </div>
-        <div class="pp-tg-section-title"><h3>Notification preferences</h3><small>Next phase</small></div>
+        <div class="pp-tg-section-title"><h3>Notification preferences</h3><small>Live delivery</small></div>
         <div class="pp-tg-preferences">
-          <?php foreach(['notify_new'=>['New conversations','Contact details and entry notification'],'notify_messages'=>['New visitor messages','Updates for incoming messages'],'notify_media'=>['Image and voice messages','Media notifications']] as $key=>[$title,$description]): ?>
+          <label class="pp-tg-enable"><span><b>Enable customer notifications</b><small>Share disclosed support contact details and message previews with authorized Telegram administrators. Verify your privacy notice before enabling.</small></span><input type="checkbox" name="notifications_enabled" value="1" <?=!empty($tg['notifications_enabled'])?'checked':''?>></label>
+          <?php foreach(['notify_new'=>['New conversations','Contact details and entry notification'],'notify_messages'=>['New visitor messages','Text previews for unread visitor messages'],'notify_media'=>['Image and voice messages','Attachment type and caption only']] as $key=>[$title,$description]): ?>
           <label><span><b><?=pp_e($title)?></b><small><?=pp_e($description)?></small></span><input type="checkbox" name="<?=pp_e($key)?>" value="1" <?=$tg[$key]?'checked':''?>></label>
           <?php endforeach; ?>
         </div>
-        <small class="pp-tg-hint">Preferences are saved now. No customer notifications are sent in this phase.</small>
+        <small class="pp-tg-hint">Save and test credentials before enabling. To replace a token or administrator ID, disable notifications, save, then test and enable again. A separate worker must be running.</small>
         <?php pp_field('Confirm current console password','current','password','','required autocomplete="current-password" maxlength="72"'); ?>
         <div class="pp-settings-form-end"><button class="btn primary" type="submit">Save settings</button><small>Changes apply to the shared support integration.</small></div>
       </form>
@@ -56,11 +57,23 @@ if(!defined('PP_CONSOLE_ENTRY')||empty($user)||(int)$user['must_change_password'
         <p class="pp-tg-warning" data-tg-webhook-warning <?=$verified&&$tg['webhook_present']?'':'hidden'?>>An existing webhook was detected. It is not modified. Long polling cannot run while a webhook is registered.</p>
       </article>
       <article class="card pp-settings-card">
+        <div class="pp-settings-heading"><?=pp_settings_icon('pulse')?><div><h2>Delivery worker</h2><p>Background notification queue · last recorded activity</p></div></div>
+        <?php $queue=array_column($telegramQueue??[],'total','state');$seen=$tg['worker_seen_at']??null;$recent=$seen&&strtotime($seen.' UTC')>time()-120; ?>
+        <dl class="pp-tg-diagnostic">
+          <div><dt>Notifications</dt><dd><?=!empty($tg['notifications_enabled'])?'Enabled':'Disabled'?></dd></div>
+          <div><dt>Worker heartbeat</dt><dd><?=$recent?'Recently active':'Not running or no recent heartbeat'?></dd></div>
+          <div><dt>Last activity · Toronto</dt><dd><?=$seen?pp_e(pp_date($seen)):'Never'?></dd></div>
+          <div><dt>Last transport result</dt><dd><?=pp_e($tg['worker_state']??'Not started')?></dd></div>
+        </dl>
+        <div class="pp-tg-queue"><?php foreach(['queued'=>'Queued','sent'=>'Sent','failed'=>'Failed','uncertain'=>'Unconfirmed'] as $key=>$label): ?><div><small><?=pp_e($label)?></small><strong><?=pp_e($queue[$key]??0)?></strong></div><?php endforeach; ?></div>
+        <p class="pp-tg-hint">Counts are from retained conversations, not lifetime totals. Refresh this tab to see new activity. Pending alerts expire after 30 minutes.</p>
+      </article>
+      <article class="card pp-settings-card">
         <div class="pp-settings-heading"><?=pp_settings_icon('shield')?><div><h2>Setup checklist</h2><p>Private bot access, step by step.</p></div></div>
         <div class="pp-tg-step"><span>01</span><div><b>Create your bot</b><p>Use /newbot in @BotFather and copy the token into this panel.</p></div></div>
         <div class="pp-tg-step"><span>02</span><div><b>Authorize your team</b><p>Add up to four personal numeric Telegram IDs. Each member should open the bot and press Start before future notifications.</p></div></div>
         <div class="pp-tg-step"><span>03</span><div><b>Verify connection</b><p>Save settings, then test. Green means Telegram accepted the test message; red means delivery failed or could not be confirmed.</p></div></div>
-        <div class="pp-tg-step"><span>04</span><div><b>Activate messaging later</b><p>Local long polling and production webhook processing will be enabled in the next integration stages.</p></div></div>
+        <div class="pp-tg-step"><span>04</span><div><b>Activate notifications</b><p>Enable delivery and run the Telegram worker. Use polling for a dedicated local bot; direct replies and production webhook setup remain later stages.</p></div></div>
       </article>
       <?php if($tg['has_token']): ?>
       <article class="card pp-settings-card pp-tg-disconnect">

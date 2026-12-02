@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
-define('PP_CONSOLE_ENTRY',true); require dirname(__DIR__).'/partner-console/core.php'; require dirname(__DIR__).'/partner-console/inquiries.php'; require dirname(__DIR__).'/partner-console/analytics.php'; require dirname(__DIR__).'/partner-console/chat.php'; require dirname(__DIR__).'/partner-console/telegram.php';
+define('PP_CONSOLE_ENTRY',true); require dirname(__DIR__).'/partner-console/core.php'; require dirname(__DIR__).'/partner-console/inquiries.php'; require dirname(__DIR__).'/partner-console/analytics.php'; require dirname(__DIR__).'/partner-console/chat.php'; require_once dirname(__DIR__).'/partner-console/telegram.php';
 try {
     $db=pp_db(); $command=$argv[1]??'';
     if ($command==='migrate') {
@@ -32,14 +32,15 @@ try {
             pp_chat_media_migrate($db);
             pp_tg_migrate($db);
             pp_tg_delivery_migrate($db);
+            pp_tg_notifications_migrate($db);
         } finally { $db->query("SELECT RELEASE_LOCK('pp_console_migrate')"); }
-        echo "Migrations 13.2.001, 13.3.001, 13.3.002, 13.4.001, 13.4.002, 13.4.003, 13.5.001, 13.5.002, 14.1.001, 14.1.002, 14.1.003, 14.2.001 14.3.001 and 14.3.002 ready.\n";
+        echo "Migrations 13.2.001, 13.3.001, 13.3.002, 13.4.001, 13.4.002, 13.4.003, 13.5.001, 13.5.002, 14.1.001, 14.1.002, 14.1.003, 14.2.001 14.3.001 14.3.002 and 14.3.003 ready.\n";
     } elseif ($command==='check') {
         echo "Database connection: OK\n";
         if (strlen(pp_env('PP_CONSOLE_KEY'))<32) throw new RuntimeException('Console key is missing or too short');
         echo "Console key: configured\n";
         $versions=$db->query('SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN);
-        foreach (['13.2.001','13.3.001','13.3.002','13.4.001','13.4.002','13.4.003','13.5.001','13.5.002','14.1.001','14.1.002','14.1.003','14.2.001','14.3.001','14.3.002'] as $version) {
+        foreach (['13.2.001','13.3.001','13.3.002','13.4.001','13.4.002','13.4.003','13.5.001','13.5.002','14.1.001','14.1.002','14.1.003','14.2.001','14.3.001','14.3.002','14.3.003'] as $version) {
             if (!in_array($version,$versions,true)) throw new RuntimeException('Missing migration '.$version.'; run -Action Migrate');
             echo "Migration $version: OK\n";
         }
@@ -47,6 +48,9 @@ try {
         if((int)$db->query('SELECT @@max_allowed_packet')->fetchColumn()<12*1024*1024)throw new RuntimeException('MariaDB max_allowed_packet must be at least 12 MiB for chat attachments.');
         $db->query('SELECT revision,token_cipher,admin_ids,check_state,checked_at,admin_results FROM telegram_integration LIMIT 0');
         echo 'Telegram runtime: '.(function_exists('curl_init')&&function_exists('openssl_encrypt')?'ready for diagnostics':'enable PHP cURL and OpenSSL for diagnostics')."\n";
+        $db->query('SELECT notifications_enabled,poll_offset,worker_seen_at,worker_state FROM telegram_integration LIMIT 0');
+        $db->query('SELECT id,conversation_id,message_id,event_key,recipient,revision,kind,state,attempts,available_at,telegram_message_id FROM telegram_outbox LIMIT 0');
+        $db->query('SELECT telegram_notice FROM chat_conversations LIMIT 0');
         // Check actual columns and tables, not only migration markers.
         foreach ([
             'SELECT id,public_reference,request_key,payload_hash,name,company,email,phone,brief,stage,timeline,status,browser,device,created_at,updated_at,source_label,source_host,source_medium FROM project_inquiries LIMIT 0',
@@ -77,10 +81,19 @@ try {
         if(pp_chat_ready($db))pp_chat_prune($db,1000);
         $db->exec('DELETE FROM chat_rate_limits WHERE window_started<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY)');
         $db->exec('DELETE FROM admin_audit_logs WHERE occurred_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 90 DAY)'); echo "Pruned expired records.\n";
+    } elseif (in_array($command,['telegram-tick','telegram-worker'],true)) {
+        // Explicit CLI opt-in: never send customer notifications as part of web requests or Check.
+        if(getenv('PP_TELEGRAM_WORKER_ENABLED')!=='1')throw new RuntimeException('Set PP_TELEGRAM_WORKER_ENABLED=1 to run Telegram delivery.');
+        $poll=in_array('--poll',$argv,true);
+        do{
+            try{$result=pp_tg_worker_tick($db,$poll);echo json_encode($result,JSON_THROW_ON_ERROR)."\n";}
+            catch(Throwable $e){fwrite(STDERR,"Telegram worker tick failed: ".get_class($e)."\n");if($command==='telegram-tick')exit(1);}
+            if($command==='telegram-worker')sleep(3);
+        }while($command==='telegram-worker');
     } elseif ($command==='chat-tick') {
         if(!pp_chat_ready($db)) throw new RuntimeException('Run Migrate first');
         pp_chat_prune($db,1000);
         foreach(pp_query($db,"SELECT id FROM chat_conversations WHERE status='waiting' AND fallback_sent_at IS NULL AND waiting_since<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 3 MINUTE) ORDER BY waiting_since LIMIT 200")->fetchAll(PDO::FETCH_COLUMN) as $id) pp_chat_fallback($db,(int)$id);
         echo "Chat tick complete.\n";
-    } else { fwrite(STDERR,"Usage: php dev/console-admin.php migrate|check|create-admin [username]|prune|chat-tick\n"); exit(2); }
+    } else { fwrite(STDERR,"Usage: php dev/console-admin.php migrate|check|create-admin [username]|prune|chat-tick|telegram-tick|telegram-worker [--poll]\n"); exit(2); }
 } catch(Throwable $e) { fwrite(STDERR,"Console command failed: ".$e->getMessage()."\n"); exit(1); }

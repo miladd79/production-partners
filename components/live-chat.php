@@ -20,7 +20,7 @@ $chatWa=pp_chat_contact_url();
         <label>Phone number<input name="phone" type="tel" autocomplete="tel" placeholder="+1 416 …" maxlength="40" required></label>
         <label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@studio.com" maxlength="254" required></label>
         <label class="pp-chat-consent"><input name="marketing_email" type="checkbox"><span>I'd like to receive offers from I as Idea by email. I can unsubscribe at any time.</span></label>
-        <p class="pp-chat-notice">By starting a conversation, you agree to the use of your contact details for support.</p>
+        <p class="pp-chat-notice">By starting a conversation, you agree to the use of your contact details for support. Our support team may receive chat notifications via Telegram.</p>
         <input type="hidden" name="notice" value="on">
         <button class="pp-chat-primary" type="submit">Start conversation <span aria-hidden="true">↗</span></button>
       </form>

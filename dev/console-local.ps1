@@ -1,8 +1,9 @@
 param(
-    [ValidateSet('Setup','Migrate','Check','Serve','Prune','ChatTick')][string]$Action = 'Setup',
+    [ValidateSet('Setup','Migrate','Check','Serve','Prune','ChatTick','TelegramWorker','TelegramTick')][string]$Action = 'Setup',
     [ValidateRange(1,65535)][int]$Port = 8001,
     [string]$Username = 'admin',
-    [switch]$EnableAnalytics
+    [switch]$EnableAnalytics,
+    [switch]$EnableTelegramPolling
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
@@ -57,6 +58,14 @@ if ($Action -eq 'Setup') {
 } elseif ($Action -eq 'Check') {
     & $phpExe dev/console-admin.php check
     if ($LASTEXITCODE -ne 0) { throw 'Readiness check failed. Review the preceding error; do not delete your database.' }
+ } elseif ($Action -eq 'TelegramWorker' -or $Action -eq 'TelegramTick') {
+    $env:PP_TELEGRAM_WORKER_ENABLED = '1'
+    $telegramCommand = if ($Action -eq 'TelegramWorker') { 'telegram-worker' } else { 'telegram-tick' }
+    $telegramArgs = @('dev/console-admin.php',$telegramCommand)
+    if ($EnableTelegramPolling) { $telegramArgs += '--poll' }
+    Write-Host "Telegram worker: sends enabled notifications; Ctrl+C to stop."
+    & $phpExe @telegramArgs
+    if ($LASTEXITCODE -ne 0) { throw 'Telegram worker failed.' }
 } elseif ($Action -eq 'ChatTick') {
     & $phpExe dev/console-admin.php chat-tick
     if ($LASTEXITCODE -ne 0) { throw 'Chat tick failed.' }

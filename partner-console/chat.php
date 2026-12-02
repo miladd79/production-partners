@@ -3,6 +3,7 @@ declare(strict_types=1);
 if (!defined('PP_CONSOLE_ENTRY')) { http_response_code(404); exit; }
 
 require_once __DIR__.'/chat-media.php';
+require_once __DIR__.'/telegram-notifications.php';
 
 function pp_chat_migrate(PDO $db): void {
     $db->exec("CREATE TABLE IF NOT EXISTS chat_conversations (
@@ -147,11 +148,15 @@ function pp_chat_start(PDO $db,string $token,array $in): array {
     [$name,$email,$phone]=pp_chat_contact($in);
     $db->beginTransaction();
     try{
-        pp_query($db,'INSERT IGNORE INTO chat_conversations(public_id,token_hash,name,email,phone) VALUES (?,?,?,?,?)',[bin2hex(random_bytes(12)),hash('sha256',$token),$name,$email,$phone]);
+        $inserted=pp_query($db,'INSERT IGNORE INTO chat_conversations(public_id,token_hash,name,email,phone) VALUES (?,?,?,?,?)',[bin2hex(random_bytes(12)),hash('sha256',$token),$name,$email,$phone])->rowCount()===1;
         $c=pp_chat_by_token($db,$token)??throw new DomainException('Conversation expired. Start again.');
+        if($inserted&&pp_tg_notifications_ready($db)&&($in['telegram_notice']??null)==='telegram-support-v1'){
+            pp_query($db,'UPDATE chat_conversations SET telegram_notice=1 WHERE id=?',[$c['id']]);
+        }
         $marketing=($in['marketing_email']??false)===true;
         $marketingNotice=($in['marketing_notice']??null)==='chat-email-v2'?'chat-email-v2':'chat-email-v1';
         pp_query($db,"INSERT IGNORE INTO chat_contacts(source_reference,name,email,phone,marketing_email_at,marketing_notice) VALUES (?,?,?,?,IF(?,UTC_TIMESTAMP(),NULL),?)",[$c['public_id'],$c['name'],$c['email'],$c['phone'],$marketing?1:0,$marketing?$marketingNotice:null]);
+        if($inserted)pp_tg_enqueue($db,(int)$c['id'],null,'new');
         $db->commit();return $c;
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 }
@@ -171,14 +176,15 @@ function pp_chat_append(PDO $db,int $id,string $sender,string $body,string $requ
         if((int)pp_query($db,'SELECT COUNT(*) FROM chat_messages WHERE conversation_id=?',[$id])->fetchColumn()>=490)throw new DomainException('Conversation limit reached. Please contact us directly.');
         if($media!==null&&(int)pp_query($db,'SELECT COALESCE(SUM(a.bytes),0) FROM chat_media a JOIN chat_messages m ON m.id=a.message_id WHERE m.conversation_id=?',[$id])->fetchColumn()+$media['bytes']>50*1024*1024)throw new DomainException('Conversation attachment limit reached.');
         pp_query($db,'INSERT INTO chat_messages(conversation_id,request_id,sender,body,admin_id) VALUES (?,?,?,?,?)',[$id,$request,$sender,$body,$admin]);
+        $messageId=$db->lastInsertId();
         if($media!==null){
-            $messageId=$db->lastInsertId();
             $stmt=$db->prepare('INSERT INTO chat_media(message_id,kind,mime,bytes,sha256,width,height,content) VALUES (?,?,?,?,?,?,?,?)');
             foreach([$messageId,$media['kind'],$media['mime'],$media['bytes'],$media['sha256'],$media['width'],$media['height']] as $i=>$v)$stmt->bindValue($i+1,$v,$v===null?PDO::PARAM_NULL:(is_int($v)?PDO::PARAM_INT:PDO::PARAM_STR));
             $stmt->bindValue(8,$media['content'],PDO::PARAM_LOB);$stmt->execute();
         }
         if($sender==='visitor')pp_query($db,"UPDATE chat_conversations SET status='waiting',waiting_since=COALESCE(waiting_since,UTC_TIMESTAMP()),unread_admin=unread_admin+1,updated_at=UTC_TIMESTAMP() WHERE id=?",[$id]);
         else pp_query($db,"UPDATE chat_conversations SET status='active',waiting_since=NULL,fallback_sent_at=NULL,updated_at=UTC_TIMESTAMP() WHERE id=?",[$id]);
+        if($sender==='visitor')pp_tg_enqueue($db,$id,(string)$messageId,$media['kind']??'text');
         $db->commit();
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 }
