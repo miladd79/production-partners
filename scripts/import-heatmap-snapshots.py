@@ -44,7 +44,31 @@ def validate(source, layout):
     m = json.loads(raw)
     if m.get('schema') != 1 or m.get('complete') is not True or m.get('errors') != [] or m.get('layout_version') != layout or not re.fullmatch(r'[a-f0-9]{40}', m.get('git_commit', '')):
         raise ValueError('Invalid or incomplete manifest / layout')
-    expected = expected_files()
+    custom = m.get('custom_viewport')
+    dims = dict(PROFILES)
+    if custom:
+        profile, size, section = custom['profile'], custom['size'], custom['section']
+        if not re.fullmatch(r'[1-9][0-9]{2,3}x[1-9][0-9]{2,3}', size):
+            raise ValueError('Invalid custom viewport')
+        w, h = map(int, size.split('x'))
+        bucket = 'mobile' if w < 768 else 'tablet' if w < 1024 else 'desktop'
+        if not (320 <= w <= 4096 and 300 <= h <= 2160) or profile != bucket or section not in (*SECTIONS, 'site-header') or m.get('requested_profiles') != [profile] or m.get('requested_sections') != [section]:
+            raise ValueError('Invalid custom capture scope')
+        dims[profile] = (w, h)
+        themes = m.get('requested_themes')
+        if not themes or any(t not in THEMES for t in themes):
+            raise ValueError('Invalid capture themes')
+        # Allow only known physical reference states, even if responsive pagination differs.
+        known = {x.split('/', 3)[3] for x in expected_files() if x.split('/')[2] == section}
+        if section == 'site-header':
+            known = {'default-section.png'}
+        elif section == 'how-we-work':
+            known.add('default-section.png')
+        elif section == 'hero-experience':
+            known.add('default-hero-static.png')
+        expected = {f'{profile}/{t}/{section}/{name}' for t in themes for name in known}
+    else:
+        expected = ({f'{p}/{t}/site-header/default-section.png' for p,t in itertools.product(PROFILES,THEMES)} if m.get('requested_sections')==['site-header'] else expected_files())
     files = set()
     for s in m['snapshots']:
         rel = s['file']
@@ -55,7 +79,7 @@ def validate(source, layout):
         g = s['geometry']
         if s['profile'] != p or s['section'] != section or g['theme'] != t or g['bucket'] != p or g['state'] != s['state'] or file != s['state'] + '-' + s['variant'] + '.png':
             raise ValueError('Metadata mismatch: ' + rel)
-        if (g['viewport']['width'], g['viewport']['height']) != PROFILES[p] or g['viewport']['dpr'] != 1 or s['overlay_eligible'] is not False:
+        if (g['viewport']['width'], g['viewport']['height']) != dims[p] or g['viewport']['dpr'] != 1 or s['overlay_eligible'] is not False:
             raise ValueError('Unexpected capture geometry: ' + rel)
         image = (source / rel).resolve(strict=True)
         if not image.is_relative_to(source) or not image.is_file() or image.stat().st_size > 30 * 1024 * 1024:
@@ -68,7 +92,10 @@ def validate(source, layout):
             raise ValueError('PNG dimension mismatch: ' + rel)
         if s['variant'] == 'section' and (s['coordinate_space'] != 'section-box' or abs(w-g['width']) > 2 or abs(h-g['height']) > 2):
             raise ValueError('Section bounds mismatch: ' + rel)
-    if files != expected:
+    if custom:
+        if not files or {p.split('/')[1] for p in files} != set(themes):
+            raise ValueError('Incomplete custom reference capture')
+    elif files != expected:
         raise ValueError(f'Full capture required; missing {len(expected-files)} files')
     return m, raw
 
@@ -80,7 +107,10 @@ def main():
     args = p.parse_args()
     layout = re.search(r"const PP_ANALYTICS_LAYOUT='([^']+)'", (ROOT / 'partner-console/analytics.php').read_text(encoding='utf8')).group(1)
     m, raw = validate(args.source, layout)
-    dest = (args.destination or ROOT.parent / 'production-partners-heatmap-library' / layout).resolve()
+    library = ROOT.parent / 'production-partners-heatmap-library'
+    custom = m.get('custom_viewport')
+    default_dest = (library / (layout + '-custom') / custom['profile'] / custom['size'] / custom['section']) if custom else (library / (layout + ('-header' if m.get('requested_sections')==['site-header'] else '')))
+    dest = (args.destination or default_dest).resolve()
     if dest.is_relative_to(ROOT.resolve()):
         raise SystemExit('Destination must be outside the public repository')
     if dest.exists():

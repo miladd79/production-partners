@@ -71,7 +71,7 @@ def tracking_contract():
     registry = re.search(r'const registry=(\[[^\n]+\]);', js).group(1)
     # Capture the unchanged physical stage; analytics now has two independent regions.
     tracked = json.loads(registry.replace("'", '"'))
-    expected = ['hero-intro', 'work-section'] + SECTIONS[1:]
+    expected = ['site-header', 'hero-intro', 'work-section'] + SECTIONS[1:]
     if tracked != expected or not re.fullmatch(r'[a-z0-9.-]{1,32}', layout) or f"layout:'{layout}'" not in js:
         raise RuntimeError('Collector contract changed; update the capture script before proceeding.')
     state = js[js.index(' function state(el){'):js.index(' function enqueue(')]
@@ -100,7 +100,7 @@ class Capture:
     def take(self, section, expected=None, variant='section', target=None):
         p = self.page
         loc = p.locator('#' + section)
-        if variant == 'section':
+        if variant == 'section' and section != 'site-header':
             loc.scroll_into_view_if_needed()
         p.evaluate("id=>{for(const im of document.getElementById(id).querySelectorAll('img[loading=lazy]'))im.loading='eager';document.activeElement?.blur();}", section)
         p.wait_for_function('document.fonts.status === "loaded"')
@@ -123,7 +123,7 @@ class Capture:
         if variant == 'hero-viewport':
             data = p.screenshot(**options)
         else:
-            data = (p.locator(target) if target else loc).screenshot(style='#site-header{visibility:hidden!important}', **options)
+            data = (p.locator(target) if target else loc).screenshot(**options) if section == 'site-header' else (p.locator(target) if target else loc).screenshot(style='#site-header{visibility:hidden!important}', **options)
         after = self.state(section)
         w, h = png_size(data)
         if any(before[k] != after[k] for k in ('state', 'theme', 'viewport', 'scrolls')) or any(abs(before[k] - after[k]) > 1 for k in ('width', 'height')):
@@ -138,7 +138,10 @@ class Capture:
     def run_section(self, section):
         p = self.page
         root = p.locator('#' + section)
-        if section == 'hero-experience':
+        if section == 'site-header':
+            p.evaluate('()=>{window.__PP_BOOT_SCROLL__?.release();window.scrollTo({top:0,behavior:"instant"});}')
+            self.take(section, 'default')
+        elif section == 'hero-experience':
             p.evaluate('()=>window.__PP_BOOT_SCROLL__?.release()')
             if not p.evaluate('()=>window.__PP_HERO__?.motion === true'):
                 self.take(section, variant='hero-static')
@@ -212,9 +215,23 @@ def main():
     parser.add_argument('--url', default='http://127.0.0.1:8001')
     parser.add_argument('--profile', action='append', choices=PROFILES)
     parser.add_argument('--theme', action='append', choices=THEMES)
-    parser.add_argument('--section', action='append', choices=SECTIONS)
+    parser.add_argument('--section', action='append', choices=SECTIONS+['site-header'])
+    parser.add_argument('--viewport', help='Custom CSS viewport WIDTHxHEIGHT; requires exactly one --section')
     parser.add_argument('--chromium-path', help='Optional installed Chromium executable for QA')
     args = parser.parse_args()
+    custom = None
+    if args.viewport:
+        if not re.fullmatch(r'[1-9][0-9]{2,3}x[1-9][0-9]{2,3}', args.viewport) or len(args.section or []) != 1:
+            raise SystemExit('Custom viewport requires WIDTHxHEIGHT and exactly one --section.')
+        w, h = map(int, args.viewport.split('x'))
+        if not (320 <= w <= 4096 and 300 <= h <= 2160):
+            raise SystemExit('Viewport outside supported range.')
+        profile = 'mobile' if w < 768 else 'tablet' if w < 1024 else 'desktop'
+        if args.profile and args.profile != [profile]:
+            raise SystemExit('Profile must match the requested viewport bucket.')
+        PROFILES[profile] = (w, h, profile != 'desktop')
+        args.profile = [profile]
+        custom = {'size': args.viewport, 'profile': profile, 'section': args.section[0]}
     origin = local_origin(args.url)
     if git('status', '--porcelain', '--untracked-files=no'):
         raise SystemExit('Commit or restore tracked changes before capturing versioned references.')
@@ -224,6 +241,8 @@ def main():
     output = ROOT / 'tests/artifacts/heatmap-snapshots' / layout / commit[:12] / stamp
     output.mkdir(parents=True, exist_ok=False)
     manifest = {'schema': 1, 'layout_version': layout, 'git_commit': commit, 'collector_sha256': collector_hash, 'created_utc': stamp, 'complete': False, 'capture_mode': 'reference-only', 'requested_profiles': list(dict.fromkeys(args.profile or PROFILES)), 'requested_themes': list(dict.fromkeys(args.theme or THEMES)), 'requested_sections': list(dict.fromkeys(args.section or SECTIONS)), 'profiles': {}, 'snapshots': [], 'errors': [], 'notes': ['Decorative motion disabled. Synthetic inquiry fixture; no server write.']}
+    if custom:
+        manifest['custom_viewport'] = custom
     def save():
         temp = output / 'manifest.tmp'
         temp.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')

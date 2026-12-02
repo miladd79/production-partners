@@ -43,5 +43,12 @@ check(rejects(array_replace($hero,['element'=>'work-card-1']))&&rejects(array_re
 check(rejects(array_replace($hero,['state'=>'p8']))&&rejects(array_replace($work,['state'=>'p7'])),'state boundary enforced');
 check(rejects(array_replace($work,['x'=>10,'y'=>20])),'no shared-stage spatial coordinates');
 check(pp_analytics_event(array_replace($hero,['section'=>'hero-experience','state'=>'p10','element'=>'section']))['section']==='hero-experience','cached legacy collector stays historical');
-check(count(PP_ANALYTICS_SECTIONS)===10&&!isset(PP_ANALYTICS_SECTIONS['hero-experience']),'ten distinct current sections');
+check(count(PP_ANALYTICS_SECTIONS)===11&&!isset(PP_ANALYTICS_SECTIONS['hero-experience']),'eleven distinct current sections');
+$precise=array_replace($e,['x'=>50,'y'=>50,'x_bp'=>5000,'y_bp'=>4999,'geometry'=>'v1:1920:1080:1920:1200']);
+check(pp_analytics_event($precise)['x_bp']===5000,'fine coordinate accepted');
+check(rejects(array_replace($precise,['geometry'=>'v1:0:1080:1920:1200'])),'invalid geometry rejected');
+check(rejects(array_replace($precise,['x_bp'=>2000])),'inconsistent coordinate rejected');
+$header=array_replace($precise,['section'=>'site-header','state'=>'default','element'=>'header-theme']);
+check(pp_analytics_event($header)['section']==='site-header','header spatial click');
+check(rejects(array_replace($header,['state'=>'menu-open'])),'open menu spatial excluded');
 echo "$n checks passed.\n";
