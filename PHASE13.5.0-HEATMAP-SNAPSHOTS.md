@@ -37,3 +37,5 @@ Fresh ephemeral browser contexts, no account login, no production URLs, blocked 
 
 ## Verification
 Python compilation, URL/route decision tests, guard simulation, and a real Chromium PNG capture of an isolated 390x1000 CSS-pixel fixture passed. Fixture verifies hash, PNG size, section geometry and rejection of a mismatched state. Full landing state sweep has not run in this environment: the browser blocked direct loopback navigation. Run the quick and full capture locally; review errors before moving to overlay integration.
+
+Phase 13.5.1 adds a private-library importer and read-only Aggregate Heatmap Explorer. See PHASE13.5-HEATMAP-EXPLORER.md. The submitted full run of 266 references (c861cec0) was verified against PNG dimensions and SHA-256; the three-image quick run is not a full library.

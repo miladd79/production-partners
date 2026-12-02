@@ -5,6 +5,7 @@ require __DIR__.'/core.php';
 require __DIR__.'/inquiries.php';
 require __DIR__.'/settings-actions.php';
 require __DIR__.'/analytics.php';
+require __DIR__.'/heatmap.php';
 header('Cache-Control: no-store'); header('X-Robots-Tag: noindex, nofollow'); header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: no-referrer'); header('X-Frame-Options: DENY');
 header("Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
 header('Content-Type: text/html; charset=UTF-8');
@@ -18,6 +19,12 @@ $pages=['overview'=>'Overview','inquiries'=>'Project inquiries','heatmaps'=>'Hea
 try {
     pp_session_start(); $db=pp_db(); $user=pp_actor($db);
     $fragment=($_GET['fragment']??null)==='inquiry';
+    if(($_GET['fragment']??null)==='heatmap-image'){
+        if(!$user||(int)$user['must_change_password']){http_response_code(401);exit('Sign in again.');}
+        if(!in_array($method,['GET','HEAD'],true)){header('Allow: GET, HEAD');http_response_code(405);exit;}
+        if(($_GET['page']??null)!=='heatmaps'){http_response_code(404);exit;}
+        pp_heatmap_serve_reference($_GET);
+    }
     if(($_GET['fragment']??null)==='session'){
         if(!$user||(int)$user['must_change_password']){http_response_code(401);exit('Sign in again.');}
         if(!in_array($method,['GET','HEAD'],true)){header('Allow: GET, HEAD');http_response_code(405);exit;}
@@ -103,6 +110,12 @@ try {
             }
         }
     }
+    if ($user && $page==='heatmaps' && !(int)$user['must_change_password']) {
+        $heatmapFilters=pp_heatmap_filters($_GET);
+        $heatmapReport=pp_heatmap_report($db,$heatmapFilters);
+        $heatmapManifest=pp_heatmap_manifest(pp_heatmap_library_root());
+        $heatmapReference=pp_heatmap_reference($heatmapManifest,$heatmapFilters);
+    }
     if ($user && $page==='sessions' && !(int)$user['must_change_password']) {
         $visitorReport=pp_analytics_report($db,$visitorFilters);
         if(isset($_GET['sid']))$visitorDetail=pp_analytics_detail($db,$_GET['sid']);
@@ -117,7 +130,7 @@ try {
     // Design assets are standalone; no dependency on a demo or synthetic dataset.
 } catch(Throwable $e) { error_log('Partner Console: '.get_class($e)); http_response_code(503); exit('Console temporarily unavailable. Check private server configuration.'); }
 ?>
-<!doctype html><html lang="en-CA" data-theme="<?=pp_e($user['theme']??'dark')?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Partner Console — I as Idea</title><link rel="stylesheet" href="/partner-console/console.css"><link rel="stylesheet" href="/partner-console/inquiry.css?v=13.3.4"><link rel="stylesheet" href="/partner-console/settings.css?v=13.3.5"><link rel="stylesheet" href="/partner-console/analytics.css?v=13.4.4"><style>
+<!doctype html><html lang="en-CA" data-theme="<?=pp_e($user['theme']??'dark')?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Partner Console — I as Idea</title><link rel="stylesheet" href="/partner-console/console.css"><link rel="stylesheet" href="/partner-console/inquiry.css?v=13.3.4"><link rel="stylesheet" href="/partner-console/settings.css?v=13.3.5"><link rel="stylesheet" href="/partner-console/analytics.css?v=13.4.4"><link rel="stylesheet" href="/partner-console/heatmap.css?v=13.5.1"><style>
 .live-login{min-height:100dvh;display:grid;place-items:center;padding:24px}.live-login>.card{width:min(100%,440px);padding:30px}.live-login form,.live-form{display:grid;gap:14px}.live-login h1{margin:18px 0 8px}.live-login form{margin-top:24px}.live-brand{font-family:var(--display);font-size:24px;font-weight:650;letter-spacing:-.04em}.live-brand i{font-style:normal;color:var(--red)}.live-nav{text-decoration:none}.live-stack{display:grid;gap:14px}.live-settings{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.live-settings .wide{grid-column:1/-1}.live-settings .card h2{margin-bottom:14px}.live-settings .card p{margin-bottom:10px}.live-flash{margin-bottom:16px}.live-hero{padding:24px}.live-hero h2{font-size:25px;margin:12px 0}.live-hero p{max-width:65ch;color:var(--muted)}.live-phases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.live-phases h3{margin:8px 0}.live-phases p{color:var(--muted)}.live-side{display:flex;flex-direction:column;gap:5px}.live-side .navitem{margin:0}.live-side .navitem[aria-disabled=true]{opacity:.5}.live-shell .sidebar{overflow-y:auto}.live-logout{margin-top:auto}.live-shell .topbar{position:static}.live-shell .live-current{color:var(--green)}.live-settings .statrow form{flex:none}.live-health{display:grid;gap:6px}.live-login .eyebrow{margin-top:12px}.live-shell .brand{padding-bottom:18px}.live-shell .brand small{margin-top:5px}@media(max-width:850px){.live-shell{display:block}.live-shell .sidebar{position:static;width:auto;height:auto;display:flex;padding:12px 16px;gap:8px;transform:none;visibility:visible}.live-shell .brand{padding:0}.live-side{display:flex;flex-direction:row;overflow-x:auto}.live-side .navitem{white-space:nowrap;width:auto;flex:none}.live-shell .live-logout{align-self:flex-end}.live-shell .content{padding:18px 16px}.live-settings,.live-phases{grid-template-columns:1fr}.live-shell .topbar{padding:0 16px;height:52px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style><?php if($user && !(int)$user['must_change_password']): ?><script src="/partner-console/settings.js?v=13.3.5" defer></script><?php endif; ?><?php if($user && $page==='inquiries' && !(int)$user['must_change_password']): ?><script src="/partner-console/inquiry-dialog.js?v=13.3.3" defer></script><?php endif; ?><?php if($user && $page==='sessions' && !(int)$user['must_change_password']): ?><script src="/partner-console/session-dialog.js?v=13.4.4" defer></script><?php endif; ?></head><body>
 <?php if (!$user): ?>
@@ -131,10 +144,11 @@ try {
   </form><?php endif; ?>
   <form class="live-logout" method="post" action="/partner-console/"><?php pp_fields('logout'); ?><button class="btn" type="submit"><?=pp_settings_icon('logout')?> Sign out</button></form>
   <p class="pp-theme-feedback" data-pp-theme-feedback role="status" aria-live="polite"></p>
-</div></aside><main class="main"><header class="topbar"><div class="breadcrumb">Console / <b><?=pp_e($pages[$page])?></b></div><span class="account"><?=pp_e($user['display_name'])?></span></header><div class="content screen"><div class="pageintro"><div><div class="eyebrow">Phase 13.4 / Live workspace</div><h1><?=pp_e($pages[$page])?></h1><p><?=$page==='settings'?'Manage your profile, security and workspace health.':'Real administrator account · No synthetic analytics'?></p></div></div><?php if ($flash): ?><div class="notice live-flash" role="status"><?=pp_e($flash)?></div><?php endif; ?>
+</div></aside><main class="main"><header class="topbar"><div class="breadcrumb">Console / <b><?=pp_e($pages[$page])?></b></div><span class="account"><?=pp_e($user['display_name'])?></span></header><div class="content screen"><div class="pageintro"><div><div class="eyebrow">Phase 13.5 / Live workspace</div><h1><?=pp_e($pages[$page])?></h1><p><?=$page==='settings'?'Manage your profile, security and workspace health.':'Real administrator account · No synthetic analytics'?></p></div></div><?php if ($flash): ?><div class="notice live-flash" role="status"><?=pp_e($flash)?></div><?php endif; ?>
 <?php if ($page==='settings'): require __DIR__.'/settings-view.php'; ?>
 <?php elseif($page==='inquiries'): require __DIR__.'/inquiry-view.php'; ?>
 <?php elseif($page==='sessions'): require __DIR__.'/analytics-view.php'; ?>
-<?php elseif($page==='overview'): ?><article class="card live-hero"><div class="eyebrow">Workspace operational</div><h2>Welcome, <?=pp_e($user['display_name'])?>.</h2><p>Project inquiries are connected. Visitor analytics is <?=pp_analytics_enabled()?(pp_analytics_local_auto()?'automatic in local testing':(pp_analytics_production_auto()?'automatic':'available by opt-in')):'disabled'?>. Heatmaps are scheduled for the next phase.</p><a class="btn" href="?page=inquiries">Open inquiry inbox →</a> <a class="btn" href="?page=sessions">Explore visitor sessions →</a></article><div class="crm-metrics"><?php foreach(['total'=>'All inquiries','new'=>'New requests','reviewing'=>'Reviewing','won'=>'Won projects'] as $key=>$label): ?><article class="card"><div class="eyebrow"><?=pp_e($label)?></div><strong><?=pp_e($key==='total'?array_sum($inquiryTotals):$inquiryTotals[$key])?></strong></article><?php endforeach; ?></div><div class="live-phases"><?php foreach(['13.5–13.7'=>'Heatmaps & conversion'] as $phase=>$title): ?><article class="card"><span class="chip">Phase <?=pp_e($phase)?></span><h3><?=pp_e($title)?></h3><p>Not connected yet.</p></article><?php endforeach; ?></div>
+<?php elseif($page==='heatmaps'): require __DIR__.'/heatmap-view.php'; ?>
+<?php elseif($page==='overview'): ?><article class="card live-hero"><div class="eyebrow">Workspace operational</div><h2>Welcome, <?=pp_e($user['display_name'])?>.</h2><p>Project inquiries are connected. Visitor analytics is <?=pp_analytics_enabled()?(pp_analytics_local_auto()?'automatic in local testing':(pp_analytics_production_auto()?'automatic':'available by opt-in')):'disabled'?>. Aggregate heatmaps are available.</p><a class="btn" href="?page=inquiries">Open inquiry inbox →</a> <a class="btn" href="?page=sessions">Explore visitor sessions →</a></article><div class="crm-metrics"><?php foreach(['total'=>'All inquiries','new'=>'New requests','reviewing'=>'Reviewing','won'=>'Won projects'] as $key=>$label): ?><article class="card"><div class="eyebrow"><?=pp_e($label)?></div><strong><?=pp_e($key==='total'?array_sum($inquiryTotals):$inquiryTotals[$key])?></strong></article><?php endforeach; ?></div><div class="live-phases"><?php foreach(['13.6–13.7'=>'Individual heatmaps & conversion'] as $phase=>$title): ?><article class="card"><span class="chip">Phase <?=pp_e($phase)?></span><h3><?=pp_e($title)?></h3><p>Not connected yet.</p></article><?php endforeach; ?></div>
 <?php else: ?><article class="card live-hero"><div class="eyebrow">Scheduled integration</div><h2><?=pp_e($pages[$page])?> is not connected yet.</h2><p>Live data is intentionally unavailable until its backend phase is implemented and verified. Synthetic values are never presented as real activity.</p></article><?php endif; ?>
-<div class="footer-note"><span>I as Idea / Partner Console</span><span>Phase 13.4 · Live</span></div></div></main></div><?php endif; ?></body></html>
+<div class="footer-note"><span>I as Idea / Partner Console</span><span>Phase 13.5 · Live</span></div></div></main></div><?php endif; ?></body></html>

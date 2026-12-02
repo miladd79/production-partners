@@ -49,6 +49,7 @@ function pp_settings_return(array $get,array $pages): string {
         if(is_string($get['p']??null)&&ctype_digit($get['p']))$query['p']=max(1,min(10000,(int)$get['p']));
         if(is_string($get['sid']??null)&&preg_match('/\A[a-f0-9]{16}\z/',$get['sid']))$query['sid']=$get['sid'];
     }
+    if($page==='heatmaps'&&function_exists('pp_heatmap_filters'))$query=array_merge($query,pp_heatmap_filters($get));
     return '?'.http_build_query($query,'','&',PHP_QUERY_RFC3986);
 }
 function pp_settings_icon(string $key): string {

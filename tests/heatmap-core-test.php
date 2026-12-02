@@ -1,0 +1,24 @@
+<?php
+declare(strict_types=1);
+if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
+define('PP_CONSOLE_ENTRY',true);
+require dirname(__DIR__).'/partner-console/core.php';
+require dirname(__DIR__).'/partner-console/analytics.php';
+require dirname(__DIR__).'/partner-console/heatmap.php';
+$n=0;function ck(bool $ok,string $label):void{global $n;if(!$ok)throw new RuntimeException($label);echo "PASS $label\n";$n++;}
+$f=pp_heatmap_filters([]);
+ck($f['section']==='why-partner'&&$f['state']==='print'&&$f['view']==='compare','defaults');
+ck(pp_heatmap_filters(['section'=>'testimonials','viewport'=>'mobile'])['state']==='r0-s1','mobile review state');
+ck(pp_heatmap_filters(['section'=>'../','days'=>'1 OR 1','theme'=>[]])['days']==='7','invalid filters');
+ck(pp_heatmap_filters(['section'=>'faq','state'=>'g9-q0'])['state']==='g0-q0','invalid component state');
+ck(pp_heatmap_bin(100)===19&&pp_heatmap_bin(0)===0&&pp_heatmap_bin(5)===1,'cell edges');
+ck(pp_heatmap_color(0,3)==='transparent'&&pp_heatmap_color(3,3)===PP_HEATMAP_COLORS[5],'zero and peak color');
+ck(pp_heatmap_depth([['depth'=>10,'n'=>2],['depth'=>5,'n'=>3],['depth'=>0,'n'=>1]])===[6,5,5,5,5,5,2,2,2,2,2],'cumulative session depth');
+ck(!pp_heatmap_spatial('hero-experience','click')&&!pp_heatmap_spatial('project-handoff','pointer')&&pp_heatmap_spatial('faq','click'),'spatial exclusions');
+ck(pp_heatmap_path_within('/private/run/image.png','/private/run')&&!pp_heatmap_path_within('/private/run-other/a','/private/run'),'path boundary');
+$m=['git_commit'=>str_repeat('a',40),'snapshots'=>[['file'=>'desktop/dark/why-partner/print-section.png','profile'=>'desktop','section'=>'why-partner','state'=>'print','variant'=>'section','coordinate_space'=>'section-box','geometry'=>['theme'=>'dark','bucket'=>'desktop','width'=>1920,'height'=>1144.8],'png'=>['width'=>1920,'height'=>1145],'sha256'=>str_repeat('b',64)]]];
+ck(pp_heatmap_reference($m,$f)['height']===1145,'exact reference');
+ck(pp_heatmap_reference($m,array_replace($f,['theme'=>'light']))===null,'no incompatible theme fallback');
+ck(pp_heatmap_reference($m,array_replace($f,['state'=>'install']))===null,'no incompatible state fallback');
+$m['snapshots'][0]['geometry']['width']=390;ck(pp_heatmap_reference($m,$f)===null,'geometry mismatch rejected');
+echo "$n checks passed.\n";
