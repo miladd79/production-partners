@@ -1,0 +1,58 @@
+param(
+    [ValidateSet('Setup','Serve','Prune')][string]$Action = 'Setup',
+    [ValidateRange(1,65535)][int]$Port = 8001,
+    [string]$Username = 'admin'
+)
+$ErrorActionPreference = 'Stop'
+Set-Location (Split-Path -Parent $PSScriptRoot)
+$repo = (Get-Location).Path
+$parent = Split-Path -Parent $repo
+$dbEnv = Join-Path $parent 'production-partners-db.local.env'
+$secretFile = Join-Path $parent 'production-partners-console.local.key'
+$sessionDir = Join-Path $parent 'production-partners-console-sessions'
+function New-Secret {
+    $bytes = New-Object byte[] 32
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+    return ([BitConverter]::ToString($bytes)).Replace('-','').ToLowerInvariant()
+}
+if ($Action -eq 'Setup') {
+    if (-not (Test-Path -LiteralPath $dbEnv)) {
+        @("PP_DB_PASSWORD=$(New-Secret)","PP_DB_ROOT_PASSWORD=$(New-Secret)") | Set-Content -LiteralPath $dbEnv -Encoding ASCII
+    }
+    if (-not (Test-Path -LiteralPath $secretFile)) { New-Secret | Set-Content -LiteralPath $secretFile -Encoding ASCII }
+    if (-not (Test-Path -LiteralPath $sessionDir)) { New-Item -ItemType Directory -Path $sessionDir | Out-Null }
+}
+foreach ($path in @($dbEnv,$secretFile,$sessionDir)) { if (-not (Test-Path -LiteralPath $path)) { throw "Run Setup first; missing $path" } }
+$lines = @(Get-Content -LiteralPath $dbEnv | Where-Object { $_ -match '^PP_DB_PASSWORD=' })
+if ($lines.Count -ne 1) { throw 'Expected exactly one PP_DB_PASSWORD in the external database file.' }
+$env:PP_DB_PASSWORD = $lines[0].Substring('PP_DB_PASSWORD='.Length).Trim()
+$env:PP_CONSOLE_KEY = (Get-Content -LiteralPath $secretFile -Raw).Trim()
+$env:PP_DB_HOST = '127.0.0.1'; $env:PP_DB_PORT = '3307'; $env:PP_DB_NAME = 'production_partners'; $env:PP_DB_USER = 'pp_app'
+$env:PP_CONSOLE_SESSION_PATH = $sessionDir
+$phpExe = (php -r 'echo PHP_BINARY;').Trim()
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $phpExe)) { throw 'PHP executable not found.' }
+$modules = @(& $phpExe -m)
+if ($modules -notcontains 'pdo_mysql') { throw 'Enable pdo_mysql in the PHP configuration used by Herd first.' }
+if ($Action -eq 'Setup') {
+    $compose = @('compose','-p','pp-console-dev','--env-file',$dbEnv,'-f','dev/compose.console.yml')
+    & docker @compose up -d
+    if ($LASTEXITCODE -ne 0) { throw 'Docker Compose failed. Start Docker Desktop and retry.' }
+    $ready = $false
+    for ($i=0; $i -lt 30; $i++) {
+        & docker @compose exec -T db healthcheck.sh --connect --innodb_initialized 2>$null | Out-Null
+        if ($LASTEXITCODE -eq 0) { $ready=$true; break }
+        Start-Sleep -Seconds 2
+    }
+    if (-not $ready) { throw 'Database not ready. Inspect docker compose logs; do not delete the volume.' }
+    & $phpExe dev/console-admin.php migrate
+    if ($LASTEXITCODE -ne 0) { throw 'Migration failed.' }
+    & $phpExe dev/console-admin.php create-admin $Username
+    if ($LASTEXITCODE -ne 0) { throw 'Admin creation did not complete (an existing admin is never overwritten). Run Serve if already configured.' }
+} elseif ($Action -eq 'Prune') {
+    & $phpExe dev/console-admin.php prune
+    if ($LASTEXITCODE -ne 0) { throw 'Prune failed.' }
+} else {
+    Write-Host "Partner Console: http://127.0.0.1:$Port/partner-console/"
+    & $phpExe -S "127.0.0.1:$Port" -t $repo
+}

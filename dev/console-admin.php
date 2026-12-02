@@ -1,0 +1,39 @@
+<?php
+declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
+define('PP_CONSOLE_ENTRY',true); require dirname(__DIR__).'/partner-console/core.php';
+try {
+    $db=pp_db(); $command=$argv[1]??'';
+    if ($command==='migrate') {
+        // MariaDB DDL auto-commits. Each statement is retry-safe; mark only after completion.
+        if ((int)$db->query("SELECT GET_LOCK('pp_console_migrate',10)")->fetchColumn()!==1) throw new RuntimeException('Migration lock unavailable');
+        try {
+            $db->exec('CREATE TABLE IF NOT EXISTS schema_migrations (version VARCHAR(64) PRIMARY KEY, applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB');
+            if (!pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['13.2.001'])->fetch()) {
+                foreach ([
+                    "CREATE TABLE IF NOT EXISTS admin_users (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, username VARCHAR(48) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE, display_name VARCHAR(100) NOT NULL, email VARCHAR(254) NULL, password_hash VARCHAR(255) NOT NULL, must_change_password TINYINT NOT NULL DEFAULT 1, session_version INT UNSIGNED NOT NULL DEFAULT 1, theme ENUM('dark','light') NOT NULL DEFAULT 'dark', created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                    "CREATE TABLE IF NOT EXISTS admin_sessions (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, admin_id BIGINT UNSIGNED NOT NULL, token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE, session_version INT UNSIGNED NOT NULL, client_label VARCHAR(32) NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, last_seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, expires_at DATETIME NOT NULL, revoked_at DATETIME NULL, INDEX (admin_id,revoked_at), INDEX(expires_at), FOREIGN KEY(admin_id) REFERENCES admin_users(id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                    "CREATE TABLE IF NOT EXISTS admin_audit_logs (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, admin_id BIGINT UNSIGNED NULL, action VARCHAR(64) NOT NULL, outcome VARCHAR(32) NOT NULL, occurred_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX(admin_id,occurred_at), FOREIGN KEY(admin_id) REFERENCES admin_users(id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+                    "CREATE TABLE IF NOT EXISTS admin_login_attempts (bucket_key CHAR(64) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY, window_started DATETIME NOT NULL, attempts INT UNSIGNED NOT NULL, INDEX(window_started)) ENGINE=InnoDB",
+                    "CREATE TABLE IF NOT EXISTS settings (setting_key VARCHAR(64) PRIMARY KEY, setting_value VARCHAR(255) NOT NULL, updated_by BIGINT UNSIGNED NULL, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, FOREIGN KEY(updated_by) REFERENCES admin_users(id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+                ] as $sql) $db->exec($sql);
+                pp_query($db,'INSERT INTO schema_migrations (version) VALUES (?)',['13.2.001']);
+            }
+        } finally { $db->query("SELECT RELEASE_LOCK('pp_console_migrate')"); }
+        echo "Migration 13.2.001 ready.\n";
+    } elseif ($command==='create-admin') {
+        $name=pp_username($argv[2]??'admin'); if (!pp_valid_username($name)) throw new RuntimeException('Username must be 3–48 ASCII letters, numbers, dot, dash or underscore');
+        if ((int)$db->query("SELECT GET_LOCK('pp_console_bootstrap',10)")->fetchColumn()!==1) throw new RuntimeException('Bootstrap lock unavailable');
+        try {
+            if ((int)$db->query('SELECT COUNT(*) FROM admin_users')->fetchColumn()!==0) throw new RuntimeException('An admin already exists; bootstrap disabled');
+            $password=bin2hex(random_bytes(20));
+            $db->beginTransaction();
+            try { pp_query($db,'INSERT INTO admin_users (username,display_name,password_hash) VALUES (?,?,?)',[$name,'Administrator',pp_hash($password)]); pp_audit($db,(int)$db->lastInsertId(),'admin_bootstrapped'); $db->commit(); } catch(Throwable $e) { $db->rollBack(); throw $e; }
+            echo "Username: $name\nTemporary password (change on first login): $password\n";
+        } finally { $db->query("SELECT RELEASE_LOCK('pp_console_bootstrap')"); }
+    } elseif ($command==='prune') {
+        $db->exec('DELETE FROM admin_login_attempts WHERE window_started<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY)');
+        $db->exec('DELETE FROM admin_sessions WHERE expires_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 7 DAY)');
+        $db->exec('DELETE FROM admin_audit_logs WHERE occurred_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 90 DAY)'); echo "Pruned expired records.\n";
+    } else { fwrite(STDERR,"Usage: php dev/console-admin.php migrate|create-admin [username]|prune\n"); exit(2); }
+} catch(Throwable $e) { fwrite(STDERR,"Console command failed: ".$e->getMessage()."\n"); exit(1); }

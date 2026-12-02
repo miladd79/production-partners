@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="pp-brand-logo" viewBox="23 21 588 270" width="588" height="270" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="brand-red" x1="0" y1="0" x2=".72" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#ff0900"/><stop offset=".48" stop-color="#e50000"/><stop offset="1" stop-color="#a50000"/></linearGradient>
+    <linearGradient id="brand-pencil" x2="0" y2="1"><stop stop-color="#111" class="pp-logo-stop-solid"/><stop offset="1" stop-color="#000" class="pp-logo-stop-base"/></linearGradient>
+    <linearGradient id="brand-type" x2="0" y2="1"><stop stop-color="#888" class="pp-logo-stop-type-top"/><stop offset="1" stop-color="#555" class="pp-logo-stop-type-bottom"/></linearGradient>
+    <linearGradient id="brand-as" x2="0" y2="1"><stop stop-color="#b3b3b3" class="pp-logo-stop-as-top"/><stop offset="1" stop-color="#858585" class="pp-logo-stop-as-bottom"/></linearGradient>
+  </defs>
+  <path class="pp-logo-frame" pathLength="100" d="M28.5 26.5H286.5V285H28.5Z" fill="none" stroke="#000" stroke-width="9"/>
+  <path stroke-opacity="0" class="pp-logo-draw pp-logo-leaf" pathLength="100" fill="url(#brand-red)" stroke="#e50000" d="M166 65L144 105Q141 111 135 108L117 100L129 161Q132 176 122 170L91 138L86 153Q84 158 77 156L46 149L57 189Q59 193 54 195L41 201L101 251Q106 255 103 262L99 275H185V162L212 100L196 108Q190 111 187 105Z"/>
+  <path stroke-opacity="0" class="pp-logo-draw pp-logo-pencil" pathLength="100" fill="url(#brand-pencil)" stroke="#000" d="M233 67L211 114H255Z M189 163L213 167V275H189Z M217 167H248V275H217Z M253 167L276 163V275H253Z"/>
+  <g fill="url(#brand-type)" stroke="#555">
+    <path stroke-opacity="0" class="pp-logo-draw pp-logo-type" pathLength="100" d="M309 34H327V121H309Z"/>
+    <path stroke-opacity="0" class="pp-logo-draw pp-logo-type" pathLength="100" d="M309 206H325V285H309Z"/>
+    <path stroke-opacity="0" class="pp-logo-draw pp-logo-type" pathLength="100" fill-rule="evenodd" d="M334 206H369C392 206 404 221 404 245S391 285 369 285H334Z M351 219V272H362C378 272 386 262 386 245S378 219 362 219Z"/>
+    <path stroke-opacity="0" class="pp-logo-draw pp-logo-type" pathLength="100" d="M409 206H454V219H426V239H452V252H426V272H456V285H409Z"/>
+    <path stroke-opacity="0" class="pp-logo-draw pp-logo-type" pathLength="100" fill-rule="evenodd" d="M490 206H510L538 285H520L514 267H485L479 285H461Z M499.5 222L489 254H510Z"/>
+    <path stroke-opacity="0" class="pp-logo-draw pp-logo-type" pathLength="100" d="M550 255H553.5V285H550Z M561 264H564V267Q568 261 574 264Q578 266 578 271V285H575V271Q575 265 570 266Q564 266 564 272V285H561Z M600 264V267Q596 265 592 267Q587 269 588 276Q588 283 594 283Q597 283 600 282V285Q593 288 588 284Q584 281 584 275Q584 267 590 264Q595 262 600 264Z M605 281H610V286H605Z"/>
+  </g>
+  <g fill="url(#brand-as)" stroke="#858585">
+    <path stroke-opacity="0" class="pp-logo-draw pp-logo-type" pathLength="100" fill-rule="evenodd" d="M309 137Q320 132 333 132Q355 132 355 155V191H340V184Q332 194 320 193Q303 193 303 177Q303 160 323 156L340 153Q341 142 330 142Q319 141 309 147Z M340 162L327 164Q318 166 318 174Q318 182 327 181Q340 181 340 167Z"/>
+    <path stroke-opacity="0" class="pp-logo-draw pp-logo-type" pathLength="100" d="M401 134V145Q390 140 382 143Q374 146 378 151Q381 154 392 157Q406 161 406 175Q406 192 386 193Q372 194 361 190L362 177Q374 183 383 182Q391 181 390 175Q389 171 378 168Q361 163 361 149Q361 132 382 132Q393 131 401 134Z"/>
+  </g>
+</svg>

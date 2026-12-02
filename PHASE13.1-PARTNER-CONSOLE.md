@@ -1,5 +1,7 @@
 # Partner Console — Phase 13.1
 
+> **Superseded by Phase 13.2.** This file is historical design documentation only. The demo route and demo login no longer exist. Follow [the current real-console setup](PHASE13.2-PARTNER-CONSOLE.md) instead.
+
 **Status:** UI/UX preview integrated for opt-in local review; not a production admin panel.
 **Project:** I as Idea / Production Partners. Proposed administration route: `/partner-console/`.
 **Design basis:** existing architectural green / Canadian red brand, original logo geometry, dark and light palettes, PHP landing page, English (en-CA) interface. Space Grotesk and Manrope are desired project fonts; this self-contained HTML preview uses installed fallbacks where unavailable.
