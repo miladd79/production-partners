@@ -1,0 +1,61 @@
+/* Phase 13.3.5 — settings workspace and global sidebar theme controls. */
+.pp-settings-icon{display:block;width:19px;height:19px;flex:none}
+.pp-side-controls{margin-top:auto;padding-top:13px;border-top:1px solid var(--line);display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.pp-side-controls .live-logout{margin:0;flex:1;min-width:0}
+.pp-side-controls .live-logout .btn{width:100%;height:36px;min-height:36px;padding:0 8px;gap:6px}
+.pp-side-controls .live-logout .pp-settings-icon{width:16px;height:16px}
+.pp-side-theme{display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--bg);flex:none}
+.pp-side-theme .btn{width:29px;height:28px;min-height:28px;padding:0;background:transparent;border-color:transparent;color:var(--muted)}
+.pp-side-theme .btn .pp-settings-icon{width:16px;height:16px}
+.pp-side-theme .btn[aria-pressed=true]{background:var(--surface3);border-color:var(--line);color:var(--ink)}
+.pp-theme-feedback{flex-basis:100%;font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.pp-theme-feedback:empty{display:none}
+.pp-settings{display:grid;gap:16px;max-width:1180px}
+.pp-settings-profile{display:flex;align-items:center;gap:15px;padding:19px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.pp-settings-avatar{width:52px;height:52px;display:grid;place-items:center;flex:none;border-radius:12px;background:var(--surface3);color:var(--green)}
+.pp-settings-avatar .pp-settings-icon{width:28px;height:28px}
+.pp-settings-identity{min-width:0;flex:1;overflow-wrap:anywhere}
+.pp-settings-identity h2{font-size:23px;margin:3px 0}
+.pp-settings-identity p{font-size:12px;color:var(--muted)}
+.pp-settings-state{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:650;color:var(--green);white-space:nowrap}
+.pp-settings-state .pp-settings-icon{width:15px;height:15px}
+.pp-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+.pp-settings-card,.pp-settings-confirm{display:grid;align-content:start;gap:17px;padding:19px;min-width:0}
+.pp-settings-heading{display:flex;align-items:center;gap:10px;min-width:0}
+.pp-settings-heading>.pp-settings-icon{box-sizing:content-box;width:21px;height:21px;padding:9px;background:var(--surface2);border:1px solid var(--line);border-radius:9px;color:var(--green)}
+.pp-settings-heading>div{min-width:0;flex:1}
+.pp-settings-heading h2{font-size:17px;line-height:1.25}
+.pp-settings-heading p{font-size:12px;color:var(--muted);margin-top:4px}
+.pp-settings-form{display:grid;gap:13px;border-top:1px solid var(--line);padding-top:15px}
+.pp-settings-form .label,.pp-settings-confirm-form .label{margin:0;font-size:11px}
+.pp-settings-form input,.pp-settings-confirm-form input{height:40px;min-height:40px;padding:0 11px}
+.pp-settings-form-end{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-top:4px}
+.pp-settings-form-end .btn,.pp-settings-confirm-form .btn{height:38px;min-height:38px}
+.pp-settings-form-end small{flex:1;min-width:120px}
+.pp-settings-locked{grid-column:1/-1;max-width:540px}
+.pp-settings-summary,.pp-settings-health-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0}
+.pp-settings-summary>div,.pp-settings-health-grid>div{padding:12px;border-radius:8px;background:var(--bg);border:1px solid var(--line);min-width:0}
+.pp-settings dt{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:650}
+.pp-settings dd{margin:6px 0 0;overflow-wrap:anywhere;font-size:14px;font-weight:650}
+.pp-settings-confirm{border-color:var(--gold)}
+.pp-settings-confirm-form{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+.pp-settings-confirm-form .field{flex:1;min-width:180px;max-width:370px}
+.pp-settings-confirm-form .btn{height:40px}
+.pp-settings-health-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pp-settings-good{color:var(--green)}
+.pp-settings-count{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.pp-settings-session-list{display:grid;gap:8px}
+.pp-settings-session{display:flex;align-items:center;gap:11px;padding:12px;border-radius:9px;background:var(--bg);border:1px solid var(--line);flex-wrap:wrap}
+.pp-settings-session-icon{width:35px;height:35px;display:grid;place-items:center;border-radius:8px;background:var(--surface2);color:var(--green);flex:none}
+.pp-settings-session-info{display:grid;gap:3px;flex:1;min-width:0;overflow-wrap:anywhere}
+.pp-settings-session-info b{font-size:13px}
+.pp-settings-session .btn{min-height:34px}
+.pp-settings-audit{max-height:350px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.pp-settings-audit thead{position:sticky;top:0;z-index:1}
+.pp-settings-outcome{display:inline-flex;gap:5px;align-items:center;font-weight:650;color:var(--muted)}
+.pp-settings-outcome:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.pp-settings-outcome[data-outcome=success]{color:var(--green)}
+.pp-settings-outcome[data-outcome=denied]{color:var(--red)}
+@media(max-width:1000px){.pp-settings-health-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:850px){.pp-side-controls{margin:0;padding-top:8px;justify-content:flex-end}.pp-side-controls .live-logout{flex:none}.pp-settings-grid{grid-template-columns:1fr}}
+@media(max-width:480px){.pp-settings-profile{flex-wrap:wrap;padding:14px}.pp-settings-profile .pp-settings-state{margin-left:67px}.pp-settings-card,.pp-settings-confirm{padding:14px;gap:13px}.pp-settings-summary{grid-template-columns:1fr}.pp-settings-session .pp-settings-state{white-space:normal}.pp-settings-form-end small{flex-basis:100%}.pp-settings-audit{max-height:420px}.pp-settings-audit thead{position:static}}
