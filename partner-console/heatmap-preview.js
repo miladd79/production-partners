@@ -40,7 +40,7 @@
   const control={
    'hero-project-cta':['hero-cta'],'hero-explore-work':['hero-explore'],'hero-scroll-explore':['hero-scroll'],'hero-video-toggle':['hero-video'],
    'work-card-1':['work-project-1'],'work-card-2':['work-project-2'],'work-card-3':['work-project-3'],'work-card-4':['work-project-4'],'work-card-5':['work-project-5'],
-   'header-menu':['header-menu-button'],'header-theme':['header-toggle'],'header-brand':['header-logo'],'header-contact':['header-contact-desktop','header-contact-menu'],'header-home':['header-home-link'],'header-work':['header-work-link'],'header-capabilities':['header-capabilities-link'],'header-partnership':['header-partnership-link'],'header-process':['header-process-link'],'header-website':['header-main-site'],
+   'header-menu':['header-menu-button'],'header-theme':['header-toggle'],'header-brand':['header-logo'],'header-contact':['header-contact-desktop','header-contact-menu'],'header-home':['header-home-link'],'header-work':['header-work-link'],'header-capabilities':['header-capabilities-link'],'header-partnership':['header-partnership-link'],'header-process':['header-process-link'],'header-reviews':['header-reviews-link'],'header-website':['header-main-site'],
    'inquiry-continue':['ph-next'],'inquiry-back':['ph-back'],'inquiry-edit':['ph-edit'],'inquiry-send':['ph-send'],'inquiry-review':['ph-review'],'inquiry-received':['ph-receipt']
   }[p.target_id]||[];
   const found=control.map(id=>api?.locate(target,id)).filter(Boolean);

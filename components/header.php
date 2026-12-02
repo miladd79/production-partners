@@ -12,6 +12,7 @@
       <a href="#why-partner">Capabilities</a>
       <a href="#white-label-partnership">Partnership</a>
       <a href="#how-we-work">How We Work</a>
+      <a href="#testimonials">Google Reviews</a>
       <a class="button header-cta header-cta--menu" href="#project-handoff"><span class="button-label">Let's Talk</span><span class="button-icon" aria-hidden="true"><?= pp_icon('arrow-diagonal', ['size' => '16', 'decorative' => true]) ?></span></a>
     </nav>
     <div class="header-actions">

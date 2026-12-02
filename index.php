@@ -93,7 +93,7 @@ require __DIR__ . '/components/icons.php';
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/SpaceGrotesk-Variable.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="assets/fonts/Manrope-Variable.woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/fonts.css">
-<link rel="stylesheet" href="assets/css/main.css?v=13.7.2">
+<link rel="stylesheet" href="assets/css/main.css?v=13.7.3">
 <link rel="stylesheet" href="assets/css/beyond-design.css">
 <link rel="stylesheet" href="assets/css/kinetic-text.css">
 <link rel="stylesheet" href="assets/css/design-tokens.css">
@@ -103,7 +103,7 @@ require __DIR__ . '/components/icons.php';
 <link rel="stylesheet" href="assets/css/how-we-work.css">
 <link rel="stylesheet" href="assets/css/partnership.css">
 <link rel="stylesheet" href="assets/css/layout-polish.css">
-<link rel="stylesheet" href="assets/css/brand-logo.css">
+<link rel="stylesheet" href="assets/css/brand-logo.css?v=13.7.3">
 <link rel="stylesheet" href="assets/css/testimonials.css">
 <link rel="stylesheet" href="assets/css/faq.css">
 <link rel="stylesheet" href="assets/css/project-handoff.css?v=13.7.2">
@@ -127,8 +127,8 @@ require __DIR__ . '/components/icons.php';
 <script type="module" src="assets/js/faq.js"></script>
 <script type="module" src="assets/js/project-handoff.js?v=13.7.2"></script>
 <script type="module" src="assets/js/footer.js"></script>
-<script defer src="assets/js/heatmap-anchors.js?v=13.7.2"></script>
-<?php if($heatmapPreview): ?><link rel="stylesheet" href="/partner-console/heatmap-preview.css?v=13.5.5"><script defer src="/partner-console/heatmap-preview.js?v=13.7.2"></script><?php else: ?><script defer src="assets/js/analytics.js?v=13.7.2"></script><?php endif; ?>
+<script defer src="assets/js/heatmap-anchors.js?v=13.7.3"></script>
+<?php if($heatmapPreview): ?><link rel="stylesheet" href="/partner-console/heatmap-preview.css?v=13.5.5"><script defer src="/partner-console/heatmap-preview.js?v=13.7.3"></script><?php else: ?><script defer src="assets/js/analytics.js?v=13.7.3"></script><?php endif; ?>
 </head>
 <body id="page-top" data-hero-mode="<?= e($heroMode) ?>">
 <a class="skip-link" href="#main">Skip to content</a>

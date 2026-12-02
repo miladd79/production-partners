@@ -153,6 +153,7 @@
    if(t.closest('a[href="#why-partner"]'))return 'header-capabilities';
    if(t.closest('a[href="#white-label-partnership"]'))return 'header-partnership';
    if(t.closest('a[href="#how-we-work"]'))return 'header-process';
+    if(t.closest('a[href="#testimonials"]'))return 'header-reviews';
    if(t.closest('.nav-external'))return 'header-website';
   }
   if(el.id==='hero-intro'){

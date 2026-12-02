@@ -1,0 +1,7 @@
+# Phase 13.7.3 — Header and console login refinement
+
+- Added Google Reviews to header navigation, linking to the existing testimonials section via the shared smooth anchor controller. Desktop menu gap increased responsively (18–34px); compact/mobile menu and CTA preserved.
+- Added header-reviews and header-reviews-link to collector, validation, semantic anchor registry, and preview fallback. No migration or new tracking fields. Existing semantic coordinates remain mapped to current controls; relative historical coordinates remain approximate after layout change.
+- Removed the standalone login blueprint illustration from rendered markup. Retained the editorial brand panel and existing SVG logo, using the header's shared 3-second frame/fill keyframes and reduced-motion behavior. Scoped responsive login CSS fits ordinary desktop/mobile viewports, permits natural overflow on very short screens, zoom and error states, and aligns native form controls. Existing login POST, CSRF, credentials, server auth and messages unchanged.
+- Removed decorative development numbering from login and shared workspace introduction/footer; actual counts, IDs, audit data and versioned technical documentation retained.
+- Tests: node --test tests/anchor-navigation.test.mjs tests/heatmap-live.test.mjs tests/login-polish.test.mjs; php tests/analytics-core-test.php. Verify desktop 1025/1280/1440px header, mobile menu, anchor motion, login at 390x844 and short desktop, keyboard/zoom/reduced motion, failed/successful login, and real analytics locally. No database migration.

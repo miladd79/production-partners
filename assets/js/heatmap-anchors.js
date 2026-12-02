@@ -10,6 +10,7 @@
     "header-capabilities-link": "#site-nav a[href=\"#why-partner\"]",
     "header-partnership-link": "#site-nav a[href=\"#white-label-partnership\"]",
     "header-process-link": "#site-nav a[href=\"#how-we-work\"]",
+    "header-reviews-link": "#site-nav a[href=\"#testimonials\"]",
     "header-main-site": ".nav-external",
     "header-contact-desktop": ".header-cta--desktop",
     "header-contact-menu": ".header-cta--menu"

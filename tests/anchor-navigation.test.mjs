@@ -8,7 +8,7 @@ function fixture({motion=true,reduce=false,previewMode=false,motionOff=false}={}
  const frames=new Map(),winEvents=new Map(),docEvents=new Map(),attrs=new Set();
  const root={dataset:{heatmapPreview:previewMode?'1':'0',motion:motionOff?'off':'on'},setAttribute:n=>attrs.add(n),removeAttribute:n=>attrs.delete(n)};
  const node=(id,top)=>({id,getBoundingClientRect:()=>({top:top-y}),hasAttribute:()=>false,setAttribute(){},focus(){focused=id;}});
- const targets={main:node('main',0),'page-top':node('page-top',0),'selected-work':node('selected-work',2800),'why-partner':node('why-partner',4300),'how-we-work':node('how-we-work',6100)};
+ const targets={main:node('main',0),'page-top':node('page-top',0),'selected-work':node('selected-work',2800),'why-partner':node('why-partner',4300),'how-we-work':node('how-we-work',6100),testimonials:node('testimonials',7300)};
  const hero={motion,distance:2800,track:{getBoundingClientRect:()=>({top:-y})},work:node('work-section',1800),heading:{querySelector:()=>node('work-title',0)},stageScroll:{cancel(){cancelled++;}},request(){}};
  const location={hash:'',href:'https://example.test/'};
  const history={state:null,replaceState(s){this.state=s;},pushState(s,_,hash){pushes++;this.state=s;location.hash=hash;location.href='https://example.test/'+hash;}};
@@ -48,9 +48,9 @@ test('history, modifiers, missing anchors and repeat links',()=>{
  f.location.hash='';f.winEvents.get('popstate')({state:{ppAnchorY:700}});f.tick(2000);assert.equal(f.y(),700);
  f.location.hash='#selected-work';f.winEvents.get('popstate')({});f.tick(2000);assert.equal(f.y(),2800);
 });
-test('four priority header links and independent CTA, no old click handler',()=>{
+test('five priority header links and independent CTA, no old click handler',()=>{
  const nav=header.slice(header.indexOf('<nav '),header.indexOf('</nav>'));
- assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m=>m[1]),['#selected-work','#why-partner','#white-label-partnership','#how-we-work','#project-handoff']);
+ assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m=>m[1]),['#selected-work','#why-partner','#white-label-partnership','#how-we-work','#testimonials','#project-handoff']);
  assert.match(header,/class="brand" href="#main"/);
  assert.match(main,/initAnchorNavigation\(hero, header\)/);
  assert.ok(!heroSource.includes("closest('a[href=\"#selected-work\"]')"));
@@ -65,9 +65,13 @@ test('optional select placeholders are disabled and hidden, clear remains availa
  assert.match(form,/select\.selectedIndex=0;sync\(\)/);assert.match(form,/form\.elements\.namedItem\(key\)\.value\.trim\(\)/);
 });
 test('semantic tracking parity and retired header links remain count only',()=>{
- for(const key of ['capabilities','partnership','process']){
+ for(const key of ['capabilities','partnership','process','reviews']){
   assert.ok(collector.includes("'header-"+key+"'"));assert.ok(db.includes("'header-"+key+"'"));
   assert.ok(anchors.includes('"header-'+key+'-link"'));assert.ok(registry.includes("'header-"+key+"-link'"));
  }
  assert.match(preview,/\['header-home','header-website'\]\.includes\(p\.target_id\)/);
+});
+
+test('Google Reviews uses smooth anchor navigation',()=>{
+ const f=fixture();assert.ok(f.click('#testimonials'));f.tick(500);assert.ok(f.y()>0&&f.y()<7200);f.tick(2000);assert.equal(f.y(),7200);assert.equal(f.focus(),'testimonials');
 });

@@ -31,7 +31,7 @@ test('unique legacy control center is explicitly estimated, unknown and incompat
 test('anchor registry parity, section-scoped server allowlist',()=>{
  const a=JSON.parse(anchors.slice(anchors.indexOf('const registry=')+15,anchors.indexOf(';\n function locate')));
  const ids=Object.values(a).flatMap(Object.keys);
- assert.equal(ids.length,83);assert.equal(new Set(ids).size,83);
+ assert.equal(ids.length,84);assert.equal(new Set(ids).size,84);
  for(const [section,map] of Object.entries(a)){
   const line=registry.split('\n').find(s=>s.trim().startsWith("'"+section+"'=>"));
   assert.ok(line,section);for(const id of Object.keys(map))assert.ok(line.includes("'"+id+"'"),id);
