@@ -67,12 +67,42 @@ function pp_tg_session_send(PDO $db,string $token,array $session,string $method,
     $id=pp_tg_message_id($res['result']['message_id']??null);if(!$id)return false;
     pp_tg_session_record($db,$session['id'],$id,'bot');return true;
 }
+// Telegram permits one reply_markup per message. Keep the existing inline
+// callback on the conversation header and put the custom keyboard on a second message.
+function pp_tg_back_keyboard(): array {
+    return ['keyboard'=>[[['text'=>'← Back to notifications']]],'resize_keyboard'=>true,
+        'is_persistent'=>true,'one_time_keyboard'=>false,'input_field_placeholder'=>'Reply to a conversation message'];
+}
+function pp_tg_is_back_command(array $msg): bool {
+    return is_string($msg['text']??null)&&in_array(trim($msg['text']),['← Back to notifications','/back'],true);
+}
+function pp_tg_show_back_keyboard(PDO $db,string $token,array $session): bool {
+    return pp_tg_session_send($db,$token,$session,'sendMessage',[
+        'text'=>'Use the Back button below the message field to leave this conversation.',
+        'reply_markup'=>pp_tg_back_keyboard()
+    ]);
+}
+function pp_tg_remove_back_keyboard(PDO $db,string $token,string $actor,int $revision,string $text): bool {
+    $cfg=pp_tg_config($db);
+    if((int)$cfg['revision']!==$revision||!in_array($actor,$cfg['ids'],true)||empty($cfg['token_cipher']))return false;
+    // Never hide the keyboard of a newly opened conversation.
+    if(pp_tg_active_session($db,$actor,$revision))return false;
+    $res=pp_tg_call($token,'sendMessage',['chat_id'=>$actor,'text'=>$text,'reply_markup'=>['remove_keyboard'=>true]]);
+    return pp_tg_delivery_result($actor,$res)['state']==='connected';
+}
+function pp_tg_exit_session(PDO $db,string $token,string $actor,int $revision,string $text='Back to notifications. Website history is unchanged.'): bool {
+    pp_tg_close_session($db,$actor);
+    return pp_tg_remove_back_keyboard($db,$token,$actor,$revision,$text);
+}
 function pp_tg_open_session(PDO $db,string $token,array $cfg,string $actor,string $ref,mixed $notification): string {
     $id=pp_tg_message_id($notification);if(!$id)return 'Conversation unavailable.';
     $c=pp_query($db,"SELECT c.id,c.name,c.public_id FROM telegram_outbox o JOIN chat_conversations c ON c.id=o.conversation_id WHERE o.recipient=? AND o.telegram_message_id=? AND o.revision=? AND o.state='sent' AND c.public_id=? AND c.telegram_notice=1 AND c.status<>'resolved' AND c.updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY)",[$actor,$id,$cfg['revision'],$ref])->fetch();
     if(!$c)return 'Conversation expired or access changed.';
     $existing=pp_tg_active_session($db,$actor,(int)$cfg['revision']);
-    if($existing&&(int)$existing['conversation_id']===(int)$c['id'])return 'This conversation is already open. Reply to its messages.';
+    if($existing&&(int)$existing['conversation_id']===(int)$c['id']){
+        pp_tg_show_back_keyboard($db,$token,$existing);
+        return 'This conversation is already open. Reply to its messages.';
+    }
     pp_tg_close_session($db,$actor);
     $sessionId=bin2hex(random_bytes(16));
     // Include the most recent ten messages, then mirror new messages incrementally.
@@ -83,14 +113,16 @@ function pp_tg_open_session(PDO $db,string $token,array $cfg,string $actor,strin
     if(!$session||!pp_tg_session_send($db,$token,$session,'sendMessage',[
         'text'=>"Conversation with ".pp_tg_excerpt($c['name'],120)."\n\nReply to this message or any bot message in this conversation to send text, an image or a voice message. Use Back or /back to stop replying.\nRecent messages will appear below.",
         'reply_markup'=>['inline_keyboard'=>[[['text'=>'Back to notifications','callback_data'=>'back:'.$sessionId]]]]
-    ])){pp_tg_close_session($db,$actor);return 'Unable to open reply session. Try again.';}
+    ])){pp_tg_exit_session($db,$token,$actor,(int)$cfg['revision'],'Unable to open reply session. Try again.');return 'Unable to open reply session. Try again.';}
+    // An uncertain keyboard delivery does not invalidate the working inline Back button.
+    if(!pp_tg_show_back_keyboard($db,$token,$session))return 'Conversation opened. Use the inline Back button if the keyboard is unavailable.';
     return 'Conversation opened.';
 }
-function pp_tg_back(PDO $db,string $actor,int $revision,string $sessionId,mixed $notification): string {
+function pp_tg_back(PDO $db,string $token,string $actor,int $revision,string $sessionId,mixed $notification): string {
     $s=pp_tg_active_session($db,$actor,$revision);
     if(!$s||$s['id']!==$sessionId||!pp_tg_reply_matches($db,$s,$notification))return 'This reply session is no longer active.';
-    pp_tg_close_session($db,$actor);
-    return 'Back to notifications. Website history is unchanged.';
+    $removed=pp_tg_exit_session($db,$token,$actor,$revision);
+    return $removed?'Back to notifications. Website history is unchanged.':'Session closed. Keyboard removal not confirmed; use /back to retry.';
 }
 function pp_tg_download(string $token,string $fileId,int $limit): string {
     if(!preg_match('/\A[A-Za-z0-9_-]{1,512}\z/',$fileId)||!in_array($limit,[5242880,10485760],true))throw new DomainException('Invalid attachment.');
@@ -129,8 +161,14 @@ function pp_tg_incoming_media(string $token,array $msg): ?array {
 }
 function pp_tg_admin_reply(PDO $db,string $token,array $cfg,string $actor,array $msg): void {
     $text=is_string($msg['text']??null)?$msg['text']:'';
-    if($text==='/back'){pp_tg_close_session($db,$actor);pp_tg_call($token,'sendMessage',['chat_id'=>$actor,'text'=>'Back to notifications. Website messages are unchanged.']);return;}
     $s=pp_tg_active_session($db,$actor,(int)$cfg['revision']);
+    // ReplyKeyboard buttons arrive as ordinary text. Intercept before reply/media
+    // validation and before any canonical chat append, including when no session exists.
+    if(pp_tg_is_back_command($msg)){
+        $date=$msg['date']??null;
+        if(!is_int($date)||$date<time()-600||($s&&$date<strtotime($s['opened_at'].' UTC')-2))return;
+        pp_tg_exit_session($db,$token,$actor,(int)$cfg['revision']);return;
+    }
     $mid=pp_tg_message_id($msg['message_id']??null);
     if(!$s||!$mid||!pp_tg_reply_matches($db,$s,$msg['reply_to_message']['message_id']??null)){
         pp_tg_call($token,'sendMessage',['chat_id'=>$actor,'text'=>'Not sent. Open Reply to message and use Reply on a message in that conversation.']);return;
@@ -183,8 +221,7 @@ function pp_tg_sync_sessions(PDO $db): void {
             pp_query($db,"UPDATE telegram_outbox SET state='cancelled',result_code='mirrored',finished_at=UTC_TIMESTAMP() WHERE message_id=? AND recipient=? AND revision=? AND state='queued'",[$m['id'],$actor,$cfg['revision']]);
         }else{
             // Stop the session rather than silently pretending the transcript is complete.
-            pp_tg_close_session($db,$actor);
-            pp_tg_call($token,'sendMessage',['chat_id'=>$actor,'text'=>'Transcript delivery not confirmed. Open Partner Console or reopen the conversation.']);
+            pp_tg_exit_session($db,$token,$actor,(int)$cfg['revision'],'Transcript delivery not confirmed. Open Partner Console or reopen the conversation.');
         }
     }
 }
