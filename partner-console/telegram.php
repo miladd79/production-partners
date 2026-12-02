@@ -116,7 +116,7 @@ function pp_tg_save(PDO $db,array $input,int $admin,bool $disconnect=false): voi
 }
 // Fixed HTTPS destination and method allowlist. Never log URLs, tokens, response bodies or cURL errors.
 function pp_tg_call(string $token,string $method,array $data=[],bool $multipart=false): array {
-    if(!pp_tg_token($token)||!in_array($method,['getMe','getWebhookInfo','sendMessage','getUpdates','answerCallbackQuery','getFile','sendPhoto','sendVoice','sendDocument'],true))throw new InvalidArgumentException('Unsupported Telegram request.');
+    if(!pp_tg_token($token)||!in_array($method,['getMe','getWebhookInfo','sendMessage','getUpdates','answerCallbackQuery','getFile','sendPhoto','sendVoice','sendDocument','deleteMessages'],true))throw new InvalidArgumentException('Unsupported Telegram request.');
     if(!function_exists('curl_init'))return ['ok'=>false,'state'=>'curl_missing'];
     $ch=curl_init('https://api.telegram.org/bot'.$token.'/'.$method);
     if($ch===false)return ['ok'=>false,'state'=>'network_error'];
@@ -131,7 +131,7 @@ function pp_tg_call(string $token,string $method,array $data=[],bool $multipart=
         if($success===false)return ['ok'=>false,'state'=>'network_error'];
         $json=json_decode($body,true,32,JSON_BIGINT_AS_STRING);
         if(!is_array($json))return ['ok'=>false,'state'=>'api_error'];
-        if($status===200&&($json['ok']??null)===true&&(is_array($json['result']??null)||($method==='answerCallbackQuery'&&($json['result']??null)===true)))return ['ok'=>true,'result'=>$json['result']];
+        if($status===200&&($json['ok']??null)===true&&(is_array($json['result']??null)||(in_array($method,['answerCallbackQuery','deleteMessages'],true)&&($json['result']??null)===true)))return ['ok'=>true,'result'=>$json['result']];
         return ['ok'=>false,'retry_after'=>max(0,(int)($json['parameters']['retry_after']??0)),'state'=>match($status){401,404=>'invalid_token',403=>'not_reachable',429=>'rate_limited',400=>'request_rejected',default=>'api_error'}];
     }finally{curl_close($ch);}
 }

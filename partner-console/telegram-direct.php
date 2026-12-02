@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 if(!defined('PP_CONSOLE_ENTRY')){http_response_code(404);exit;}
+require_once __DIR__.'/telegram-cleanup.php';
 
 function pp_tg_direct_migrate(PDO $db): void {
     $db->exec("ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS telegram_actor VARCHAR(16) CHARACTER SET ascii NULL");
@@ -65,6 +66,7 @@ function pp_tg_session_send(PDO $db,string $token,array $session,string $method,
     }
     if(pp_tg_delivery_result($session['recipient'],$res)['state']!=='connected')return false;
     $id=pp_tg_message_id($res['result']['message_id']??null);if(!$id)return false;
+    pp_tg_cleanup_record($db,$token,$session['id'],$session['recipient'],$id,(int)($res['result']['date']??time()));
     pp_tg_session_record($db,$session['id'],$id,'bot');return true;
 }
 // Telegram permits one reply_markup per message. Keep the existing inline
@@ -82,17 +84,20 @@ function pp_tg_show_back_keyboard(PDO $db,string $token,array $session): bool {
         'reply_markup'=>pp_tg_back_keyboard()
     ]);
 }
-function pp_tg_remove_back_keyboard(PDO $db,string $token,string $actor,int $revision,string $text): bool {
+function pp_tg_remove_back_keyboard(PDO $db,string $token,string $actor,int $revision,string $text,?string $sessionId=null): bool {
     $cfg=pp_tg_config($db);
     if((int)$cfg['revision']!==$revision||!in_array($actor,$cfg['ids'],true)||empty($cfg['token_cipher']))return false;
     // Never hide the keyboard of a newly opened conversation.
     if(pp_tg_active_session($db,$actor,$revision))return false;
     $res=pp_tg_call($token,'sendMessage',['chat_id'=>$actor,'text'=>$text,'reply_markup'=>['remove_keyboard'=>true]]);
-    return pp_tg_delivery_result($actor,$res)['state']==='connected';
+    $ok=pp_tg_delivery_result($actor,$res)['state']==='connected';
+    if($ok&&$sessionId&&($id=pp_tg_message_id($res['result']['message_id']??null)))pp_tg_cleanup_record($db,$token,$sessionId,$actor,$id,(int)($res['result']['date']??time()));
+    return $ok;
 }
 function pp_tg_exit_session(PDO $db,string $token,string $actor,int $revision,string $text='Back to notifications. Website history is unchanged.'): bool {
+    $sessionId=pp_query($db,'SELECT id FROM telegram_reply_sessions WHERE recipient=? AND revision=? AND closed_at IS NULL ORDER BY opened_at DESC LIMIT 1',[$actor,$revision])->fetchColumn();
     pp_tg_close_session($db,$actor);
-    return pp_tg_remove_back_keyboard($db,$token,$actor,$revision,$text);
+    return pp_tg_remove_back_keyboard($db,$token,$actor,$revision,$text,$sessionId?(string)$sessionId:null);
 }
 function pp_tg_open_session(PDO $db,string $token,array $cfg,string $actor,string $ref,mixed $notification): string {
     $id=pp_tg_message_id($notification);if(!$id)return 'Conversation unavailable.';
@@ -167,6 +172,7 @@ function pp_tg_admin_reply(PDO $db,string $token,array $cfg,string $actor,array 
     if(pp_tg_is_back_command($msg)){
         $date=$msg['date']??null;
         if(!is_int($date)||$date<time()-600||($s&&$date<strtotime($s['opened_at'].' UTC')-2))return;
+        if($s&&($id=pp_tg_message_id($msg['message_id']??null)))pp_tg_cleanup_record($db,$token,$s['id'],$actor,$id,$date);
         pp_tg_exit_session($db,$token,$actor,(int)$cfg['revision']);return;
     }
     $mid=pp_tg_message_id($msg['message_id']??null);
@@ -186,6 +192,7 @@ function pp_tg_admin_reply(PDO $db,string $token,array $cfg,string $actor,array 
         $request=substr(hash('sha256','telegram:'.explode(':',$token,2)[0].':'.$actor.':'.$mid),0,32);
         pp_chat_append($db,(int)$s['conversation_id'],'admin',$body,$request,null,$media,['actor'=>$actor,'revision'=>(int)$cfg['revision'],'session'=>$s['id']]);
         $committed=true;
+        pp_tg_cleanup_record($db,$token,$s['id'],$actor,$mid,$msg['date']);
         pp_tg_session_record($db,$s['id'],$mid,'admin');
         pp_query($db,'UPDATE telegram_reply_sessions SET expires_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 30 MINUTE) WHERE id=? AND closed_at IS NULL',[$s['id']]);
         pp_tg_session_send($db,$token,$s,'sendMessage',['text'=>'✓ Sent to '.pp_tg_excerpt($s['name'],120).'.']);

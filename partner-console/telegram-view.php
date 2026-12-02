@@ -67,6 +67,10 @@ if(!defined('PP_CONSOLE_ENTRY')||empty($user)||(int)$user['must_change_password'
           <div><dt>Last transport result</dt><dd><?=pp_e($tg['worker_state']??'Not started')?></dd></div>
         </dl>
         <div class="pp-tg-queue"><?php foreach(['queued'=>'Queued','sent'=>'Sent','failed'=>'Failed','uncertain'=>'Unconfirmed'] as $key=>$label): ?><div><small><?=pp_e($label)?></small><strong><?=pp_e($queue[$key]??0)?></strong></div><?php endforeach; ?></div>
+        <div class="pp-tg-section-title"><h3>Conversation cleanup</h3><small><?=!empty($cleanupReady)?'Automatic':'Migration required'?></small></div>
+        <?php $clean=array_column($cleanupQueue??[],'total','bucket'); ?>
+        <div class="pp-tg-queue"><?php foreach(['active'=>'Active session','pending'=>'Pending cleanup','deleted'=>'Deleted / already absent','failed'=>'Failed','expired'=>'Expired','skipped'=>'Protected'] as $key=>$label): ?><div><small><?=pp_e($label)?></small><strong><?=pp_e($clean[$key]??0)?></strong></div><?php endforeach; ?></div>
+        <p class="pp-tg-hint">Only recorded temporary messages in authorized private bot chats are deleted after exit. Entry notifications and website history are protected. Telegram limits deletion to 48 hours; counts retain recent results for seven days.</p>
         <p class="pp-tg-hint">Direct replies require polling, an active session and Reply to a message in that session. A session expires after 30 minutes without a manager reply.</p>
         <p class="pp-tg-hint">Counts are from retained conversations, not lifetime totals. Refresh this tab to see new activity. Pending alerts expire after 30 minutes.</p>
       </article>

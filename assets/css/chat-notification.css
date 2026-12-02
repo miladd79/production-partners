@@ -14,3 +14,9 @@
 @media(max-width:380px){.pp-chat .pp-chat-head{gap:4px;padding-inline:8px}.pp-chat .pp-chat-head a,.pp-chat .pp-chat-head button{width:28px}.pp-chat .pp-chat-title strong{font-size:15px}}
 
 .pn-options [hidden],.pn-visitor-panel[hidden]{display:none!important}
+
+/* Persistent console notification status; independent of the Live Chat module. */
+.pn-audio{white-space:nowrap;min-height:32px;font-size:11px}.pn-audio[data-ready=true]{color:var(--green)}
+.pn-inbox-toast{position:fixed;right:24px;bottom:24px;z-index:90;max-width:min(420px,calc(100vw - 32px));display:flex;align-items:center;gap:12px;padding:14px;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--green);border-radius:12px;box-shadow:0 12px 35px #0003}
+.pn-inbox-toast[hidden]{display:none}.pn-inbox-toast>div{flex:1;min-width:0;display:grid;gap:4px}.pn-inbox-toast strong{font-size:13px}.pn-inbox-toast small{font-size:11px;color:var(--muted)}.pn-inbox-toast .btn{flex:none;font-size:11px}
+@media(max-width:600px){.pn-inbox-toast{right:12px;bottom:12px;gap:7px}.pn-audio{padding-inline:7px}.topbar{flex-wrap:wrap}}

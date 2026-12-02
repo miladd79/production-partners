@@ -35,14 +35,15 @@ try {
             pp_tg_notifications_migrate($db);
             pp_tg_direct_migrate($db);
             pp_push_migrate($db);
+            pp_tg_cleanup_migrate($db);
         } finally { $db->query("SELECT RELEASE_LOCK('pp_console_migrate')"); }
-        echo "Migrations 13.2.001, 13.3.001, 13.3.002, 13.4.001, 13.4.002, 13.4.003, 13.5.001, 13.5.002, 14.1.001, 14.1.002, 14.1.003, 14.2.001 14.3.001 14.3.002 14.3.003 14.3.004 and 14.3.005 ready.\n";
+        echo "Migrations 13.2.001, 13.3.001, 13.3.002, 13.4.001, 13.4.002, 13.4.003, 13.5.001, 13.5.002, 14.1.001, 14.1.002, 14.1.003, 14.2.001 14.3.001 14.3.002 14.3.003 14.3.004 14.3.005 and 14.3.006 ready.\n";
     } elseif ($command==='check') {
         echo "Database connection: OK\n";
         if (strlen(pp_env('PP_CONSOLE_KEY'))<32) throw new RuntimeException('Console key is missing or too short');
         echo "Console key: configured\n";
         $versions=$db->query('SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN);
-        foreach (['13.2.001','13.3.001','13.3.002','13.4.001','13.4.002','13.4.003','13.5.001','13.5.002','14.1.001','14.1.002','14.1.003','14.2.001','14.3.001','14.3.002','14.3.003','14.3.004','14.3.005'] as $version) {
+        foreach (['13.2.001','13.3.001','13.3.002','13.4.001','13.4.002','13.4.003','13.5.001','13.5.002','14.1.001','14.1.002','14.1.003','14.2.001','14.3.001','14.3.002','14.3.003','14.3.004','14.3.005','14.3.006'] as $version) {
             if (!in_array($version,$versions,true)) throw new RuntimeException('Missing migration '.$version.'; run -Action Migrate');
             echo "Migration $version: OK\n";
         }
@@ -58,6 +59,7 @@ try {
         $db->query('SELECT session_id,telegram_message_id,direction FROM telegram_reply_messages LIMIT 0');
         $db->query('SELECT endpoint_hash,scope,conversation_id,admin_session_id,subscription_json,cursor_id,next_check FROM chat_push_subscriptions LIMIT 0');
         echo 'Web Push runtime: '.(pp_push_keys()?'configured':'optional; run PushSetup')."\n";
+        $db->query('SELECT bot_id,recipient,session_id,message_id,message_at,state,next_try FROM telegram_cleanup LIMIT 0');
         // Check actual columns and tables, not only migration markers.
         foreach ([
             'SELECT id,public_reference,request_key,payload_hash,name,company,email,phone,brief,stage,timeline,status,browser,device,created_at,updated_at,source_label,source_host,source_medium FROM project_inquiries LIMIT 0',

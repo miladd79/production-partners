@@ -28,6 +28,6 @@ test('explicit exits and stale session closure remove keyboard only for authoriz
  assert.ok(remove.includes('pp_tg_close_session($db,$actor)'));
  assert.ok(n.includes('pp_tg_back($db,$token,$actor'));
  assert.ok(n.includes('pp_tg_exit_session($db,$token,$actor'));
- assert.ok(n.includes('pp_tg_remove_back_keyboard($db,$token,(string)$actor'));
+ assert.ok(n.includes('pp_tg_remove_back_keyboard($db,$token,(string)$expiredSession[\'recipient\']'));
  assert.ok(!d.includes('DELETE FROM chat_messages'));assert.ok(!d.includes("'deleteMessage'"));
 });

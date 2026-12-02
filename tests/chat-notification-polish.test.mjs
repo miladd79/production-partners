@@ -24,12 +24,12 @@ test('new-message watermark is scoped, authenticated, and independent of read re
  assert.ok(admin.indexOf('if(!$user)')<admin.indexOf("==='notification'"));
  assert.ok(admin.includes("['latest_incoming'=>pp_chat_latest_incoming($db),'unread'"));
  assert.ok(widget.includes('incoming(c.latest_incoming)'));assert.ok(widget.includes('incoming(data.latest_incoming)'));
- assert.ok(index.includes('chat-notification.js?v=14.3.4.2'));assert.ok(live.includes('chat-notification.js?v=14.3.4.2'));
+ assert.ok(index.includes('chat-notification.js?v=14.3.5'));assert.ok(live.includes('chat-notification.js?v=14.3.5'));
 });
 test('tracker suppresses initial history, duplicates, regressions and invalid IDs without integer precision loss',()=>{
  const w={addEventListener(){}};w.top=w;w.self=w;
  const doc={title:'Test',documentElement:{dataset:{}},addEventListener(){},querySelector(){return null;},querySelectorAll(){return [];}};
- new Function('window','document','location','navigator',js)(w,doc,{pathname:'/'},{});
+ new Function('window','document','location','navigator','fetch',js)(w,doc,{pathname:'/'},{},async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(1)}));
  let sounds=0;const observe=w.PPChatNotification.tracker(()=>sounds++);
  assert.equal(observe('50'),false);assert.equal(observe('50'),false);assert.equal(observe('49'),false);assert.equal(observe(null),false);
  assert.equal(observe('51'),true);assert.equal(observe('51'),false);assert.equal(observe('0'),false);

@@ -33,6 +33,6 @@ test('settings controls, gesture permissions, cross-tab deduplication and scoped
  assert.ok(settings.includes('tab=notifications'));for(const key of ['sound','background','title'])assert.ok(controls.includes('data-pn-pref="'+key+'"'));
  assert.ok(js.includes('Notification.requestPermission()'));assert.ok(js.includes('userVisibleOnly:true'));assert.ok(js.includes('sub.unsubscribe()'));
  assert.ok(js.includes("workerScope=admin?'/partner-console/':'/'"));assert.ok(js.includes('Another service worker already owns this scope'));
- assert.ok(js.includes('navigator.locks.request'));assert.ok(js.includes("source!=='push'"));assert.ok(js.includes('localStorage.setItem(markKey,id)'));
+ assert.ok(js.includes('navigator.locks.request'));assert.ok(js.includes("source!=='push'"));assert.ok(js.includes('localStorage.setItem(key,id)'));
  assert.ok(js.includes('baseTitle'));assert.ok(js.includes("action:'check'"));
 });
