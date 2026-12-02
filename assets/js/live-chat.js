@@ -1,7 +1,8 @@
 (()=>{
  const root=document.querySelector('[data-pp-chat]');if(!root||document.documentElement.dataset.heatmapPreview==='1'||window.top!==window.self)return;
  const q=s=>root.querySelector(s),launch=q('.pp-chat-launch'),panel=q('.pp-chat-panel'),start=q('[data-chat-start]'),thread=q('[data-chat-thread]'),send=q('[data-chat-send]'),messages=q('[data-chat-messages]'),err=q('[data-chat-error]'),loading=q('[data-chat-loading]');
- let opened=false,ready=false,busy=false,timer=0,request=null,epoch=0,ref=null,signature='',pending=null,hideTimer=0,wa=null,ackInFlight=false,seen=new Set(),receiptFrame=0,activeConversation=false,unreadCount=0;
+ const closeButton=q('[data-chat-close]'),fullscreen=matchMedia('(max-width:1024px), (pointer:coarse) and (max-width:1366px)'),viewport=window.visualViewport;
+ let opened=false,ready=false,busy=false,timer=0,request=null,epoch=0,ref=null,signature='',pending=null,panelChange=0,wa=null,ackInFlight=false,seen=new Set(),receiptFrame=0,activeConversation=false,unreadCount=0;
  const media=window.PPChatMedia,composer=media.composer(send);
  const notify=window.PPChatNotification,incoming=notify?.observe||(()=>false);
  const endpoint='/api/chat/index.php',badge=q('.pp-chat-unread'),announcement=q('[data-chat-announcement]');
@@ -71,11 +72,49 @@
   catch(e){if(e.name!=='AbortError'&&ticket===epoch&&opened){loading.hidden=true;error(e.message||'Connection unavailable. Retrying…');}}
   finally{if(ticket===epoch)schedule();}
  }
+ function sizeFullscreenPanel(){
+  if(!fullscreen.matches||!viewport)return;
+  const normalZoom=viewport.scale===1;
+  panel.style.setProperty('--chat-viewport-height',normalZoom?`${viewport.height}px`:'');
+  panel.style.setProperty('--chat-viewport-top',normalZoom?`${viewport.offsetTop}px`:'');
+ }
+ function showPanel(){
+  const modal=fullscreen.matches;
+  if(panel.open){
+   if(panel.matches(':modal')===modal)return;
+   panel.close();
+  }
+  closeButton.setAttribute('aria-label',modal?'Close chat':'Minimize chat');
+  if(modal){sizeFullscreenPanel();panel.showModal();}else panel.show();
+ }
  function toggle(value){
+  if(opened===value)return;
+  const change=++panelChange;
   opened=value;launch.setAttribute('aria-expanded',String(value));updateUnread(unreadCount);
-  clearTimeout(hideTimer);clearTimeout(timer);
-  if(value){panel.hidden=false;panel.inert=false;if(!ready){loading.hidden=false;start.hidden=true;thread.hidden=true;}requestAnimationFrame(()=>{if(opened){root.setAttribute('data-open','');q('[data-chat-close]').focus({preventScroll:true});}});refresh();}
-  else{composer.suspend();media.stopAudio(messages);root.removeAttribute('data-open');panel.inert=true;launch.focus({preventScroll:true});hideTimer=setTimeout(()=>{if(!opened)panel.hidden=true;},290);if(!busy){++epoch;request?.abort();refresh();}else schedule();}
+  clearTimeout(timer);
+  if(value){
+   panel.inert=false;
+   if(!ready){loading.hidden=false;start.hidden=true;thread.hidden=true;}
+   showPanel();
+   // Let the browser resolve the starting position before applying the open state.
+   panel.getBoundingClientRect();
+   root.setAttribute('data-open','');
+   closeButton.focus({preventScroll:true});
+   refresh();
+   return;
+  }
+  composer.suspend();media.stopAudio(messages);
+  root.removeAttribute('data-open');panel.inert=true;
+  if(!panel.matches(':modal'))launch.focus({preventScroll:true});
+  const finishClose=()=>{
+   if(change!==panelChange)return;
+   panel.close();
+   launch.focus({preventScroll:true});
+  };
+  const animations=panel.getAnimations();
+  if(animations.length)Promise.allSettled(animations.map(animation=>animation.finished)).then(finishClose);
+  else finishClose();
+  if(!busy){++epoch;request?.abort();refresh();}else schedule();
  }
  async function write(payload,form){
   if(busy)return false;busy=true;clearTimeout(timer);++epoch;request?.abort();error('');
@@ -84,8 +123,18 @@
   catch(e){if(e.resetChat){resetConversation();ready=false;if(opened){loading.hidden=false;start.hidden=true;}}error(e.message||'Message could not be sent. Try again.');return false;}
   finally{controls.forEach(n=>n.disabled=false);if(form===send)composer.lock(false);busy=false;if(!ready&&opened)refresh();else schedule();}
  }
- launch.addEventListener('click',()=>toggle(!opened));q('[data-chat-close]').addEventListener('click',()=>toggle(false));
- root.addEventListener('keydown',e=>{if(e.key==='Escape'&&opened){e.stopPropagation();toggle(false);}});
+ launch.addEventListener('click',()=>toggle(!opened));closeButton.addEventListener('click',()=>toggle(false));
+ panel.addEventListener('cancel',e=>{e.preventDefault();toggle(false);});
+ root.addEventListener('keydown',e=>{if(e.key==='Escape'&&opened){e.preventDefault();e.stopPropagation();toggle(false);}});
+ fullscreen.addEventListener('change',()=>{
+  if(!opened)return;
+  const focused=panel.contains(document.activeElement)?document.activeElement:closeButton;
+  showPanel();
+  focused.focus({preventScroll:true});
+ });
+ const resizePanel=()=>{if(panel.open)sizeFullscreenPanel();};
+ viewport?.addEventListener('resize',resizePanel);
+ viewport?.addEventListener('scroll',resizePanel);
  start.addEventListener('submit',async e=>{e.preventDefault();if(!ready)return;const f=new FormData(start);if(await write({action:'start',name:f.get('name'),email:f.get('email'),phone:f.get('phone'),notice:f.get('notice')==='on',telegram_notice:'telegram-support-v1',marketing_email:f.get('marketing_email')==='on',marketing_notice:'chat-email-v2'},start)){start.reset();send.elements.body.focus({preventScroll:true});}});
  send.addEventListener('submit',async e=>{e.preventDefault();const body=send.elements.body.value.trim(),attachment=composer.get();if(!ref||composer.recording()||(!body&&!attachment))return;if(!pending||pending.body!==body||pending.attachment!==attachment)pending={body,attachment,request_id:id()};const focus=document.activeElement===send.elements.body,current=ref;if(await write({action:'send',reference:ref,...pending},send)){pending=null;composer.reset();send.reset();messages.scrollTop=messages.scrollHeight;}if(focus&&opened&&ref===current&&!document.hidden&&(document.activeElement===document.body||send.contains(document.activeElement)))send.elements.body.focus({preventScroll:true});});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){composer.suspend();media.stopAudio(messages);clearTimeout(timer);if(!busy){++epoch;request?.abort();refresh();}}else refresh();});
