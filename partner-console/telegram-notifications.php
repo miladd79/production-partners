@@ -2,6 +2,7 @@
 declare(strict_types=1);
 if(!defined('PP_CONSOLE_ENTRY')){http_response_code(404);exit;}
 require_once __DIR__.'/telegram.php';
+require_once __DIR__.'/telegram-direct.php';
 
 function pp_tg_notifications_migrate(PDO $db): void {
     $db->exec("ALTER TABLE telegram_integration ADD COLUMN IF NOT EXISTS notifications_enabled TINYINT NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS poll_offset BIGINT UNSIGNED NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS worker_seen_at DATETIME NULL, ADD COLUMN IF NOT EXISTS worker_state VARCHAR(32) NULL");
@@ -70,7 +71,7 @@ function pp_tg_notification_payload(array $job,array $c,?array $message): array 
         if(in_array($job['kind'],['image','voice'],true))$text.="\nAttachment available in Partner Console.";
     }
     $text.="\n\nReference: ".$ref;
-    $buttons=[[['text'=>'Conversation status','callback_data'=>'status:'.$ref]]];
+    $buttons=[[['text'=>'Reply directly','callback_data'=>'reply:'.$ref]],[['text'=>'Conversation status','callback_data'=>'status:'.$ref]]];
     $url=pp_tg_console_url($ref);
     if($url)$buttons[]=[['text'=>'Open Partner Console','url'=>$url]];
     else $text.="\nOpen your local Partner Console → Live Chat.";
@@ -84,7 +85,7 @@ function pp_tg_dispatch(PDO $db,int $limit=4): array {
     // A previous crashed process may have sent a message: never blindly retry it.
     $db->exec("UPDATE telegram_outbox SET state='uncertain',result_code='interrupted',finished_at=UTC_TIMESTAMP() WHERE state='sending'");
     $db->exec("UPDATE telegram_outbox SET state='cancelled',result_code='stale',finished_at=UTC_TIMESTAMP() WHERE state='queued' AND created_at<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 MINUTE)");
-    $ids=pp_query($db,"SELECT id FROM telegram_outbox WHERE state='queued' AND available_at<=UTC_TIMESTAMP() ORDER BY id LIMIT ".max(1,min(20,$limit)))->fetchAll(PDO::FETCH_COLUMN);
+    $ids=pp_query($db,"SELECT o.id FROM telegram_outbox o WHERE o.state='queued' AND o.available_at<=UTC_TIMESTAMP() AND (o.message_id IS NULL OR NOT EXISTS (SELECT 1 FROM telegram_reply_sessions s WHERE s.recipient=o.recipient AND s.revision=o.revision AND s.conversation_id=o.conversation_id AND s.closed_at IS NULL AND s.expires_at>UTC_TIMESTAMP())) ORDER BY o.id LIMIT ".max(1,min(20,$limit)))->fetchAll(PDO::FETCH_COLUMN);
     foreach($ids as $id){
         $job=pp_query($db,'SELECT * FROM telegram_outbox WHERE id=? AND state=\'queued\'',[$id])->fetch();if(!$job)continue;
         $cfg=pp_tg_config($db);
@@ -147,22 +148,27 @@ function pp_tg_poll(PDO $db): string {
                     $answer=pp_chat_presence($row)['online']?'Visitor online. Open Partner Console to reply.':'Visitor offline. Open Partner Console to reply.';
                 }else $answer='Conversation expired or access changed.';
             }
+            if($actor&&is_string($cb['data']??null)){
+                if(preg_match('/\Aback:([a-f0-9]{32})\z/',$cb['data'],$m))$answer=pp_tg_back($db,$actor,(int)$cfg['revision'],$m[1],$cb['message']['message_id']??null);
+                elseif(preg_match('/\Areply:([a-f0-9]{24})\z/',$cb['data'],$m))$answer=pp_tg_open_session($db,$token,$current,$actor,$m[1],$cb['message']['message_id']??null);
+            }
             pp_tg_call($token,'answerCallbackQuery',['callback_query_id'=>$qid,'text'=>$answer,'show_alert'=>true]);
         }elseif(is_array($msg=$update['message']??null)){
             $actor=pp_tg_authorized_actor($current['ids'],$msg['from']??[],$msg['chat']??[]);
-            if($actor&&preg_match('/\A\/start(?:@[A-Za-z0-9_]+)?\z/',(string)($msg['text']??'')))pp_tg_call($token,'sendMessage',['chat_id'=>$actor,'text'=>'Support notifications are enabled. Open Partner Console to reply to a conversation.']);
-            // Never route free-form messages to visitors in this phase.
+            if($actor){if(preg_match('/\A\/start(?:@[A-Za-z0-9_]+)?\z/',(string)($msg['text']??''))){pp_tg_close_session($db,$actor);pp_tg_call($token,'sendMessage',['chat_id'=>$actor,'text'=>'Support notifications are enabled. Tap Reply directly on a conversation notification.']);}else pp_tg_admin_reply($db,$token,$current,$actor,$msg);}
         }
     }
     return 'ok';
 }
 function pp_tg_worker_tick(PDO $db,bool $poll=false): array {
-    if(!pp_tg_notifications_ready($db))throw new RuntimeException('Run Telegram migration first.');
+    if(!pp_tg_direct_ready($db))throw new RuntimeException('Run Telegram migration first.');
     if((int)$db->query("SELECT GET_LOCK('pp_tg_connection_test',0)")->fetchColumn()!==1)return ['state'=>'busy'];
     try{
         pp_query($db,"UPDATE telegram_integration SET worker_seen_at=UTC_TIMESTAMP(),worker_state='running' WHERE id=1");
-        $stats=pp_tg_dispatch($db);
+        $db->exec("UPDATE telegram_reply_sessions s JOIN chat_conversations c ON c.id=s.conversation_id JOIN telegram_integration t ON t.id=1 SET s.closed_at=UTC_TIMESTAMP() WHERE s.closed_at IS NULL AND (s.expires_at<=UTC_TIMESTAMP() OR s.revision<>t.revision OR t.notifications_enabled=0 OR c.status='resolved' OR c.updated_at<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY))");
         $state=$poll?pp_tg_poll($db):'outbound_only';
+        if($poll&&$state==='ok')pp_tg_sync_sessions($db);
+        $stats=pp_tg_dispatch($db);
         pp_query($db,'UPDATE telegram_integration SET worker_seen_at=UTC_TIMESTAMP(),worker_state=? WHERE id=1',[$state]);
         return ['state'=>$state]+$stats;
     }finally{$db->query("SELECT RELEASE_LOCK('pp_tg_connection_test')");}

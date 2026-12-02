@@ -35,7 +35,7 @@ if(!defined('PP_CONSOLE_ENTRY')||empty($user)||(int)$user['must_change_password'
         <div class="pp-tg-section-title"><h3>Notification preferences</h3><small>Live delivery</small></div>
         <div class="pp-tg-preferences">
           <label class="pp-tg-enable"><span><b>Enable customer notifications</b><small>Share disclosed support contact details and message previews with authorized Telegram administrators. Verify your privacy notice before enabling.</small></span><input type="checkbox" name="notifications_enabled" value="1" <?=!empty($tg['notifications_enabled'])?'checked':''?>></label>
-          <?php foreach(['notify_new'=>['New conversations','Contact details and entry notification'],'notify_messages'=>['New visitor messages','Text previews for unread visitor messages'],'notify_media'=>['Image and voice messages','Attachment type and caption only']] as $key=>[$title,$description]): ?>
+          <?php foreach(['notify_new'=>['New conversations','Contact details and entry notification'],'notify_messages'=>['New visitor messages','Text previews for unread visitor messages'],'notify_media'=>['Image and voice messages','Attachment alerts; open a reply session to receive the actual file']] as $key=>[$title,$description]): ?>
           <label><span><b><?=pp_e($title)?></b><small><?=pp_e($description)?></small></span><input type="checkbox" name="<?=pp_e($key)?>" value="1" <?=$tg[$key]?'checked':''?>></label>
           <?php endforeach; ?>
         </div>
@@ -66,6 +66,7 @@ if(!defined('PP_CONSOLE_ENTRY')||empty($user)||(int)$user['must_change_password'
           <div><dt>Last transport result</dt><dd><?=pp_e($tg['worker_state']??'Not started')?></dd></div>
         </dl>
         <div class="pp-tg-queue"><?php foreach(['queued'=>'Queued','sent'=>'Sent','failed'=>'Failed','uncertain'=>'Unconfirmed'] as $key=>$label): ?><div><small><?=pp_e($label)?></small><strong><?=pp_e($queue[$key]??0)?></strong></div><?php endforeach; ?></div>
+        <p class="pp-tg-hint">Direct replies require polling, an active session and Reply to a message in that session. A session expires after 30 minutes without a manager reply.</p>
         <p class="pp-tg-hint">Counts are from retained conversations, not lifetime totals. Refresh this tab to see new activity. Pending alerts expire after 30 minutes.</p>
       </article>
       <article class="card pp-settings-card">
@@ -73,7 +74,7 @@ if(!defined('PP_CONSOLE_ENTRY')||empty($user)||(int)$user['must_change_password'
         <div class="pp-tg-step"><span>01</span><div><b>Create your bot</b><p>Use /newbot in @BotFather and copy the token into this panel.</p></div></div>
         <div class="pp-tg-step"><span>02</span><div><b>Authorize your team</b><p>Add up to four personal numeric Telegram IDs. Each member should open the bot and press Start before future notifications.</p></div></div>
         <div class="pp-tg-step"><span>03</span><div><b>Verify connection</b><p>Save settings, then test. Green means Telegram accepted the test message; red means delivery failed or could not be confirmed.</p></div></div>
-        <div class="pp-tg-step"><span>04</span><div><b>Activate notifications</b><p>Enable delivery and run the Telegram worker. Use polling for a dedicated local bot; direct replies and production webhook setup remain later stages.</p></div></div>
+        <div class="pp-tg-step"><span>04</span><div><b>Activate notifications</b><p>Enable delivery and run the Telegram worker. Use polling for a dedicated local bot. Tap Reply directly on a new notification, then use Telegram Reply on a message in that session. Production webhook setup remains a later stage.</p></div></div>
       </article>
       <?php if($tg['has_token']): ?>
       <article class="card pp-settings-card pp-tg-disconnect">

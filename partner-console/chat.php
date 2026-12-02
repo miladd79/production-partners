@@ -164,19 +164,21 @@ function pp_chat_messages(PDO $db,int $id,int $after=0): array {
     $rows=pp_query($db,'SELECT m.id,m.sender,m.body,m.created_at,m.read_at,a.kind,a.mime,a.bytes,a.width,a.height FROM chat_messages m LEFT JOIN chat_media a ON a.message_id=m.id WHERE m.conversation_id=? AND m.id>? ORDER BY m.id LIMIT 500',[$id,max(0,$after)])->fetchAll();
     return array_map(static fn($r)=>['id'=>(string)$r['id'],'sender'=>$r['sender'],'body'=>$r['body'],'at'=>str_replace(' ','T',$r['created_at']).'Z','read'=>$r['read_at']!==null,'media'=>$r['kind']===null?null:['kind'=>$r['kind'],'mime'=>$r['mime'],'bytes'=>(int)$r['bytes'],'width'=>(int)$r['width'],'height'=>(int)$r['height']]],$rows);
 }
-function pp_chat_append(PDO $db,int $id,string $sender,string $body,string $request,?int $admin=null,?array $media=null): void {
+function pp_chat_append(PDO $db,int $id,string $sender,string $body,string $request,?int $admin=null,?array $media=null,?array $telegram=null): void {
     if(!in_array($sender,['visitor','admin'],true))throw new InvalidArgumentException('Invalid sender.');
     $body=$media!==null&&$body===''?'':pp_chat_text($body,6000);$request=pp_chat_request_id($request);
     $db->beginTransaction();
     try{
         $c=pp_query($db,'SELECT status FROM chat_conversations WHERE id=? AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY) FOR UPDATE',[$id])->fetch();
         if(!$c||$c['status']==='resolved')throw new DomainException('Conversation unavailable.');
+        if($telegram!==null&&($sender!=='admin'||!pp_tg_session_valid($db,$telegram,$id)))throw new DomainException('Telegram reply session expired.');
         $prior=pp_query($db,'SELECT m.sender,m.body,a.sha256,a.kind FROM chat_messages m LEFT JOIN chat_media a ON a.message_id=m.id WHERE m.conversation_id=? AND m.request_id=?',[$id,$request])->fetch();
         if($prior){if($prior['sender']!==$sender||$prior['body']!==$body||$prior['sha256']!==($media['sha256']??null)||$prior['kind']!==($media['kind']??null))throw new DomainException('Message reference already used.');$db->commit();return;}
         if((int)pp_query($db,'SELECT COUNT(*) FROM chat_messages WHERE conversation_id=?',[$id])->fetchColumn()>=490)throw new DomainException('Conversation limit reached. Please contact us directly.');
         if($media!==null&&(int)pp_query($db,'SELECT COALESCE(SUM(a.bytes),0) FROM chat_media a JOIN chat_messages m ON m.id=a.message_id WHERE m.conversation_id=?',[$id])->fetchColumn()+$media['bytes']>50*1024*1024)throw new DomainException('Conversation attachment limit reached.');
         pp_query($db,'INSERT INTO chat_messages(conversation_id,request_id,sender,body,admin_id) VALUES (?,?,?,?,?)',[$id,$request,$sender,$body,$admin]);
         $messageId=$db->lastInsertId();
+        if($telegram!==null)pp_query($db,'UPDATE chat_messages SET telegram_actor=? WHERE id=?',[$telegram['actor'],$messageId]);
         if($media!==null){
             $stmt=$db->prepare('INSERT INTO chat_media(message_id,kind,mime,bytes,sha256,width,height,content) VALUES (?,?,?,?,?,?,?,?)');
             foreach([$messageId,$media['kind'],$media['mime'],$media['bytes'],$media['sha256'],$media['width'],$media['height']] as $i=>$v)$stmt->bindValue($i+1,$v,$v===null?PDO::PARAM_NULL:(is_int($v)?PDO::PARAM_INT:PDO::PARAM_STR));

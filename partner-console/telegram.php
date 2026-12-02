@@ -22,7 +22,7 @@ function pp_tg_delivery_migrate(PDO $db): void {
     pp_query($db,'INSERT IGNORE INTO schema_migrations(version) VALUES (?)',['14.3.002']);
 }
 function pp_tg_ready(PDO $db): bool {
-    return (bool)pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['14.3.003'])->fetchColumn();
+    return (bool)pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['14.3.004'])->fetchColumn();
 }
 function pp_tg_id(mixed $value): ?string {
     if(is_int($value))$value=(string)$value;
@@ -115,16 +115,16 @@ function pp_tg_save(PDO $db,array $input,int $admin,bool $disconnect=false): voi
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 }
 // Fixed HTTPS destination and method allowlist. Never log URLs, tokens, response bodies or cURL errors.
-function pp_tg_call(string $token,string $method,array $data=[]): array {
-    if(!pp_tg_token($token)||!in_array($method,['getMe','getWebhookInfo','sendMessage','getUpdates','answerCallbackQuery'],true))throw new InvalidArgumentException('Unsupported Telegram request.');
+function pp_tg_call(string $token,string $method,array $data=[],bool $multipart=false): array {
+    if(!pp_tg_token($token)||!in_array($method,['getMe','getWebhookInfo','sendMessage','getUpdates','answerCallbackQuery','getFile','sendPhoto','sendVoice','sendDocument'],true))throw new InvalidArgumentException('Unsupported Telegram request.');
     if(!function_exists('curl_init'))return ['ok'=>false,'state'=>'curl_missing'];
     $ch=curl_init('https://api.telegram.org/bot'.$token.'/'.$method);
     if($ch===false)return ['ok'=>false,'state'=>'network_error'];
     $body='';$maxResponse=$method==='getUpdates'?524288:65536;
     try{
-        curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>json_encode((object)$data,JSON_THROW_ON_ERROR),
-            CURLOPT_HTTPHEADER=>['Content-Type: application/json','Accept: application/json'],
-            CURLOPT_CONNECTTIMEOUT=>4,CURLOPT_TIMEOUT=>8,CURLOPT_FOLLOWLOCATION=>false,
+        curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>$multipart?$data:json_encode((object)$data,JSON_THROW_ON_ERROR),
+            CURLOPT_HTTPHEADER=>$multipart?['Accept: application/json']:['Content-Type: application/json','Accept: application/json'],
+            CURLOPT_CONNECTTIMEOUT=>4,CURLOPT_TIMEOUT=>$multipart?20:8,CURLOPT_FOLLOWLOCATION=>false,
             CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,
             CURLOPT_WRITEFUNCTION=>static function($ch,string $chunk)use(&$body,$maxResponse): int {if(strlen($body)+strlen($chunk)>$maxResponse)return 0;$body.=$chunk;return strlen($chunk);}]);
         $success=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_RESPONSE_CODE);

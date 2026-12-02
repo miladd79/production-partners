@@ -33,14 +33,15 @@ try {
             pp_tg_migrate($db);
             pp_tg_delivery_migrate($db);
             pp_tg_notifications_migrate($db);
+            pp_tg_direct_migrate($db);
         } finally { $db->query("SELECT RELEASE_LOCK('pp_console_migrate')"); }
-        echo "Migrations 13.2.001, 13.3.001, 13.3.002, 13.4.001, 13.4.002, 13.4.003, 13.5.001, 13.5.002, 14.1.001, 14.1.002, 14.1.003, 14.2.001 14.3.001 14.3.002 and 14.3.003 ready.\n";
+        echo "Migrations 13.2.001, 13.3.001, 13.3.002, 13.4.001, 13.4.002, 13.4.003, 13.5.001, 13.5.002, 14.1.001, 14.1.002, 14.1.003, 14.2.001 14.3.001 14.3.002 14.3.003 and 14.3.004 ready.\n";
     } elseif ($command==='check') {
         echo "Database connection: OK\n";
         if (strlen(pp_env('PP_CONSOLE_KEY'))<32) throw new RuntimeException('Console key is missing or too short');
         echo "Console key: configured\n";
         $versions=$db->query('SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN);
-        foreach (['13.2.001','13.3.001','13.3.002','13.4.001','13.4.002','13.4.003','13.5.001','13.5.002','14.1.001','14.1.002','14.1.003','14.2.001','14.3.001','14.3.002','14.3.003'] as $version) {
+        foreach (['13.2.001','13.3.001','13.3.002','13.4.001','13.4.002','13.4.003','13.5.001','13.5.002','14.1.001','14.1.002','14.1.003','14.2.001','14.3.001','14.3.002','14.3.003','14.3.004'] as $version) {
             if (!in_array($version,$versions,true)) throw new RuntimeException('Missing migration '.$version.'; run -Action Migrate');
             echo "Migration $version: OK\n";
         }
@@ -51,6 +52,9 @@ try {
         $db->query('SELECT notifications_enabled,poll_offset,worker_seen_at,worker_state FROM telegram_integration LIMIT 0');
         $db->query('SELECT id,conversation_id,message_id,event_key,recipient,revision,kind,state,attempts,available_at,telegram_message_id FROM telegram_outbox LIMIT 0');
         $db->query('SELECT telegram_notice FROM chat_conversations LIMIT 0');
+        $db->query('SELECT telegram_actor FROM chat_messages LIMIT 0');
+        $db->query('SELECT id,recipient,conversation_id,revision,cursor_id,opened_at,expires_at,closed_at FROM telegram_reply_sessions LIMIT 0');
+        $db->query('SELECT session_id,telegram_message_id,direction FROM telegram_reply_messages LIMIT 0');
         // Check actual columns and tables, not only migration markers.
         foreach ([
             'SELECT id,public_reference,request_key,payload_hash,name,company,email,phone,brief,stage,timeline,status,browser,device,created_at,updated_at,source_label,source_host,source_medium FROM project_inquiries LIMIT 0',
