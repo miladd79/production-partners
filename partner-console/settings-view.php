@@ -46,7 +46,7 @@ $locked=(bool)$user['must_change_password'];
       <div><dt>Database</dt><dd class="pp-settings-good">Connected</dd></div>
       <div><dt>PHP version</dt><dd><?=pp_e(PHP_VERSION)?></dd></div>
       <div><dt>Transport</dt><dd><?=pp_https()?'HTTPS':'Local HTTP'?></dd></div>
-      <div><dt>Analytics collector</dt><dd class="<?=pp_analytics_enabled()?'pp-settings-good':'muted'?>"><?=pp_analytics_enabled()?'Opt-in enabled':'Disabled'?></dd></div>
+      <div><dt>Analytics collector</dt><dd class="<?=pp_analytics_enabled()?'pp-settings-good':'muted'?>"><?=pp_analytics_enabled()?(pp_analytics_local_auto()?'Local auto enabled':(pp_analytics_production_auto()?'Automatic enabled':'Opt-in enabled')):'Disabled'?></dd></div>
     </dl>
   </article>
   <article class="card pp-settings-card">

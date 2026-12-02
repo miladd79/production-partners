@@ -15,3 +15,9 @@
 #pp-an-status:not(:empty){margin-top:9px}
 .pp-an-trigger{position:fixed;right:18px;bottom:15px;z-index:89;display:flex;align-items:center;gap:7px;box-shadow:0 3px 18px #0002}
 @media(max-width:480px){.pp-an-choice{right:14px;padding:13px;gap:9px}.pp-an-trigger{right:14px}}
+
+/* Preferences are an inline footer disclosure, never a floating popup. */
+.pp-an-footer[hidden]{display:none!important}
+.pp-an-footer{padding-top:8px}
+.pp-an-trigger{position:static;display:inline-flex;box-shadow:none;background:transparent;border:0;padding:4px 0;color:inherit;font-size:11px;text-decoration:underline;text-underline-offset:3px}
+.pp-an-choice{position:static;display:block;width:100%;max-width:480px;max-height:none;overflow:visible;box-shadow:none;margin:10px 0 0}

@@ -63,7 +63,7 @@ if ($Action -eq 'Setup') {
     & $phpExe dev/console-admin.php check
     if ($LASTEXITCODE -ne 0) { Write-Warning 'Console/inquiry database is not ready. The landing may run, but submissions can fail. Run -Action Check or Migrate.' }
     $env:PP_ANALYTICS_ENABLED = if ($EnableAnalytics) { '1' } else { '0' }
-    Write-Host "Optional analytics: $($env:PP_ANALYTICS_ENABLED) (visitor opt-in still required)"
+    Write-Host "Optional analytics: $($env:PP_ANALYTICS_ENABLED) (automatic on direct loopback when enabled; production configured separately)"
     Write-Host "Landing: http://127.0.0.1:$Port/"
     Write-Host "Partner Console: http://127.0.0.1:$Port/partner-console/"
     & $phpExe -S "127.0.0.1:$Port" -t $repo

@@ -7,6 +7,11 @@ const PP_ANALYTICS_SECTIONS=['hero-experience'=>'Hero & selected work','beyond-d
 const PP_ANALYTICS_TYPES=['reach','scroll','engagement','click','pointer','state'];
 function pp_analytics_enabled():bool{return getenv('PP_ANALYTICS_ENABLED')==='1'&&(pp_local()||pp_https());}
 function pp_analytics_scope():string{return pp_local()?'local':'production';}
+function pp_analytics_local_auto():bool{
+    if(!pp_analytics_enabled()||!pp_local())return false;
+    foreach(['HTTP_FORWARDED','HTTP_X_FORWARDED_FOR','HTTP_X_FORWARDED_HOST','HTTP_X_FORWARDED_PROTO','HTTP_X_REAL_IP','HTTP_VIA'] as $header)if(isset($_SERVER[$header]))return false;
+    return true;
+}
 function pp_analytics_migrate(PDO $db):void{
     if(pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['13.4.001'])->fetch())return;
     foreach([
@@ -84,10 +89,12 @@ function pp_analytics_rate(PDO $db,string $ip):void{
         pp_query($db,'UPDATE analytics_rate_limits SET attempts=attempts+1 WHERE bucket_key=?',[$key]);$db->commit();
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 }
+function pp_analytics_production_auto():bool{return pp_analytics_enabled()&&!pp_local()&&pp_https()&&getenv('PP_ANALYTICS_AUTO_APPROVED')==='1';}
+function pp_analytics_policy():string{return pp_analytics_local_auto()?'analytics-local-auto-v1':(pp_analytics_production_auto()?'analytics-auto-v1':PP_ANALYTICS_POLICY);}
 function pp_analytics_grant(PDO $db,string $token):void{
     $hash=hash('sha256',$token);$scope=pp_analytics_scope();
-    pp_query($db,'INSERT IGNORE INTO privacy_consents(token_hash,policy_version,scope,expires_at) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 24 HOUR))',[$hash,PP_ANALYTICS_POLICY,$scope]);
-    $row=pp_query($db,'SELECT id FROM privacy_consents WHERE token_hash=? AND policy_version=? AND scope=? AND withdrawn_at IS NULL AND expires_at>UTC_TIMESTAMP()',[$hash,PP_ANALYTICS_POLICY,$scope])->fetch();
+    pp_query($db,'INSERT IGNORE INTO privacy_consents(token_hash,policy_version,scope,expires_at) VALUES (?,?,?,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 24 HOUR))',[$hash,pp_analytics_policy(),$scope]);
+    $row=pp_query($db,'SELECT id FROM privacy_consents WHERE token_hash=? AND policy_version=? AND scope=? AND withdrawn_at IS NULL AND expires_at>UTC_TIMESTAMP()',[$hash,pp_analytics_policy(),$scope])->fetch();
     if(!$row)throw new DomainException('Consent expired or withdrawn');
 }
 function pp_analytics_revoke(PDO $db,string $token):void{
@@ -101,7 +108,7 @@ function pp_analytics_revoke(PDO $db,string $token):void{
 function pp_analytics_store(PDO $db,string $token,array $events,array $source,string $ua):int{
     $db->beginTransaction();
     try{
-        $consent=pp_query($db,'SELECT id,event_count FROM privacy_consents WHERE token_hash=? AND scope=? AND policy_version=? AND withdrawn_at IS NULL AND expires_at>UTC_TIMESTAMP() FOR UPDATE',[hash('sha256',$token),pp_analytics_scope(),PP_ANALYTICS_POLICY])->fetch();
+        $consent=pp_query($db,'SELECT id,event_count FROM privacy_consents WHERE token_hash=? AND scope=? AND policy_version=? AND withdrawn_at IS NULL AND expires_at>UTC_TIMESTAMP() FOR UPDATE',[hash('sha256',$token),pp_analytics_scope(),pp_analytics_policy()])->fetch();
         if(!$consent)throw new DomainException('Consent expired or withdrawn');
         $ids=array_column($events,'id');
         $exists=pp_query($db,'SELECT event_key FROM analytics_events WHERE event_key IN ('.implode(',',array_fill(0,count($ids),'?')).')',$ids)->fetchAll(PDO::FETCH_COLUMN);

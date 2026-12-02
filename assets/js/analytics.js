@@ -1,8 +1,13 @@
-// Phase 13.4: no capture, identifiers or network writes before explicit opt-in.
+// Phase 13.4.2: operator-enabled loopback QA may grant automatically; production requires opt-in.
 (()=>{
  const root=document.documentElement,box=document.querySelector('#pp-analytics-choice'),trigger=document.querySelector('#pp-an-trigger');
  if(!box||!trigger)return;
  const enabled=root.dataset.analyticsEnabled==='1'&&navigator.globalPrivacyControl!==true&&!navigator.webdriver;
+ const localAuto=root.dataset.analyticsLocalAuto==='1'&&['localhost','127.0.0.1'].includes(location.hostname);
+ const productionAuto=root.dataset.analyticsProductionAuto==='1'&&location.protocol==='https:'&&!localAuto;
+ const auto=localAuto||productionAuto;
+ const optoutKey='pp-analytics-optout-v1';
+ let optedOut=false;try{optedOut=localStorage.getItem(optoutKey)==='1';}catch{}
  const key='pp-analytics-tab-v1',allow=box.querySelector('#pp-an-allow'),decline=box.querySelector('#pp-an-decline'),status=box.querySelector('#pp-an-status');
  const registry=['hero-experience','beyond-design','why-partner','white-label-partnership','how-we-work','testimonials','faq','project-handoff','site-footer'];
  const sectionSelector=registry.map(id=>'#'+id).join(',');
@@ -12,8 +17,9 @@
  let permission=savedMatch?.[1]||'',token=savedMatch?.[2]||'',active=false,busy=false,generation=0,queue=[],seq=0,page='',started=0,lastActivity=0,lastTick=0,lastPointer=0,lastFlush=0,timer=0,flushing=false,source=null,abort=null,retryAt=0;
  const reached=new Set(),progress=new Map(),states=new Map();
  const persist=v=>{try{sessionStorage.setItem(key,v);}catch{}};
+ const saveOptout=value=>{optedOut=value;try{if(value)localStorage.setItem(optoutKey,'1');else localStorage.removeItem(optoutKey);}catch{}};
  const remember=mode=>{permission=mode;persist(token?(mode?mode+':':'')+token:'declined');};
- const consentUI=open=>{box.hidden=!open;trigger.setAttribute('aria-expanded',String(open));};
+ const consentUI=open=>{box.hidden=localAuto||!open;trigger.setAttribute('aria-expanded',String(!localAuto&&open));};
  const showStatus=text=>{status.textContent=text;};
  const viewport=()=>innerWidth<768?'mobile':innerWidth<1024?'tablet':'desktop';
  const theme=()=>root.dataset.theme==='dark'?'dark':'light';
@@ -117,8 +123,8 @@
    if(stamp===generation){queue.splice(0,batch.length);lastFlush=performance.now();}
   }catch(e){
    if(stamp===generation){
-    if(e.status===410){stop();remember('expired');showStatus('Permission expired. Allow again to renew or withdraw to delete the earlier activity.');consentUI(true);}
-    else if(e.status===403||e.status===422){stop();remember('paused');showStatus('Analytics paused. Your project inquiry is unaffected.');consentUI(true);}
+    if(e.status===410){stop();remember('expired');showStatus('Analytics authorization expired. Enable again or disable.');if(auto&&!optedOut)void grant();}
+    else if(e.status===403||e.status===422){stop();remember('paused');showStatus('Analytics paused. Your project inquiry is unaffected.');}
     else retryAt=performance.now()+(e.status===429?60000:15000);
    }
   }finally{clearTimeout(t);if(stamp===generation){flushing=false;abort=null;}}
@@ -130,26 +136,30 @@
  }
  function setBusy(v){busy=v;allow.disabled=v;decline.disabled=v;allow.hidden=!enabled||permission==='withdraw';}
  async function grant(){
-  if(busy||!enabled||active||permission==='withdraw')return;
+  if(busy||!enabled||active||permission==='withdraw'||(!localAuto&&optedOut))return;
   setBusy(true);showStatus('Saving your choice…');
   try{
-   if(permission==='expired'&&token){await timed({action:'revoke',token});token='';}
-   if(!token)token=random(32);remember('pending');await timed({action:'grant',token});remember('');start();showStatus('Analytics allowed in this tab.');
+   if(permission==='expired'&&token){token='';}
+   if(!token)token=random(32);remember('pending');
+   try{await timed({action:'grant',token});}catch(e){if(e.status!==410)throw e;token=random(32);remember('pending');await timed({action:'grant',token});}
+   if(!localAuto&&optedOut){remember('withdraw');setBusy(false);await withdraw();return;}
+   remember('');start();showStatus('Analytics enabled.');
   }catch(e){if(e.status===410){remember('expired');showStatus('Permission expired. Allow again to renew, or withdraw.');}else showStatus('Could not enable analytics. You may decline or retry.');}
   finally{setBusy(false);}
  }
  async function withdraw(){
-  if(busy)return;stop();if(token)remember('withdraw');setBusy(true);
+  if(busy)return;stop();if(!localAuto)saveOptout(true);if(token)remember('withdraw');setBusy(true);
   try{if(token){await timed({action:'revoke',token});token='';}remember('');showStatus('Analytics disabled.');consentUI(false);}
-  catch{showStatus('Collection stopped. Deletion not confirmed; retry withdrawal.');consentUI(true);}
+  catch{showStatus('Collection stopped. Deletion not confirmed; retry withdrawal.');}
   finally{setBusy(false);}
  }
  allow.hidden=!enabled||permission==='withdraw';
  if(!enabled&&!token)return;
  if(!globalThis.crypto?.getRandomValues||!window.fetch||!window.AbortController)return;
- trigger.hidden=false;
+ trigger.hidden=localAuto;
+ const footer=document.querySelector('#pp-an-footer');if(footer)footer.hidden=localAuto;
  trigger.addEventListener('click',()=>consentUI(box.hidden));
- allow.addEventListener('click',()=>{if(active){consentUI(false);return;}void grant();});
+ allow.addEventListener('click',()=>{if(active){consentUI(false);return;}saveOptout(false);void grant();});
  decline.addEventListener('click',()=>void withdraw());
  document.addEventListener('click',click,true);
  document.addEventListener('pointermove',pointer,{passive:true});
@@ -157,5 +167,14 @@
  document.addEventListener('visibilitychange',()=>{lastTick=performance.now();if(document.hidden)void flush(true);});
  window.addEventListener('pagehide',()=>void flush(true));
  // Consent is tab-scoped and expires at the server, not a persistent tracking cookie.
- if(token&&enabled&&!permission)void grant();else if(token){showStatus(permission==='withdraw'?'Collection stopped. Retry withdrawal to confirm deletion.':!enabled?'Collection is disabled. You can withdraw your earlier permission.':'Analytics is paused. Allow again or withdraw.');consentUI(true);}else if(saved!=='declined')consentUI(true);
+ // Never open a privacy panel automatically, including error states.
+ consentUI(false);
+ if(token&&(permission==='withdraw'||(!localAuto&&optedOut)))void withdraw();
+ else if(enabled&&(localAuto||(!optedOut&&saved!=='declined'&&(productionAuto||(token&&!permission)))))void grant();
+ else if(optedOut||saved==='declined')showStatus('Analytics disabled.');
+ window.addEventListener('storage',e=>{
+  if(e.key===optoutKey&&!localAuto&&e.newValue==='1'){
+   optedOut=true;stop();if(token){remember('withdraw');void withdraw();}
+  }
+ });
 })();

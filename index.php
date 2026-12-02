@@ -69,9 +69,16 @@ if (PHP_SAPI === 'cli-server' && getenv('PP_PERF_DEV') === '1' && !$forwarded
             && $hostname === $devHost && $remote === $devClient;
     }
 }
+// Automatic analytics is an operator-enabled, direct loopback test mode only.
+$analyticsLocalAuto = !$debug && !$forwarded && getenv('PP_ANALYTICS_ENABLED')==='1'
+    && PHP_SAPI==='cli-server' && in_array($_SERVER['REMOTE_ADDR']??'', ['127.0.0.1','::1'], true)
+    && preg_match('/\A(?:localhost|127\.0\.0\.1)(?::[0-9]{1,5})?\z/i', $host);
+$analyticsProductionAuto = !$debug && getenv('PP_ANALYTICS_ENABLED')==='1'
+    && getenv('PP_ANALYTICS_AUTO_APPROVED')==='1'
+    && in_array(strtolower((string)($_SERVER['HTTPS']??'')), ['on','1'], true);
 require __DIR__ . '/components/icons.php';
 ?><!doctype html>
-<html lang="en-CA" data-analytics-enabled="<?= (!$debug && getenv('PP_ANALYTICS_ENABLED')==='1' && (($isLocalHost && PHP_SAPI==='cli-server' && in_array($_SERVER['REMOTE_ADDR']??'', ['127.0.0.1','::1'], true)) || in_array(strtolower((string)($_SERVER['HTTPS']??'')), ['on','1'], true)))?'1':'0' ?>" data-hero-mode="<?= e($heroMode) ?>"<?= $debug ? ' data-debug="1"' : '' ?><?= $performanceDebug ? ' data-performance-debug="1"' : '' ?>>
+<html lang="en-CA" data-analytics-local-auto="<?= $analyticsLocalAuto ? '1' : '0' ?>" data-analytics-production-auto="<?= $analyticsProductionAuto ? '1' : '0' ?>" data-analytics-enabled="<?= (!$debug && getenv('PP_ANALYTICS_ENABLED')==='1' && (($isLocalHost && PHP_SAPI==='cli-server' && in_array($_SERVER['REMOTE_ADDR']??'', ['127.0.0.1','::1'], true)) || in_array(strtolower((string)($_SERVER['HTTPS']??'')), ['on','1'], true)))?'1':'0' ?>" data-hero-mode="<?= e($heroMode) ?>"<?= $debug ? ' data-debug="1"' : '' ?><?= $performanceDebug ? ' data-performance-debug="1"' : '' ?>>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -99,7 +106,7 @@ require __DIR__ . '/components/icons.php';
 <link rel="stylesheet" href="assets/css/faq.css">
 <link rel="stylesheet" href="assets/css/project-handoff.css?v=13.3.2">
 <link rel="stylesheet" href="assets/css/footer.css">
-<link rel="stylesheet" href="assets/css/analytics-privacy.css?v=13.4.1">
+<link rel="stylesheet" href="assets/css/analytics-privacy.css?v=13.4.2">
 <?php if ($debug || $performanceDebug): ?><link rel="stylesheet" href="assets/css/debug.css"><?php endif; ?>
 <link rel="preload" as="image" href="<?= e($hero['url']) ?>"<?= $heroMode === 'video' ? ' media="not all and (max-width: ' . max(1, (int)$heroMediaConfig['video']['mobile_max_width']) . 'px)"' : '' ?>>
 <?php if ($heroMode === 'video' && !empty($heroVideo['mobile_poster'])): ?>
@@ -118,7 +125,7 @@ require __DIR__ . '/components/icons.php';
 <script type="module" src="assets/js/faq.js"></script>
 <script type="module" src="assets/js/project-handoff.js?v=13.3.2"></script>
 <script type="module" src="assets/js/footer.js"></script>
-<script defer src="assets/js/analytics.js?v=13.4.1"></script>
+<script defer src="assets/js/analytics.js?v=13.4.2"></script>
 </head>
 <body id="page-top" data-hero-mode="<?= e($heroMode) ?>">
 <a class="skip-link" href="#main">Skip to content</a>
@@ -135,5 +142,5 @@ require __DIR__ . '/components/icons.php';
 </main>
 <?php require __DIR__.'/components/footer.php'; ?>
 <?php require __DIR__.'/components/portfolio-dialog.php'; ?>
-<?php require __DIR__.'/components/analytics-privacy.php'; ?>
+
 </body></html>

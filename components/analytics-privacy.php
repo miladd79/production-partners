@@ -1,6 +1,7 @@
 <?php if(!isset($site))return; ?>
-<aside id="pp-analytics-choice" class="pp-an-choice" hidden aria-labelledby="pp-an-title">
-  <div class="pp-an-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 5h18v14H3zM7 15v-3m5 3V8m5 7v-5"/><circle cx="18" cy="5" r="3" fill="currentColor" stroke="none"/></svg></div>
-  <div class="pp-an-content"><p class="pp-an-kicker">Privacy / Your choice</p><h2 id="pp-an-title">Help improve this experience.</h2><p id="pp-an-copy">Optional analytics measures section visits, clicks, pointer movement and active time. No form text is recorded. Session identifiers and activity are scheduled for deletion after 90 days. You can withdraw in this tab.</p><div class="pp-an-actions"><button type="button" id="pp-an-decline">Decline / withdraw</button><button type="button" id="pp-an-allow">Allow analytics</button></div><p id="pp-an-status" role="status"></p></div>
-</aside>
-<button type="button" class="pp-an-trigger" id="pp-an-trigger" hidden aria-controls="pp-analytics-choice" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6l8-3Z"/><path d="m9 12 2 2 4-4"/></svg><span>Privacy choices</span></button>
+<div class="pp-an-footer" id="pp-an-footer" hidden>
+  <button type="button" class="pp-an-trigger" id="pp-an-trigger" hidden aria-controls="pp-analytics-choice" aria-expanded="false">Privacy &amp; analytics</button>
+  <section id="pp-analytics-choice" class="pp-an-choice" hidden aria-labelledby="pp-an-title">
+    <div class="pp-an-content"><h2 id="pp-an-title">Analytics preferences</h2><p id="pp-an-copy">Analytics measures section visits, clicks, pointer movement and active time. No form text is recorded. Activity is scheduled for deletion after 90 days. Disabling stops future collection in this browser and requests deletion of activity associated with this tab's available token.</p><div class="pp-an-actions"><button type="button" id="pp-an-decline">Disable analytics</button><button type="button" id="pp-an-allow">Enable analytics</button></div><p id="pp-an-status" role="status"></p></div>
+  </section>
+</div>
