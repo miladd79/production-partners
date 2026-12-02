@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Setup','Serve','Prune')][string]$Action = 'Setup',
+    [ValidateSet('Setup','Migrate','Serve','Prune')][string]$Action = 'Setup',
     [ValidateRange(1,65535)][int]$Port = 8001,
     [string]$Username = 'admin'
 )
@@ -49,6 +49,9 @@ if ($Action -eq 'Setup') {
     if ($LASTEXITCODE -ne 0) { throw 'Migration failed.' }
     & $phpExe dev/console-admin.php create-admin $Username
     if ($LASTEXITCODE -ne 0) { throw 'Admin creation did not complete (an existing admin is never overwritten). Run Serve if already configured.' }
+} elseif ($Action -eq 'Migrate') {
+    & $phpExe dev/console-admin.php migrate
+    if ($LASTEXITCODE -ne 0) { throw 'Migration failed.' }
 } elseif ($Action -eq 'Prune') {
     & $phpExe dev/console-admin.php prune
     if ($LASTEXITCODE -ne 0) { throw 'Prune failed.' }

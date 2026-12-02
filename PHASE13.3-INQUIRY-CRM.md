@@ -1,0 +1,35 @@
+# Phase 13.3 — Project Inquiry CRM
+
+**Status:** live development implementation; integration/browser QA still required before production. Single real console, no demo data.
+
+## Upgrade existing local installation (Windows / Herd)
+Stop the PHP server; keep Docker Desktop and the existing MariaDB volume running. Back up the database before non-disposable migrations. From the checkout, run:
+    
+    git pull --ff-only origin feature/phase07-how-we-work
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\dev\console-local.ps1 -Action Migrate
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\dev\console-local.ps1 -Action Serve -Port 8001
+
+Do not rerun Setup for an existing administrator; do not delete the volume. The additive migration 13.3.001 runs under the existing migration lock and does not change credentials or existing records. Four new tables: project_inquiries, inquiry_services, inquiry_notes, inquiry_rate_limits. Use existing login at /partner-console/. Overview metrics and Project inquiries are based on actual records.
+
+## Public form
+Approved service selection, step 2 details, review and SVG motion retained. Confirming sends JSON to POST /api/inquiries/; same-origin HTTPS or localhost, size limit, field allowlists, server validation, transaction, random idempotency key, keyed canonical payload hash, request limit of 10 accepted submissions per network bucket / 15 minutes. Failed or ambiguous submissions show retry; same payload retains its key in the current page. Receipt reference is rendered only after DB acceptance. Reloading the page loses the in-memory retry key. Direct email remains a fallback, not a separate demo. No file uploads.
+
+Submission retains name, company, email, phone, brief, project stage, timeline, selected services, status, UTC timestamps, coarse user-agent browser/device labels. No raw IP stored in CRM, no full user-agent retained, no tracking cookies, no visitor analytics and no session linkage. Rate bucket uses keyed network digest and is pruned by existing CLI Prune action after one day. Labels are estimates. Browser-supplied metadata is not identity.
+
+## CRM
+Actual inbox, search (reference/name/company/email), status filter, sort, 20-row pagination; detail view, contact data, Toronto timestamps, seven workflow statuses, internal notes and status history, new-request count in sidebar, overview counts, CSRF-protected filtered CSV export (up to 5,000 rows; spreadsheet-formula neutralization). No permanent delete or bulk update yet. Existing administrator settings remain. All management actions require real server-side session and completed initial password change. Public submission does not require admin credentials.
+
+In-panel count is the notification mechanism in this phase. No external email is sent automatically; outbox/mail transport is deferred until configuration and delivery requirements are confirmed. Receipt does not claim notification delivery or a response deadline.
+
+## Tests
+Local verification before commit: PHP inquiry core 20 checks, existing auth core 17 checks, 9 HTTP rejection/failure-path checks (including unavailable DB), JavaScript parse and four source regression assertions plus a simulated retry/receipt flow. PHP service and endpoint were linted against matching Git blob hashes. These are not successful database insertion or full browser integration tests.
+
+    php tests/inquiry-core-test.php
+    php tests/console-core-test.php
+    node --test tests/project-handoff.test.mjs
+    python tests/inquiry-http-test.py
+
+HTTP test intentionally creates two requests; use disposable local database, not production. Manually check submission from all device sizes, retry after network failure, duplicate request key, invalid input, CRM list/search/status/note persistence, export, and login security. Confirm no animation or scroll regression. Do not represent these checks as passed until executed.
+
+## Production requirements
+Review applicable privacy/retention and publish an approved notice, secure DB/session configuration, TLS, request limits, reverse-proxy behavior, access logs (exclude inquiry bodies and redact admin query strings containing search terms), deny direct access to non-public files, backups, data deletion procedures, abuse controls and worker/email configuration. No analytics collection enabled. Local PHP server is not for production. The rate limit does not replace edge-level bot/DDoS controls.

@@ -472,3 +472,7 @@
 @media (prefers-reduced-motion:reduce){#project-handoff[data-ph-pending] .pp-ph-handoff-panel{opacity:1;}}
 :root[data-motion=off] #project-handoff[data-ph-pending] .pp-ph-handoff-panel{opacity:1;}
 
+
+/* Phase 13.3: receipt and request state; existing artwork and sizing retained. */
+#project-handoff .pp-ph-receipt{font-size:clamp(19px,2.1vw,27px);font-weight:750;letter-spacing:.035em;overflow-wrap:anywhere;padding:13px;border:1px solid var(--form-accent);border-radius:6px;margin:15px 0;color:var(--form-ink)}
+#project-handoff button:disabled{opacity:.55;cursor:not-allowed}

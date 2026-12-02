@@ -6,6 +6,7 @@ if(!root||root.hasAttribute('data-ph-ready'))return;
 const q=s=>root.querySelector(s),qa=s=>[...root.querySelectorAll(s)];
 const art=q('#pp-ph-art'),inquiry=q('#pp-ph-inquiry'),form=q('#pp-ph-project-form'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
 if(!art||!inquiry||!form)return;
+let requestKey='',lastPayload='',sending=false,received=false;
 let current=1,chosen=new Set(),artVisible=false,sectionVisible=false,entered=false,entranceComplete=false,cycleTimer=0,animations=[];
 const motion=()=>html.dataset.motion!=='off'&&!reduced.matches;
 const canRun=()=>entered&&entranceComplete&&sectionVisible&&artVisible&&!document.hidden&&motion()&&current===1;
@@ -37,10 +38,37 @@ function startEntrance(){
   }catch{finishEntrance();updateArt();}
 }
 function setStep(step,focus=true){current=step;root.dataset.stepCurrent=String(step);qa('[data-step]').forEach(el=>el.hidden=Number(el.dataset.step)!==step);qa('[data-track]').forEach(el=>{const active=Number(el.dataset.track)<=Math.min(step,2);el.dataset.active=String(active);if(Number(el.dataset.track)===Math.min(step,2))el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');});inquiry.removeAttribute('data-enter');void inquiry.offsetWidth;if(focus&&entered&&motion())inquiry.setAttribute('data-enter','');if(step===2)renderChips();updateArt(step===1);if(focus){const title=q(`[data-step="${step}"] .pp-ph-step-title`);title.focus({preventScroll:true});const rect=title.getBoundingClientRect();if(rect.bottom>innerHeight||rect.top<0)title.scrollIntoView({block:'nearest',behavior:'instant'});}}function renderServices(){qa('[data-service]').forEach(el=>el.setAttribute('aria-pressed',String(chosen.has(el.dataset.service))));const f=q('#pp-ph-selection-feedback');f.toggleAttribute('data-selected',!!chosen.size);const latest=activeService();f.textContent=chosen.has('Not sure yet')?'Not sure yet · Explore the full process.':chosen.size?`${chosen.size} service${chosen.size>1?'s':''} selected · ${latest} highlighted in illustration.`:'No services selected · You can still continue.';updateArt();}function renderChips(){const box=q('#pp-ph-chips');box.replaceChildren();for(const item of chosen){const chip=document.createElement('span');chip.className='pp-ph-chip';chip.textContent=item;box.append(chip);}box.hidden=!chosen.size;}function validate(){let first=null;for(const id of ['brief','name','email']){const el=q('#pp-ph-'+id);const ok=!!el.value.trim()&&el.checkValidity();el.setAttribute('aria-invalid',String(!ok));q('#pp-ph-'+id+'-error').hidden=ok;if(!ok&&!first)first=el;}if(first){first.focus();return false;}return true;}function summary(){const entries=[['Services',[...chosen].join(', ')],['Project stage',form.elements.stage.value],['Project brief',form.elements.brief.value.trim()],['Name',form.elements.name.value.trim()],['Company',form.elements.company.value.trim()],['Email',form.elements.email.value.trim()],['Phone',form.elements.phone.value.trim()],['Timeline',form.elements.timeline.value]];const box=q('#pp-ph-summary');box.replaceChildren();for(const [label,value] of entries){const row=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value||'Not specified';row.append(dt,dd);box.append(row);}
-  const contact=q('#pp-ph-send').getAttribute('data-contact');
-  const body=entries.map(([label,value])=>`${label}: ${value||'Not specified'}`).join('\r\n\r\n');
-  q('#pp-ph-send').href=contact+(contact.includes('?')?'&':'?')+'subject='+encodeURIComponent('Project inquiry')+'&body='+encodeURIComponent(body);
-}q('#pp-ph-continue').addEventListener('click',()=>setStep(2));q('#pp-ph-back').addEventListener('click',()=>setStep(1));q('#pp-ph-edit').addEventListener('click',()=>setStep(2));qa('[data-service]').forEach(el=>el.addEventListener('click',()=>{const name=el.dataset.service;if(chosen.has(name))chosen.delete(name);else if(name==='Not sure yet'){chosen.clear();chosen.add(name);}else{chosen.delete('Not sure yet');chosen.add(name);}renderServices();}));form.addEventListener('submit',e=>{e.preventDefault();if(current===2&&validate()){summary();setStep(3);}});for(const id of ['brief','name','email'])q('#pp-ph-'+id).addEventListener('input',()=>{const el=q('#pp-ph-'+id);if(el.value.trim()&&el.checkValidity()){el.removeAttribute('aria-invalid');q('#pp-ph-'+id+'-error').hidden=true;}});q('#pp-ph-view-art').addEventListener('click',()=>{art.focus({preventScroll:true});art.scrollIntoView({block:'nearest',behavior:motion()?'smooth':'instant'});});// Stop whenever either the section or the artwork leaves the viewport.
+  q('#pp-ph-send-status').textContent='Nothing has been sent yet.';
+}
+function payload(){
+  const data={services:[...chosen].sort()};
+  for(const key of ['stage','brief','name','company','email','phone','timeline'])data[key]=form.elements[key].value.trim();
+  return data;
+}
+async function sendInquiry(){
+  if(sending||received||current!==3)return;
+  const status=q('#pp-ph-send-status'),button=q('#pp-ph-send'),edit=q('#pp-ph-edit');
+  const data=payload(),serialized=JSON.stringify(data);
+  if(!requestKey||lastPayload!==serialized){
+    if(!globalThis.crypto?.getRandomValues){status.textContent='Secure submission is unavailable. Please email us directly.';return;}
+    requestKey=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+    lastPayload=serialized;
+  }
+  sending=true;button.disabled=true;edit.disabled=true;status.textContent='Sending your inquiry…';inquiry.setAttribute('aria-busy','true');
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+  try{
+    const response=await fetch('/api/inquiries/',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({...data,request_key:requestKey}),signal:controller.signal});
+    const result=await response.json();
+    if(!response.ok||result.ok!==true||!/^PP-[A-F0-9]{20}$/.test(result.reference||'')){
+      status.textContent=typeof result.error==='string'?result.error:'Unable to confirm receipt. Please retry.';
+      return;
+    }
+    received=true;q('#pp-ph-reference').textContent=result.reference;
+    form.reset();chosen.clear();renderServices();q('#pp-ph-summary').replaceChildren();q('#pp-ph-chips').replaceChildren();setStep(4);
+  }catch{status.textContent='Unable to confirm receipt. Retry with the same details or email us directly.';}
+  finally{clearTimeout(timer);sending=false;button.disabled=false;edit.disabled=false;inquiry.removeAttribute('aria-busy');}
+
+}q('#pp-ph-continue').addEventListener('click',()=>setStep(2));q('#pp-ph-back').addEventListener('click',()=>setStep(1));q('#pp-ph-edit').addEventListener('click',()=>{if(!sending)setStep(2);});q('#pp-ph-send').addEventListener('click',sendInquiry);q('#pp-ph-new').addEventListener('click',()=>{requestKey='';lastPayload='';received=false;setStep(1);});qa('[data-service]').forEach(el=>el.addEventListener('click',()=>{const name=el.dataset.service;if(chosen.has(name))chosen.delete(name);else if(name==='Not sure yet'){chosen.clear();chosen.add(name);}else{chosen.delete('Not sure yet');chosen.add(name);}renderServices();}));form.addEventListener('submit',e=>{e.preventDefault();if(current===2&&validate()){summary();setStep(3);}});for(const id of ['brief','name','email'])q('#pp-ph-'+id).addEventListener('input',()=>{const el=q('#pp-ph-'+id);if(el.value.trim()&&el.checkValidity()){el.removeAttribute('aria-invalid');q('#pp-ph-'+id+'-error').hidden=true;}});q('#pp-ph-view-art').addEventListener('click',()=>{art.focus({preventScroll:true});art.scrollIntoView({block:'nearest',behavior:motion()?'smooth':'instant'});});// Stop whenever either the section or the artwork leaves the viewport.
 function syncVisibility(){if(sectionVisible&&!entered)startEntrance();if(!canRun())stopArt();else if(!art.hasAttribute('data-running')&&!art.hasAttribute('data-pulse'))updateArt();}
 if('IntersectionObserver' in window){
   if(motion()&&root.getBoundingClientRect().top>=innerHeight)root.setAttribute('data-ph-pending','');
