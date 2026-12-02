@@ -23,10 +23,16 @@ try{
     pp_query($db,"UPDATE telegram_integration SET revision=revision+1 WHERE id=1");
     $stats=pp_tg_inbox_tick($db);db_check($stats['inbox_discarded']===1,'revision change prevents routing');
     $row=$db->query('SELECT * FROM telegram_inbox')->fetch();db_check($row['state']==='discarded'&&$row['payload_cipher']===null,'payload scrubbed');
+    $u['update_id']=1236;
+    db_check(pp_tg_webhook_accept($db,$u,$secret)===200,'interrupted update fixture accepted');
+    pp_query($db,"UPDATE telegram_inbox SET state='processing' WHERE update_id=1236");
+    pp_tg_inbox_tick($db);
+    $row=pp_query($db,'SELECT state,payload_cipher,result_code FROM telegram_inbox WHERE update_id=1236')->fetch();
+    db_check($row['state']==='uncertain'&&$row['payload_cipher']===null&&$row['result_code']==='interrupted','interrupted inbox item is scrubbed and never replayed');
     pp_query($db,"UPDATE telegram_integration SET transport_mode='polling' WHERE id=1");
     db_check(pp_tg_webhook_accept($db,$u,$secret)===403,'polling rejects old secret');
 }finally{
     // Dedicated fixture only. Restore empty configuration without touching canonical chat.
-    $db->exec("DELETE FROM telegram_inbox WHERE bot_id='123456789' AND update_id IN (1234,1235)");
+    $db->exec("DELETE FROM telegram_inbox WHERE bot_id='123456789' AND update_id IN (1234,1235,1236)");
     pp_query($db,"UPDATE telegram_integration SET token_cipher=NULL,admin_ids='[]',notifications_enabled=0,transport_mode='polling',webhook_secret_hash=NULL,revision=?,inbound_seen_at=NULL,webhook_seen_at=NULL WHERE id=1",[$cfg['revision']]);
 }

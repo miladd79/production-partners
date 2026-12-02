@@ -17,7 +17,11 @@ function pp_push_migrate(PDO $db): void {
     pp_query($db,'INSERT IGNORE INTO schema_migrations(version) VALUES (?)',['14.3.005']);
 }
 function pp_push_ready(PDO $db): bool {
-    return (bool)pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['14.3.005'])->fetchColumn();
+    return (bool)pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['14.3.008'])->fetchColumn();
+}
+function pp_push_delivery_migrate(PDO $db): void {
+    $db->exec("ALTER TABLE chat_push_subscriptions ADD COLUMN IF NOT EXISTS delivery_state ENUM('idle','uncertain','accepted','failed','skipped') NOT NULL DEFAULT 'idle'");
+    pp_query($db,'INSERT IGNORE INTO schema_migrations(version) VALUES (?)',['14.3.008']);
 }
 // Runtime and keys must live outside both the web root and repository.
 function pp_push_dir(): ?string {
@@ -98,7 +102,7 @@ function pp_push_manage(PDO $db,string $scope,int $owner,array $in): array {
         $conversation=$scope==='visitor'?$owner:null;$session=$scope==='admin'?$owner:null;
         if($old){
             $same=(string)$old[$column]===(string)$owner;
-            pp_query($db,'UPDATE chat_push_subscriptions SET conversation_id=?,admin_session_id=?,subscription_json=?,cursor_id=?,next_check=UTC_TIMESTAMP() WHERE id=?',[$conversation,$session,json_encode($sub,JSON_THROW_ON_ERROR),$same?$old['cursor_id']:$cursor,$old['id']]);
+            pp_query($db,'UPDATE chat_push_subscriptions SET conversation_id=?,admin_session_id=?,subscription_json=?,cursor_id=?,delivery_state=?,next_check=UTC_TIMESTAMP() WHERE id=?',[$conversation,$session,json_encode($sub,JSON_THROW_ON_ERROR),$same?$old['cursor_id']:$cursor,$same?$old['delivery_state']:'idle',$old['id']]);
         }else pp_query($db,'INSERT INTO chat_push_subscriptions(endpoint_hash,scope,conversation_id,admin_session_id,subscription_json,cursor_id) VALUES (?,?,?,?,?,?)',[$hash,$scope,$conversation,$session,json_encode($sub,JSON_THROW_ON_ERROR),$cursor]);
         $db->commit();return ['ok'=>true];
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
@@ -112,14 +116,15 @@ function pp_push_candidate(PDO $db,array $sub): ?array {
     }
     return pp_query($db,"SELECT m.id,c.public_id FROM admin_sessions s JOIN admin_users u ON u.id=s.admin_id JOIN chat_messages m ON m.sender='visitor' JOIN chat_conversations c ON c.id=m.conversation_id WHERE s.id=? AND s.revoked_at IS NULL AND s.expires_at>UTC_TIMESTAMP() AND s.last_seen_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 MINUTE) AND s.session_version=u.session_version AND u.must_change_password=0 AND c.status<>'resolved' AND c.updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY) AND m.id>? AND m.read_at IS NULL AND m.created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 MINUTE) ORDER BY m.id DESC LIMIT 1",[$sub['admin_session_id'],$sub['cursor_id']])->fetch()?:null;
 }
-function pp_push_tick(PDO $db): array {
+function pp_push_tick(PDO $db, ?\Psr\Http\Client\ClientInterface $client = null): array {
     if(!pp_push_ready($db)||!($keys=pp_push_keys()))return ['state'=>'not_configured'];
     if((int)$db->query("SELECT GET_LOCK('pp_chat_push_worker',0)")->fetchColumn()!==1)return ['state'=>'busy'];
-    $stats=['state'=>'ok','accepted'=>0,'failed'=>0];
+    $stats=['state'=>'ok','accepted'=>0,'failed'=>0,'uncertain'=>0,'skipped'=>0];
     try{
         require_once pp_push_dir().'/vendor/autoload.php';
-        $client=new \GuzzleHttp\Client(['timeout'=>6,'connect_timeout'=>3,'allow_redirects'=>false,'verify'=>true,'proxy'=>'']);
-        $sender=new \Minishlink\WebPush\WebPush(['VAPID'=>['subject'=>'mailto:info@iasidea.ca']+$keys],['TTL'=>60,'urgency'=>'normal','topic'=>'support-chat'],$client);
+        $client??=new \GuzzleHttp\Client(['timeout'=>6,'connect_timeout'=>3,'allow_redirects'=>false,'verify'=>true,'proxy'=>'']);
+        $factory=new \GuzzleHttp\Psr7\HttpFactory();
+        $sender=new \Minishlink\WebPush\WebPush(['VAPID'=>['subject'=>'mailto:info@iasidea.ca']+$keys],['TTL'=>60,'urgency'=>'normal','topic'=>'support-chat'],$client,$factory,$factory);
         pp_push_prune($db);
         $due=pp_query($db,"SELECT * FROM chat_push_subscriptions WHERE next_check<=UTC_TIMESTAMP() ORDER BY next_check,id LIMIT 20")->fetchAll();
         $attempts=0;
@@ -129,19 +134,32 @@ function pp_push_tick(PDO $db): array {
             $message=pp_push_candidate($db,$sub);if(!$message)continue;
             // Reserve before network I/O; no retry of uncertain deliveries. Recheck authorization
             // and unread status immediately before sending. Already in-flight alerts cannot be recalled.
-            if(!pp_query($db,'UPDATE chat_push_subscriptions SET cursor_id=? WHERE id=? AND cursor_id=? AND endpoint_hash=?',[$message['id'],$sub['id'],$sub['cursor_id'],$sub['endpoint_hash']])->rowCount())continue;
+            $reservation=[$sub['id'],$message['id'],$sub['conversation_id'],$sub['admin_session_id']];
+            $match='id=? AND cursor_id=? AND conversation_id <=> ? AND admin_session_id <=> ?';
+            $claimed=pp_query($db,"UPDATE chat_push_subscriptions SET cursor_id=?,delivery_state='uncertain' WHERE $match",[$message['id'],$sub['id'],$sub['cursor_id'],$sub['conversation_id'],$sub['admin_session_id']])->rowCount();
+            if(!$claimed)continue;
             $attempts++;
+            $state='skipped';
             try{
-                $fresh=pp_query($db,'SELECT * FROM chat_push_subscriptions WHERE id=?',[$sub['id']])->fetch();
-                if(!$fresh||$fresh['scope']!==$sub['scope']||$fresh['conversation_id']!==$sub['conversation_id']||$fresh['admin_session_id']!==$sub['admin_session_id'])continue;
-                $check=$fresh;$check['cursor_id']=$sub['cursor_id'];$candidate=pp_push_candidate($db,$check);
-                if(!$candidate||(string)$candidate['id']!==(string)$message['id'])continue;
-                $data=pp_push_subscription(json_decode($fresh['subscription_json'],true));
-                $payload=json_encode(['scope'=>$sub['scope'],'id'=>(string)$message['id'],'reference'=>$sub['scope']==='admin'?$message['public_id']:null],JSON_THROW_ON_ERROR);
-                $report=$sender->sendOneNotification(\Minishlink\WebPush\Subscription::create($data),$payload);
-                if($report->isSuccess())$stats['accepted']++;
-                else{$stats['failed']++;if($report->isSubscriptionExpired())pp_query($db,'DELETE FROM chat_push_subscriptions WHERE id=?',[$sub['id']]);}
-            }catch(Throwable $e){$stats['failed']++;error_log('Web Push delivery: '.get_class($e));}
+                $fresh=pp_query($db,"SELECT * FROM chat_push_subscriptions WHERE $match",$reservation)->fetch();
+                if($fresh){
+                    $check=$fresh;$check['cursor_id']=$sub['cursor_id'];$candidate=pp_push_candidate($db,$check);
+                    if($candidate&&(string)$candidate['id']===(string)$message['id']){
+                        $data=pp_push_subscription(json_decode($fresh['subscription_json'],true));
+                        $payload=json_encode(['scope'=>$sub['scope'],'id'=>(string)$message['id'],'reference'=>$sub['scope']==='admin'?$message['public_id']:null],JSON_THROW_ON_ERROR);
+                        $report=$sender->sendOneNotification(\Minishlink\WebPush\Subscription::create($data),$payload);
+                        $code=$report->getResponse()?->getStatusCode();
+                        $state=match(true){
+                            $report->isSuccess()&&$code>=200&&$code<300=>'accepted',
+                            $code>=300&&$code<500=>'failed',
+                            default=>'uncertain'
+                        };
+                        if($report->isSubscriptionExpired())pp_query($db,"DELETE FROM chat_push_subscriptions WHERE $match",$reservation);
+                    }
+                }
+            }catch(Throwable $e){$state='uncertain';error_log('Web Push delivery: '.get_class($e));}
+            pp_query($db,"UPDATE chat_push_subscriptions SET delivery_state=? WHERE $match",[$state,...$reservation]);
+            $stats[$state]++;
         }
         return $stats;
     }finally{$db->query("SELECT RELEASE_LOCK('pp_chat_push_worker')");}
