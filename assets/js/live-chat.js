@@ -80,6 +80,7 @@
  }
  function showPanel(){
   const modal=fullscreen.matches;
+  launch.inert=!modal;
   if(panel.open){
    if(panel.matches(':modal')===modal)return;
    panel.close();
@@ -104,7 +105,7 @@
    return;
   }
   composer.suspend();media.stopAudio(messages);
-  root.removeAttribute('data-open');panel.inert=true;
+  root.removeAttribute('data-open');panel.inert=true;launch.inert=false;
   if(!panel.matches(':modal'))launch.focus({preventScroll:true});
   const finishClose=()=>{
    if(change!==panelChange)return;

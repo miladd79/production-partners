@@ -110,7 +110,7 @@ require __DIR__ . '/components/icons.php';
 <link rel="stylesheet" href="assets/css/project-handoff.css?v=13.7.2">
 <link rel="stylesheet" href="assets/css/footer.css">
 <link rel="stylesheet" href="assets/css/analytics-privacy.css?v=13.4.2">
-<?php if($chatVisible): ?><link rel="stylesheet" href="assets/css/live-chat.css?v=14.3.6.4"><link rel="stylesheet" href="assets/css/chat-media.css?v=14.2.1"><script defer src="assets/js/chat-media.js?v=14.2.1"></script><link rel="stylesheet" href="assets/css/chat-notification.css?v=14.3.5"><script defer src="assets/js/chat-notification.js?v=14.3.6.2"></script><script defer src="assets/js/live-chat.js?v=14.3.6.3"></script><?php endif; ?>
+<?php if($chatVisible): ?><link rel="stylesheet" href="assets/css/live-chat.css?v=14.3.6.11"><link rel="stylesheet" href="assets/css/chat-media.css?v=14.2.1"><script defer src="assets/js/chat-media.js?v=14.2.1"></script><link rel="stylesheet" href="assets/css/chat-notification.css?v=14.3.5"><script defer src="assets/js/chat-notification.js?v=14.3.6.2"></script><script defer src="assets/js/live-chat.js?v=14.3.6.4"></script><?php endif; ?>
 <?php if ($debug || $performanceDebug): ?><link rel="stylesheet" href="assets/css/debug.css"><?php endif; ?>
 <link rel="preload" as="image" href="<?= e($hero['url']) ?>"<?= $heroMode === 'video' ? ' media="not all and (max-width: ' . max(1, (int)$heroMediaConfig['video']['mobile_max_width']) . 'px)"' : '' ?>>
 <?php if ($heroMode === 'video' && !empty($heroVideo['mobile_poster'])): ?>
