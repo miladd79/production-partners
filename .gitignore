@@ -8,3 +8,7 @@ tests/responsive-motion-results.json
 tests/flip-tiles-integration-results.json
 _flip_tiles_extract/
 /.hero-v61-backups/
+
+# Python snapshot tools
+__pycache__/
+*.pyc
