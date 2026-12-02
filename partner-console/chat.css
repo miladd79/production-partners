@@ -12,8 +12,9 @@
 .lc-filters button{padding:6px 7px;background:transparent;color:var(--muted);border-radius:6px;font-size:10px;font-weight:650}
 .lc-filters button[aria-pressed=true]{color:var(--ink);background:var(--surface3)}
 .lc-list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
-.lc-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:9px;text-align:left;width:100%;padding:10px 8px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--ink)}
-.lc-row:hover,.lc-row[aria-pressed=true]{background:var(--surface3);border-color:var(--line)}
+.lc-row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:9px;text-align:left;width:100%;padding:10px 8px;border:1px solid transparent;border-radius:9px;background:var(--surface);color:var(--ink);margin-bottom:5px}
+.lc-row:hover{background:var(--surface2);border-color:var(--line)}
+.lc-row[aria-pressed=true]{background:var(--surface3);border-color:var(--green);box-shadow:inset 2px 0 var(--green)}
 .lc-row .lc-avatar{width:34px;height:34px;font-size:13px;border-radius:9px}
 .lc-avatar{display:grid;place-items:center;flex:none;width:50px;height:50px;border-radius:13px;background:#d5e6d2;color:#264b34;border:1px solid #a6c5a5;font-weight:700;font-size:20px}
 .lc-row strong,.lc-row small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const css=read('partner-console/chat.css'),form=read('components/live-chat.php'),widget=read('assets/js/live-chat.js'),core=read('partner-console/chat.php');
+test('chat rows distinguish resting, hover and selected states',()=>{assert.match(css,/\.lc-row\{[^}]*background:var\(--surface\)/);assert.match(css,/\.lc-row:hover\{background:var\(--surface2\)/);assert.match(css,/\.lc-row\[aria-pressed=true\]\{background:var\(--surface3\)/);});
+test('only one optional offers checkbox; concise support disclosure on submit',()=>{assert.equal((form.match(/type="checkbox"/g)||[]).length,1);assert.match(form,/name="marketing_email" type="checkbox"/);assert.doesNotMatch(form,/name="marketing_email"[^>]*required/);assert.match(form,/receive offers from I as Idea by email/);assert.match(form,/By starting a conversation/);assert.match(form,/type="hidden" name="notice" value="on"/);assert.doesNotMatch(form,/promotional|10 days/);});
+test('offer consent stays explicit and versioned; support validation stays intact',()=>{assert.ok(widget.includes("marketing_email:f.get('marketing_email')==='on'"));assert.ok(widget.includes("notice:f.get('notice')==='on'"));assert.ok(widget.includes("marketing_notice:'chat-email-v2'"));assert.ok(core.includes("$marketing?$marketingNotice:null"));assert.ok(core.includes("($in['notice']??false)!==true"));assert.ok(core.includes("($in['marketing_email']??false)===true"));new Function(widget);});

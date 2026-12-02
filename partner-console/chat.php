@@ -148,7 +148,8 @@ function pp_chat_start(PDO $db,string $token,array $in): array {
         pp_query($db,'INSERT IGNORE INTO chat_conversations(public_id,token_hash,name,email,phone) VALUES (?,?,?,?,?)',[bin2hex(random_bytes(12)),hash('sha256',$token),$name,$email,$phone]);
         $c=pp_chat_by_token($db,$token)??throw new DomainException('Conversation expired. Start again.');
         $marketing=($in['marketing_email']??false)===true;
-        pp_query($db,"INSERT IGNORE INTO chat_contacts(source_reference,name,email,phone,marketing_email_at,marketing_notice) VALUES (?,?,?,?,IF(?,UTC_TIMESTAMP(),NULL),?)",[$c['public_id'],$c['name'],$c['email'],$c['phone'],$marketing?1:0,$marketing?'chat-email-v1':null]);
+        $marketingNotice=($in['marketing_notice']??null)==='chat-email-v2'?'chat-email-v2':'chat-email-v1';
+        pp_query($db,"INSERT IGNORE INTO chat_contacts(source_reference,name,email,phone,marketing_email_at,marketing_notice) VALUES (?,?,?,?,IF(?,UTC_TIMESTAMP(),NULL),?)",[$c['public_id'],$c['name'],$c['email'],$c['phone'],$marketing?1:0,$marketing?$marketingNotice:null]);
         $db->commit();return $c;
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 }

@@ -66,3 +66,7 @@
 .pp-chat-message time{display:flex;justify-content:flex-end;align-items:center;gap:6px;opacity:1}
 .pp-chat-receipt{font-size:15px;font-weight:700;line-height:1;letter-spacing:-4px;padding-right:4px;opacity:.72}
 .pp-chat-receipt[data-read="true"]{color:#86c6ff;opacity:1}
+
+.pp-chat-notice{margin:0;color:var(--chat-muted);font-size:11px;line-height:1.5}
+.pp-chat-start label.pp-chat-consent{font-size:11px;line-height:1.5}
+.pp-chat-start input[type=hidden]{display:none}

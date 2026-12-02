@@ -19,8 +19,9 @@ $chatWa=pp_chat_contact_url();
         <label>Full name<input name="name" autocomplete="name" placeholder="Your name" maxlength="120" required></label>
         <label>Phone number<input name="phone" type="tel" autocomplete="tel" placeholder="+1 416 …" maxlength="40" required></label>
         <label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@studio.com" maxlength="254" required></label>
-        <label class="pp-chat-consent"><input name="notice" type="checkbox" required><span>I understand my contact details are retained for support, and conversation history is deleted after 10 days of inactivity.</span></label>
-        <label class="pp-chat-consent"><input name="marketing_email" type="checkbox"><span>Optional: I agree to receive promotional emails from I as Idea. I can unsubscribe at any time.</span></label>
+        <label class="pp-chat-consent"><input name="marketing_email" type="checkbox"><span>I'd like to receive offers from I as Idea by email. I can unsubscribe at any time.</span></label>
+        <p class="pp-chat-notice">By starting a conversation, you agree to the use of your contact details for support.</p>
+        <input type="hidden" name="notice" value="on">
         <button class="pp-chat-primary" type="submit">Start conversation <span aria-hidden="true">↗</span></button>
       </form>
       <div data-chat-thread class="pp-chat-thread" hidden>

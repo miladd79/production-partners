@@ -79,7 +79,7 @@
  }
  launch.addEventListener('click',()=>toggle(!opened));q('[data-chat-close]').addEventListener('click',()=>toggle(false));
  root.addEventListener('keydown',e=>{if(e.key==='Escape'&&opened){e.stopPropagation();toggle(false);}});
- start.addEventListener('submit',async e=>{e.preventDefault();if(!ready)return;const f=new FormData(start);if(await write({action:'start',name:f.get('name'),email:f.get('email'),phone:f.get('phone'),notice:f.get('notice')==='on',marketing_email:f.get('marketing_email')==='on'},start)){start.reset();send.elements.body.focus({preventScroll:true});}});
+ start.addEventListener('submit',async e=>{e.preventDefault();if(!ready)return;const f=new FormData(start);if(await write({action:'start',name:f.get('name'),email:f.get('email'),phone:f.get('phone'),notice:f.get('notice')==='on',marketing_email:f.get('marketing_email')==='on',marketing_notice:'chat-email-v2'},start)){start.reset();send.elements.body.focus({preventScroll:true});}});
  send.addEventListener('submit',async e=>{e.preventDefault();const body=send.elements.body.value.trim();if(!body)return;if(!pending||pending.body!==body)pending={body,request_id:id()};if(await write({action:'send',reference:ref,...pending},send)){pending=null;send.reset();messages.scrollTop=messages.scrollHeight;}});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(timer);if(!busy){++epoch;request?.abort();}}else refresh();});
  messages.addEventListener('scroll',queueReceipts,{passive:true});window.addEventListener('focus',queueReceipts);
