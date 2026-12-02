@@ -42,34 +42,31 @@ $crmSource=$inquiry['source_label']??'Not recorded';
   </div>
   <section class="crm-record-panel" data-crm-panel="overview" aria-label="Overview">
     <div class="crm-record-layout">
-      <div class="crm-record-column">
-        <article class="crm-record-card">
-          <div class="crm-record-heading"><?=$crmIcon('file')?><div><h3>Project brief</h3><p>Submitted by the client</p></div></div>
-          <p class="crm-record-brief"><?=pp_e($inquiry['brief'])?></p>
-          <div class="crm-record-services"><span class="crm-record-label">Requested services</span><div class="crm-service-chips"><?php foreach($crmServices as $service): ?><span><?=pp_e($service)?></span><?php endforeach; ?><?php if(!$crmServices): ?><span class="crm-record-empty">Not specified</span><?php endif; ?></div></div>
-          <dl class="crm-record-grid"><div><dt>Project stage</dt><dd><?=pp_e($inquiry['stage']?:'Not specified')?></dd></div><div><dt>Target timeline</dt><dd><?=pp_e($inquiry['timeline']?:'Not specified')?></dd></div></dl>
-        </article>
-        <article class="crm-record-card crm-record-acquisition">
-          <div class="crm-record-heading"><?=$crmIcon('globe')?><div><h3>Acquisition source</h3><p>Reported by the visitor's browser</p></div></div>
-          <div class="crm-record-source"><strong><?=pp_e($crmSource)?></strong><?php if(!empty($inquiry['source_medium'])): ?><span class="crm-record-medium"><?=pp_e($inquiry['source_medium'])?></span><?php endif; ?></div>
-          <?php if(!empty($inquiry['source_host'])): ?><div class="crm-record-host"><?=pp_e($inquiry['source_host'])?></div><?php endif; ?>
-        </article>
-      </div>
-      <div class="crm-record-column">
-        <article class="crm-record-card">
-          <div class="crm-record-heading"><?=$crmIcon('person')?><div><h3>Contact information</h3><p>Reach the client directly</p></div></div>
-          <dl class="crm-record-contact">
-            <div><?=$crmIcon('mail')?><div><dt>Email</dt><dd><a href="mailto:<?=pp_e(str_replace('%40','@',rawurlencode($inquiry['email'])))?>"><?=pp_e($inquiry['email'])?></a></dd></div></div>
-            <div><?=$crmIcon('phone')?><div><dt>Phone</dt><dd><?=pp_e($inquiry['phone']?:'Not specified')?></dd></div></div>
-          </dl>
-          <a class="btn crm-record-email" href="mailto:<?=pp_e(str_replace('%40','@',rawurlencode($inquiry['email'])))?>"><?=$crmIcon('mail')?> Email client <span aria-hidden="true">↗</span></a>
-        </article>
-        <article class="crm-record-card">
-          <div class="crm-record-heading"><?=$crmIcon('monitor')?><div><h3>Submission context</h3><p>Technical details · Toronto time</p></div></div>
-          <dl class="crm-record-grid"><div><dt>Browser (reported)</dt><dd><?=pp_e($inquiry['browser']?:'Unknown')?></dd></div><div><dt>Device (estimated)</dt><dd><?=pp_e($inquiry['device']?:'Unknown')?></dd></div></dl>
-          <dl class="crm-record-times"><div><dt>Received</dt><dd><?=pp_e(pp_date($inquiry['created_at']))?></dd></div><div><dt>Last updated</dt><dd><?=pp_e(pp_date($inquiry['updated_at']))?></dd></div></dl>
-        </article>
-      </div>
+      <article class="crm-record-card">
+        <div class="crm-record-heading"><?=$crmIcon('file')?><div><h3>Project details</h3><p>Submitted by the client</p></div></div>
+        <div class="crm-record-brief-field"><span class="crm-record-label crm-record-brief-label" id="crm-record-brief-label">Project brief</span>
+        <p class="crm-record-brief" aria-labelledby="crm-record-brief-label"><?=pp_e($inquiry['brief'])?></p></div>
+        <div class="crm-record-services"><span class="crm-record-label">Requested services</span><div class="crm-service-chips"><?php foreach($crmServices as $service): ?><span><?=pp_e($service)?></span><?php endforeach; ?><?php if(!$crmServices): ?><span class="crm-record-empty">Not specified</span><?php endif; ?></div></div>
+        <dl class="crm-record-grid"><div><dt>Project stage</dt><dd><?=pp_e($inquiry['stage']?:'Not specified')?></dd></div><div><dt>Target timeline</dt><dd><?=pp_e($inquiry['timeline']?:'Not specified')?></dd></div></dl>
+      </article>
+      <article class="crm-record-card">
+        <div class="crm-record-heading"><?=$crmIcon('person')?><div><h3>Contact information</h3><p>Reach the client directly</p></div></div>
+        <dl class="crm-record-contact">
+          <div><?=$crmIcon('mail')?><div><dt>Email</dt><dd><a href="mailto:<?=pp_e(str_replace('%40','@',rawurlencode($inquiry['email'])))?>"><?=pp_e($inquiry['email'])?></a></dd></div></div>
+          <div><?=$crmIcon('phone')?><div><dt>Phone</dt><dd><?=pp_e($inquiry['phone']?:'Not specified')?></dd></div></div>
+        </dl>
+        <a class="btn crm-record-email" href="mailto:<?=pp_e(str_replace('%40','@',rawurlencode($inquiry['email'])))?>"><?=$crmIcon('mail')?> Email client <span aria-hidden="true">↗</span></a>
+      </article>
+      <article class="crm-record-card crm-record-acquisition">
+        <div class="crm-record-heading"><?=$crmIcon('globe')?><div><h3>Acquisition source</h3><p>Reported by the visitor's browser</p></div></div>
+        <div class="crm-record-source"><strong><?=pp_e($crmSource)?></strong><?php if(!empty($inquiry['source_medium'])): ?><span class="crm-record-medium"><?=pp_e($inquiry['source_medium'])?></span><?php endif; ?></div>
+        <?php if(!empty($inquiry['source_host'])): ?><div class="crm-record-host"><?=pp_e($inquiry['source_host'])?></div><?php endif; ?>
+      </article>
+      <article class="crm-record-card">
+        <div class="crm-record-heading"><?=$crmIcon('monitor')?><div><h3>Submission context</h3><p>Technical details · Toronto time</p></div></div>
+        <dl class="crm-record-grid"><div><dt>Browser (reported)</dt><dd><?=pp_e($inquiry['browser']?:'Unknown')?></dd></div><div><dt>Device (estimated)</dt><dd><?=pp_e($inquiry['device']?:'Unknown')?></dd></div></dl>
+        <dl class="crm-record-times"><div><dt>Received</dt><dd><?=pp_e(pp_date($inquiry['created_at']))?></dd></div><div><dt>Last updated</dt><dd><?=pp_e(pp_date($inquiry['updated_at']))?></dd></div></dl>
+      </article>
     </div>
   </section>
   <section class="crm-record-panel" data-crm-panel="activity" aria-label="Notes and activity">

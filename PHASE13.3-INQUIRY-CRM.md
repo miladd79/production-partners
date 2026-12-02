@@ -53,3 +53,7 @@ Pre-commit verification: PHP inquiry service and tests matched the Git blob hash
 ## Phase 13.3.3 — inquiry record layout
 
 Reorganized the detail dialog into a client identity/status header, Overview (project, acquisition, contact, technical context) and Notes & activity tabs. Tabs are progressively enhanced with keyboard navigation, selected state, and separate note composition and timeline. Existing forms, authentication, fragment loading, and refresh behavior are retained. On successful or rejected updates the tab and unsaved note draft are preserved as appropriate. Without JavaScript both sections remain readable on the direct detail page. No new migration or data changes. Actual browser layout and interaction require local QA.
+
+## Phase 13.3.4 — compact single-column detail dialog
+
+Overview and Notes & activity now use one full-width section per row. Overview order: Project details, Contact information, Acquisition source, Submission context. The description has an explicit Project brief label. Maximum dialog width is 840px (previously 1100px), with responsive side margins and unchanged native scrolling. Status select and Update button share a 38px border-box height. Short field groups within a section may remain side-by-side for density, and stack on narrow screens. Existing data, actions, tabs and authentication remain unchanged. Only the CSS asset version was incremented. No migration required. Source-level regression checks passed; actual browser rendering is pending.
