@@ -5,6 +5,11 @@ $locked=(bool)$user['must_change_password'];
 ?>
 <div class="pp-settings">
   <?php if(!$locked): ?>
+  <nav class="pp-settings-tabs" aria-label="Settings sections"><a href="?page=settings" <?=($settingsTab??'account')!=='telegram'?'aria-current="page"':''?>>Account &amp; security</a><a href="?page=settings&amp;tab=telegram" <?=($settingsTab??'account')==='telegram'?'aria-current="page"':''?>><?=pp_settings_icon('telegram')?> Telegram Integration</a></nav>
+  <?php if(($settingsTab??'account')==='telegram'): require __DIR__.'/telegram-view.php'; ?>
+  </div><?php return; endif; ?>
+  <?php endif; ?>
+  <?php if(!$locked): ?>
   <header class="pp-settings-profile">
     <div class="pp-settings-avatar"><?=pp_settings_icon('person')?></div>
     <div class="pp-settings-identity"><span class="eyebrow">Administrator account</span><h2><?=pp_e($user['display_name'])?></h2><p>@<?=pp_e($user['username'])?><?php if(!empty($user['email'])): ?> · <?=pp_e($user['email'])?><?php endif; ?></p></div>

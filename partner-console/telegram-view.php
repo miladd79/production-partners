@@ -1,0 +1,74 @@
+<?php
+declare(strict_types=1);
+if(!defined('PP_CONSOLE_ENTRY')||empty($user)||(int)$user['must_change_password']){http_response_code(404);exit;}
+?>
+<?php if(empty($telegramReady)): ?>
+<article class="card pp-settings-card"><div class="pp-settings-heading"><?=pp_settings_icon('telegram')?><div><h2>Telegram Integration</h2><p>Run the console migration to prepare the integration.</p></div></div></article>
+<?php else: ?>
+<?php $tg=$telegram;$ids=$tg['ids'];$verified=$tg['check_state']==='ok'; ?>
+<section class="pp-tg" aria-label="Telegram integration">
+  <article class="card pp-tg-hero">
+    <div class="pp-tg-brand"><?=pp_settings_icon('telegram')?></div>
+    <div class="pp-tg-title"><span class="eyebrow">SUPPORT CHANNEL</span><h2>Telegram Integration</h2><p>Connect your support bot and authorize up to four team members.</p></div>
+    <span class="pp-tg-state" data-state="<?=$verified?'verified':($tg['has_token']?'configured':'empty')?>"><i aria-hidden="true"></i><?=$verified?'Verified':($tg['has_token']?'Token saved':'Not connected')?></span>
+  </article>
+  <div class="pp-tg-health">
+    <div class="pp-tg-metric"><span>Authorized admins</span><strong><?=count($ids)?> <small>/ 4</small></strong><div class="pp-tg-slots" aria-hidden="true"><?php for($i=0;$i<4;$i++): ?><i data-filled="<?=$i<count($ids)?'1':'0'?>"></i><?php endfor; ?></div></div>
+    <div class="pp-tg-metric"><span>Bot identity</span><strong class="pp-tg-botname"><?=$verified?'@'.pp_e($tg['bot_username']):'Not verified'?></strong><small><?=$verified?'ID '.pp_e($tg['bot_id']):'Test the saved token'?></small></div>
+    <div class="pp-tg-metric"><span>Transport</span><strong class="pp-tg-botname"><?=$verified?($tg['webhook_present']?'Webhook registered':'No webhook'):'Not checked'?></strong><small><?=$verified?pp_e($tg['pending_updates']).' pending updates':'Read-only diagnostics'?></small></div>
+  </div>
+  <div class="pp-tg-grid">
+    <article class="card pp-settings-card">
+      <div class="pp-settings-heading"><?=pp_settings_icon('lock')?><div><h2>Connection &amp; access</h2><p>Credentials are encrypted and never displayed again.</p></div></div>
+      <form class="pp-settings-form pp-tg-form" method="post" action="/partner-console/?page=settings&amp;tab=telegram" autocomplete="off">
+        <?php pp_fields('telegram_save'); ?>
+        <input type="hidden" name="revision" value="<?=pp_e($tg['revision'])?>">
+        <label class="field"><span class="label">Bot token</span><input type="password" name="bot_token" maxlength="117" autocomplete="new-password" spellcheck="false" placeholder="<?=$tg['has_token']?'Token saved — leave blank to keep it':'Paste your BotFather token'?>"></label>
+        <small class="pp-tg-hint">Create a bot in <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">@BotFather</a>. Keep the token private.</small>
+        <div class="pp-tg-section-title"><h3>Authorized Telegram admin IDs</h3><small><?=count($ids)?> of 4 saved</small></div>
+        <p class="pp-tg-hint">Personal numeric user IDs only. Leave unused slots blank. Each ID must be unique. These IDs are an allowlist, not Telegram account verification.</p>
+        <div class="pp-tg-admins">
+          <?php for($i=0;$i<4;$i++): ?>
+          <label class="pp-tg-admin"><span class="pp-tg-admin-icon"><?=pp_settings_icon('person')?></span><span class="pp-tg-admin-field"><span class="label">Administrator <?=$i+1?></span><input name="admin_ids[]" type="text" inputmode="numeric" maxlength="16" pattern="[1-9][0-9]{0,15}" autocomplete="off" spellcheck="false" placeholder="Telegram user ID" value="<?=pp_e($ids[$i]??'')?>"></span><span class="pp-tg-slot-num"><?=str_pad((string)($i+1),2,'0',STR_PAD_LEFT)?></span></label>
+          <?php endfor; ?>
+        </div>
+        <div class="pp-tg-section-title"><h3>Notification preferences</h3><small>Next phase</small></div>
+        <div class="pp-tg-preferences">
+          <?php foreach(['notify_new'=>['New conversations','Contact details and entry notification'],'notify_messages'=>['New visitor messages','Updates for incoming messages'],'notify_media'=>['Image and voice messages','Media notifications']] as $key=>[$title,$description]): ?>
+          <label><span><b><?=pp_e($title)?></b><small><?=pp_e($description)?></small></span><input type="checkbox" name="<?=pp_e($key)?>" value="1" <?=$tg[$key]?'checked':''?>></label>
+          <?php endforeach; ?>
+        </div>
+        <small class="pp-tg-hint">Preferences are saved now. No customer notifications are sent in this phase.</small>
+        <?php pp_field('Confirm current console password','current','password','','required autocomplete="current-password" maxlength="72"'); ?>
+        <div class="pp-settings-form-end"><button class="btn primary" type="submit">Save settings</button><small>Changes apply to the shared support integration.</small></div>
+      </form>
+    </article>
+    <div class="pp-tg-side">
+      <article class="card pp-settings-card">
+        <div class="pp-settings-heading"><?=pp_settings_icon('pulse')?><div><h2>Connection diagnostics</h2><p>Check the currently saved credentials with Telegram.</p></div></div>
+        <dl class="pp-tg-diagnostic">
+          <div><dt>Last result</dt><dd class="<?=$verified?'pp-settings-good':''?>"><?=pp_e(pp_tg_state_label($tg['check_state']))?></dd></div>
+          <div><dt>Last checked · Toronto</dt><dd><?=$tg['checked_at']?pp_e(pp_date($tg['checked_at'])):'Not tested yet'?></dd></div>
+          <div><dt>PHP runtime</dt><dd><?=function_exists('curl_init')&&function_exists('openssl_encrypt')?'cURL / OpenSSL available':'cURL / OpenSSL required'?></dd></div>
+        </dl>
+        <form method="post" action="/partner-console/?page=settings&amp;tab=telegram"><?php pp_fields('telegram_test'); ?><input type="hidden" name="revision" value="<?=pp_e($tg['revision'])?>"><button class="btn" type="submit" <?=$tg['has_token']?'':'disabled'?>><?=pp_settings_icon('pulse')?> Test saved connection</button></form>
+        <p class="pp-tg-hint">This checks bot identity and webhook status. It does not send a message, register a webhook, or consume pending updates.</p>
+        <?php if($verified&&$tg['webhook_present']): ?><p class="pp-tg-warning">An existing webhook was detected. It is not modified. Long polling cannot run while a webhook is registered.</p><?php endif; ?>
+      </article>
+      <article class="card pp-settings-card">
+        <div class="pp-settings-heading"><?=pp_settings_icon('shield')?><div><h2>Setup checklist</h2><p>Private bot access, step by step.</p></div></div>
+        <div class="pp-tg-step"><span>01</span><div><b>Create your bot</b><p>Use /newbot in @BotFather and copy the token into this panel.</p></div></div>
+        <div class="pp-tg-step"><span>02</span><div><b>Authorize your team</b><p>Add up to four personal numeric Telegram IDs. Each member should open the bot and press Start before future notifications.</p></div></div>
+        <div class="pp-tg-step"><span>03</span><div><b>Verify connection</b><p>Save settings, then test the saved connection. Admin delivery is not verified by this test.</p></div></div>
+        <div class="pp-tg-step"><span>04</span><div><b>Activate messaging later</b><p>Local long polling and production webhook processing will be enabled in the next integration stages.</p></div></div>
+      </article>
+      <?php if($tg['has_token']): ?>
+      <article class="card pp-settings-card pp-tg-disconnect">
+        <div class="pp-settings-heading"><?=pp_settings_icon('shield')?><div><h2>Disconnect integration</h2><p>Remove local token and all authorized IDs. This does not revoke the token at BotFather or change any existing webhook.</p></div></div>
+        <form class="pp-settings-form" method="post" action="/partner-console/?page=settings&amp;tab=telegram"><?php pp_fields('telegram_disconnect'); ?><input type="hidden" name="revision" value="<?=pp_e($tg['revision'])?>"><?php pp_field('Current console password','current','password','','required autocomplete="current-password" maxlength="72"'); ?><button class="btn danger" type="submit">Disconnect &amp; clear</button></form>
+      </article>
+      <?php endif; ?>
+    </div>
+  </div>
+</section>
+<?php endif; ?>

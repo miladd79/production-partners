@@ -8,6 +8,7 @@ require __DIR__.'/analytics.php';
 require __DIR__.'/heatmap.php';
 require __DIR__.'/funnel.php';
 require __DIR__.'/chat.php';
+require __DIR__.'/telegram.php';
 header('Cache-Control: no-store'); header('Vary: X-PP-Workspace'); header('X-Robots-Tag: noindex, nofollow'); header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: no-referrer'); header('X-Frame-Options: DENY');
 header("Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
 header('Content-Type: text/html; charset=UTF-8');
@@ -63,6 +64,24 @@ try {
         if ($action==='logout') { pp_logout($db,$user); pp_redirect(); }
         if ((int)$user['must_change_password'] && $action!=='password') { http_response_code(403); exit('Password change required'); }
         switch ($action) {
+            case 'telegram_save':
+            case 'telegram_disconnect':
+            case 'telegram_test':
+                if(!pp_tg_ready($db)){pp_flash('Run the Telegram migration first.');pp_redirect('?page=settings&tab=telegram');}
+                try{
+                    if($action==='telegram_test'){
+                        pp_flash(pp_tg_test($db,(int)$user['id'],pp_tg_revision($_POST['revision']??null)));
+                    }else{
+                        if(!pp_valid_password(pp_post('current'))||!pp_reserve_attempt($db,$user['username'],$_SERVER['REMOTE_ADDR']??'unknown')||!password_verify(pp_post('current'),$user['password_hash'])){
+                            pp_audit($db,(int)$user['id'],'telegram_settings_change','denied');pp_flash('Unable to verify current password.');pp_redirect('?page=settings&tab=telegram');
+                        }
+                        pp_tg_save($db,$_POST,(int)$user['id'],$action==='telegram_disconnect');
+                        pp_flash($action==='telegram_disconnect'?'Local Telegram configuration removed.':'Telegram settings saved. Test the saved connection next.');
+                    }
+                }catch(InvalidArgumentException|DomainException $e){pp_flash($e->getMessage());}
+                catch(Throwable $e){pp_flash('Telegram settings could not be processed. Check private runtime configuration.');error_log('Telegram settings: '.get_class($e));}
+                pp_redirect('?page=settings&tab=telegram');
+
             case 'password':
                 // Bound expensive password verification and audit failures as well as successes.
                 if (!pp_reserve_attempt($db,$user['username'],$_SERVER['REMOTE_ADDR']??'unknown') || !pp_change_password($db,$user,pp_post('current'),pp_post('new'),pp_post('confirm'))) { pp_audit($db,(int)$user['id'],'password_change','denied'); pp_flash('Unable to change password. Check the current password, confirmation and length (14–72 bytes), or try later.'); pp_redirect('?page=settings'); }
@@ -108,6 +127,7 @@ try {
     }
     $page=is_string($_GET['page']??null)?$_GET['page']:'overview'; if (!isset($pages[$page])) $page='overview';
     if ($user && (int)$user['must_change_password']) $page='settings';
+    $settingsTab=($page==='settings'&&($_GET['tab']??null)==='telegram')?'telegram':'account';
     $sessions=$audit=[]; $profilePending=null; $visitorReport=$visitorDetail=null; $visitorFilters=pp_analytics_filters($_GET);
     $chatUnread=0;$inquiryTotals=[];$inquiryRows=[];$inquiry=null;$inquiryNotes=[];$inquiryTotal=0;$inquiryFilters=pp_inquiry_filters($_GET);
     if ($user && !(int)$user['must_change_password']) {
@@ -138,6 +158,7 @@ try {
         if(isset($_GET['sid']))$visitorDetail=pp_analytics_detail($db,$_GET['sid']);
     }
     if ($user && $page==='settings' && !(int)$user['must_change_password']) {
+        if($settingsTab==='telegram'){$telegramReady=pp_tg_ready($db);$telegram=$telegramReady?pp_tg_public(pp_tg_config($db)):null;}
         $profilePending=pp_settings_pending($user,$_SESSION['profile_pending']??null,time()); if(!$profilePending) unset($_SESSION['profile_pending']);
         $sessions=pp_query($db,'SELECT id,client_label,created_at,last_seen_at FROM admin_sessions WHERE admin_id=? AND revoked_at IS NULL AND expires_at>UTC_TIMESTAMP() AND last_seen_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 MINUTE) ORDER BY last_seen_at DESC LIMIT 100',[$user['id']])->fetchAll();
         $audit=pp_query($db,'SELECT action,outcome,occurred_at FROM admin_audit_logs WHERE admin_id=? OR admin_id IS NULL ORDER BY id DESC LIMIT 50',[$user['id']])->fetchAll();
@@ -157,7 +178,7 @@ try {
     // Design assets are standalone; no dependency on a demo or synthetic dataset.
 } catch(Throwable $e) { error_log('Partner Console: '.get_class($e)); http_response_code(503); exit('Console temporarily unavailable. Check private server configuration.'); }
 ?>
-<!doctype html><html lang="en-CA" data-theme="<?=pp_e($user['theme']??'dark')?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Partner Console — I as Idea</title><link rel="stylesheet" href="/partner-console/console.css?v=13.7.3"><link rel="stylesheet" href="/partner-console/inquiry.css?v=13.3.4"><link rel="stylesheet" href="/partner-console/settings.css?v=13.3.5"><link rel="stylesheet" href="/partner-console/analytics.css?v=13.4.4"><link rel="stylesheet" href="/partner-console/heatmap.css?v=13.5.6"><link rel="stylesheet" href="/partner-console/workspace.css?v=13.5.7"><link rel="stylesheet" href="/partner-console/funnel.css?v=13.7.1"><link rel="stylesheet" href="/partner-console/chat.css?v=14.2.1"><link rel="stylesheet" href="/assets/css/chat-media.css?v=14.2.1"><?php if(!$user): ?><link rel="stylesheet" href="/assets/css/brand-logo.css?v=13.7.3"><link rel="stylesheet" href="/partner-console/login.css?v=13.7.3"><?php endif; ?><style>
+<!doctype html><html lang="en-CA" data-theme="<?=pp_e($user['theme']??'dark')?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Partner Console — I as Idea</title><link rel="stylesheet" href="/partner-console/console.css?v=13.7.3"><link rel="stylesheet" href="/partner-console/inquiry.css?v=13.3.4"><link rel="stylesheet" href="/partner-console/settings.css?v=14.3.1"><link rel="stylesheet" href="/partner-console/analytics.css?v=13.4.4"><link rel="stylesheet" href="/partner-console/heatmap.css?v=13.5.6"><link rel="stylesheet" href="/partner-console/workspace.css?v=13.5.7"><link rel="stylesheet" href="/partner-console/funnel.css?v=13.7.1"><link rel="stylesheet" href="/partner-console/chat.css?v=14.2.1"><link rel="stylesheet" href="/assets/css/chat-media.css?v=14.2.1"><?php if(!$user): ?><link rel="stylesheet" href="/assets/css/brand-logo.css?v=13.7.3"><link rel="stylesheet" href="/partner-console/login.css?v=13.7.3"><?php endif; ?><style>
 .live-form{display:grid;gap:14px}.live-brand{font-family:var(--display);font-size:24px;font-weight:650;letter-spacing:-.04em}.live-brand i{font-style:normal;color:var(--red)}.live-nav{text-decoration:none}.live-stack{display:grid;gap:14px}.live-settings{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.live-settings .wide{grid-column:1/-1}.live-settings .card h2{margin-bottom:14px}.live-settings .card p{margin-bottom:10px}.live-flash{margin-bottom:16px}.live-hero{padding:24px}.live-hero h2{font-size:25px;margin:12px 0}.live-hero p{max-width:65ch;color:var(--muted)}.live-phases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.live-phases h3{margin:8px 0}.live-phases p{color:var(--muted)}.live-side{display:flex;flex-direction:column;gap:5px}.live-side .navitem{margin:0}.live-side .navitem[aria-disabled=true]{opacity:.5}.live-shell .sidebar{overflow-y:auto}.live-logout{margin-top:auto}.live-shell .topbar{position:static}.live-shell .live-current{color:var(--green)}.live-settings .statrow form{flex:none}.live-health{display:grid;gap:6px}.live-shell .brand{padding-bottom:18px}.live-shell .brand small{margin-top:5px}@media(max-width:850px){.live-shell{display:block}.live-shell .sidebar{position:static;width:auto;height:auto;display:flex;padding:12px 16px;gap:8px;transform:none;visibility:visible}.live-shell .brand{padding:0}.live-side{display:flex;flex-direction:row;overflow-x:auto}.live-side .navitem{white-space:nowrap;width:auto;flex:none}.live-shell .live-logout{align-self:flex-end}.live-shell .content{padding:18px 16px}.live-settings,.live-phases{grid-template-columns:1fr}.live-shell .topbar{padding:0 16px;height:52px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style><?php if($user && $page==='heatmaps' && !(int)$user['must_change_password'] && isset($heatmapFilters) && pp_heatmap_is_visual($heatmapFilters['mode'])): ?><script src="/partner-console/heatmap-live.js?v=13.5.7" defer></script><?php endif; ?><?php if($user && !(int)$user['must_change_password']): ?><script src="/partner-console/settings.js?v=13.5.7" defer></script><?php endif; ?><?php if($user && $page==='inquiries' && !(int)$user['must_change_password']): ?><script src="/partner-console/inquiry-dialog.js?v=13.5.7" defer></script><?php endif; ?><?php if($user && $page==='sessions' && !(int)$user['must_change_password']): ?><script src="/partner-console/session-dialog.js?v=13.5.7" defer></script><?php endif; ?><?php if($user && !(int)$user['must_change_password']): ?><script src="/assets/js/chat-media.js?v=14.2.1" defer></script><script src="/partner-console/workspace.js?v=14.2.1" defer></script><?php endif; ?></head><body>
 <?php if (!$user): ?>

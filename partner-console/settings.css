@@ -59,3 +59,58 @@
 @media(max-width:1000px){.pp-settings-health-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:850px){.pp-side-controls{margin:0;padding-top:8px;justify-content:flex-end}.pp-side-controls .live-logout{flex:none}.pp-settings-grid{grid-template-columns:1fr}}
 @media(max-width:480px){.pp-settings-profile{flex-wrap:wrap;padding:14px}.pp-settings-profile .pp-settings-state{margin-left:67px}.pp-settings-card,.pp-settings-confirm{padding:14px;gap:13px}.pp-settings-summary{grid-template-columns:1fr}.pp-settings-session .pp-settings-state{white-space:normal}.pp-settings-form-end small{flex-basis:100%}.pp-settings-audit{max-height:420px}.pp-settings-audit thead{position:static}}
+
+/* Phase 14.3.1 — Telegram settings, shared theme tokens. */
+.pp-settings-tabs{display:flex;gap:5px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.pp-settings-tabs a{display:inline-flex;gap:8px;align-items:center;padding:10px 13px;text-decoration:none;border-bottom:2px solid transparent;color:var(--muted);font-weight:650}
+.pp-settings-tabs a[aria-current=page]{color:var(--ink);border-color:var(--green)}
+.pp-settings-tabs .pp-settings-icon{width:16px;height:16px}
+.pp-tg{display:grid;gap:14px;min-width:0}
+.pp-tg-hero{display:flex;align-items:center;gap:15px;padding:20px;background:linear-gradient(120deg,var(--surface),var(--surface2))}
+.pp-tg-brand{width:54px;height:54px;display:grid;place-items:center;flex:none;border-radius:15px;background:#2989b9;color:#fff}
+.pp-tg-brand svg{width:30px;height:30px}
+.pp-tg-title{flex:1;min-width:0}
+.pp-tg-title h2{font-size:24px;margin:3px 0}
+.pp-tg-title p{font-size:12px;color:var(--muted)}
+.pp-tg-state{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:650;border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:7px 10px;white-space:nowrap;color:var(--muted)}
+.pp-tg-state i{width:7px;height:7px;background:currentColor;border-radius:50%}
+.pp-tg-state[data-state=verified]{color:var(--green)}
+.pp-tg-state[data-state=configured]{color:var(--gold)}
+.pp-tg-health{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pp-tg-metric{display:grid;gap:5px;padding:15px;border:1px solid var(--line);border-radius:10px;background:var(--surface);min-width:0}
+.pp-tg-metric>span,.pp-tg-metric small{font-size:11px;color:var(--muted)}
+.pp-tg-metric strong{font-size:25px;line-height:1.2;overflow-wrap:anywhere}
+.pp-tg-metric .pp-tg-botname{font-size:16px;margin-top:4px}
+.pp-tg-slots{display:flex;gap:5px;margin-top:4px}
+.pp-tg-slots i{width:26px;height:4px;border-radius:3px;background:var(--line)}
+.pp-tg-slots i[data-filled="1"]{background:var(--green)}
+.pp-tg-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:start}
+.pp-tg-side{display:grid;gap:14px;min-width:0}
+.pp-tg-hint{font-size:11px;color:var(--muted);line-height:1.55;overflow-wrap:anywhere}
+.pp-tg-hint a{color:var(--blue)}
+.pp-tg-section-title{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.pp-tg-section-title h3{font-size:14px}
+.pp-tg-section-title small{color:var(--muted);font-size:10px}
+.pp-tg-admins{display:grid;gap:7px}
+.pp-tg-admin{display:flex;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px}
+.pp-tg-admin-icon{display:grid;place-items:center;width:33px;height:33px;flex:none;border-radius:9px;background:var(--surface2);color:var(--green)}
+.pp-tg-admin-field{flex:1;min-width:0;display:grid;gap:4px}
+.pp-tg-admin-field input{width:100%;height:36px;min-height:36px;background:var(--surface);font-variant-numeric:tabular-nums}
+.pp-tg-slot-num{font-size:10px;color:var(--muted)}
+.pp-tg-preferences{display:grid;gap:7px}
+.pp-tg-preferences label{display:flex;gap:10px;align-items:center;border:1px solid var(--line);background:var(--bg);padding:10px;border-radius:9px}
+.pp-tg-preferences label span{flex:1;display:grid;gap:4px;min-width:0}
+.pp-tg-preferences b{font-size:12px}
+.pp-tg-preferences small{font-size:10px;color:var(--muted)}
+.pp-tg-preferences input[type=checkbox]{width:17px;height:17px;min-height:17px;margin:0;flex:none;accent-color:var(--green)}
+.pp-tg-diagnostic{display:grid;gap:0;margin:0}
+.pp-tg-diagnostic>div{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid var(--line)}
+.pp-tg-diagnostic dd{margin:0;font-size:13px}
+.pp-tg-warning{padding:10px;border:1px solid var(--gold);border-radius:8px;color:var(--gold);font-size:11px}
+.pp-tg-step{display:flex;gap:10px;align-items:flex-start}
+.pp-tg-step>span{display:grid;place-items:center;width:29px;height:29px;flex:none;background:var(--surface2);border-radius:8px;color:var(--green);font-size:11px;font-weight:700}
+.pp-tg-step p{font-size:11px;color:var(--muted);margin-top:3px}
+.pp-tg-step b{font-size:12px}
+.pp-tg-disconnect .btn{justify-self:start}
+@media(max-width:920px){.pp-tg-grid{grid-template-columns:1fr}}
+@media(max-width:540px){.pp-tg-health{grid-template-columns:1fr}.pp-tg-hero{flex-wrap:wrap;padding:15px}.pp-tg-title h2{font-size:20px}.pp-tg-state{margin-left:69px}.pp-tg-metric{padding:12px}.pp-settings-tabs a{padding:9px 8px;font-size:12px}}

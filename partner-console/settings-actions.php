@@ -38,6 +38,7 @@ function pp_settings_save_profile(PDO $db,array $user,array $values,bool $confir
 function pp_settings_return(array $get,array $pages): string {
     $page=is_string($get['page']??null)&&isset($pages[$get['page']])?$get['page']:'overview';
     $query=['page'=>$page];
+    if($page==='settings'&&($get['tab']??null)==='telegram')$query['tab']='telegram';
     if($page==='inquiries') {
         $filters=pp_inquiry_filters($get);
         foreach(['q','status','sort','p'] as $key) if(isset($get[$key])) $query[$key]=$filters[$key];
@@ -55,6 +56,7 @@ function pp_settings_return(array $get,array $pages): string {
 }
 function pp_settings_icon(string $key): string {
     $icons=[
+        'telegram'=>'<path d="m3 11 18-7-4 16-6-5-3 3 1-5 9-6-11 5Z"/>',
         'sun'=>'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
         'moon'=>'<path d="M20.9 13.3A9 9 0 0 1 10.7 3.1 9 9 0 1 0 20.9 13.3Z"/>',
         'logout'=>'<path d="M10 4H5v16h5m3-12 4 4-4 4m-5-4h13"/>',
