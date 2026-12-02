@@ -20,20 +20,21 @@ try {
                 pp_query($db,'INSERT INTO schema_migrations (version) VALUES (?)',['13.2.001']);
             }
             pp_inquiry_migrate($db);
+            pp_inquiry_attribution_migrate($db);
         } finally { $db->query("SELECT RELEASE_LOCK('pp_console_migrate')"); }
-        echo "Migrations 13.2.001 and 13.3.001 ready.\n";
+        echo "Migrations 13.2.001, 13.3.001 and 13.3.002 ready.\n";
     } elseif ($command==='check') {
         echo "Database connection: OK\n";
         if (strlen(pp_env('PP_CONSOLE_KEY'))<32) throw new RuntimeException('Console key is missing or too short');
         echo "Console key: configured\n";
         $versions=$db->query('SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN);
-        foreach (['13.2.001','13.3.001'] as $version) {
+        foreach (['13.2.001','13.3.001','13.3.002'] as $version) {
             if (!in_array($version,$versions,true)) throw new RuntimeException('Missing migration '.$version.'; run -Action Migrate');
             echo "Migration $version: OK\n";
         }
         // Check actual columns and tables, not only migration markers.
         foreach ([
-            'SELECT id,public_reference,request_key,payload_hash,name,company,email,phone,brief,stage,timeline,status,browser,device,created_at,updated_at FROM project_inquiries LIMIT 0',
+            'SELECT id,public_reference,request_key,payload_hash,name,company,email,phone,brief,stage,timeline,status,browser,device,created_at,updated_at,source_label,source_host,source_medium FROM project_inquiries LIMIT 0',
             'SELECT inquiry_id,service FROM inquiry_services LIMIT 0',
             'SELECT id,inquiry_id,admin_id,kind,note,created_at FROM inquiry_notes LIMIT 0',
             'SELECT bucket_key,window_started,attempts FROM inquiry_rate_limits LIMIT 0',

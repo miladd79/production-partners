@@ -1,5 +1,5 @@
 """Integration test: use disposable local DB only. Creates two real test inquiries."""
-import json, os, urllib.request, urllib.error, uuid
+import json, os, re, urllib.request, urllib.error, uuid
 from urllib.parse import urlsplit
 base=os.environ.get("PP_TEST_URL","http://127.0.0.1:8001").rstrip("/")
 origin=urlsplit(base).scheme+"://"+urlsplit(base).netloc
@@ -10,8 +10,8 @@ def post(payload, orig=origin):
     try:
         with urllib.request.urlopen(r,timeout=20) as f:return f.status,json.load(f)
     except urllib.error.HTTPError as e:return e.code,json.load(e)
-p={"request_key":uuid.uuid4().hex,"name":"QA inquiry","email":"qa@example.invalid","brief":"Disposable integration test","services":["Print"]}
-code,a=post(p);assert code==201 and a["ok"] and a["reference"].startswith("PP-"),(code,a)
+p={"request_key":uuid.uuid4().hex,"name":"QA inquiry","email":"qa@example.invalid","brief":"Disposable integration test","services":["Print"],"attribution":{"source":"google","medium":"cpc","host":"www.google.ca"}}
+code,a=post(p);assert code==201 and a["ok"] and re.fullmatch(r"PP-[0-9A-HJKMNP-TV-Z]{8}",a["reference"]),(code,a)
 code,b=post(p);assert code==200 and b==a,(code,b)
 assert post(dict(p,brief="different"))[0]==409
 assert post(dict(p,request_key=uuid.uuid4().hex,email="bad"))[0]==422

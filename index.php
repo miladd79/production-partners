@@ -97,7 +97,7 @@ require __DIR__ . '/components/icons.php';
 <link rel="stylesheet" href="assets/css/brand-logo.css">
 <link rel="stylesheet" href="assets/css/testimonials.css">
 <link rel="stylesheet" href="assets/css/faq.css">
-<link rel="stylesheet" href="assets/css/project-handoff.css">
+<link rel="stylesheet" href="assets/css/project-handoff.css?v=13.3.2">
 <link rel="stylesheet" href="assets/css/footer.css">
 <?php if ($debug || $performanceDebug): ?><link rel="stylesheet" href="assets/css/debug.css"><?php endif; ?>
 <link rel="preload" as="image" href="<?= e($hero['url']) ?>"<?= $heroMode === 'video' ? ' media="not all and (max-width: ' . max(1, (int)$heroMediaConfig['video']['mobile_max_width']) . 'px)"' : '' ?>>
@@ -115,7 +115,7 @@ require __DIR__ . '/components/icons.php';
 <script type="module" src="assets/js/partnership.js"></script>
 <script type="module" src="assets/js/testimonials.js"></script>
 <script type="module" src="assets/js/faq.js"></script>
-<script type="module" src="assets/js/project-handoff.js"></script>
+<script type="module" src="assets/js/project-handoff.js?v=13.3.2"></script>
 <script type="module" src="assets/js/footer.js"></script>
 </head>
 <body id="page-top" data-hero-mode="<?= e($heroMode) ?>">

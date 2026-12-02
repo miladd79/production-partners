@@ -42,3 +42,21 @@
 .live-hero .btn{margin-top:12px;text-decoration:none}
 @media(max-width:850px){.crm-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.crm-detail{grid-template-columns:1fr}.crm-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.crm-filters .field:first-child{grid-column:1/-1}.crm-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}.crm-row-person{grid-column:1/-1}.crm-row-services{grid-column:1/-1}.crm-arrow{display:none}}
 @media(prefers-reduced-motion:reduce){.crm-row{transition:none}}
+
+/* Phase 13.3.2 — detail dialog, responsive independent scroll. */
+html:has(#crm-inquiry-dialog[open]){overflow:hidden}
+.crm-dialog:not([open]){display:none}
+.crm-dialog{position:fixed;inset:0;margin:auto;padding:0;width:min(1060px,calc(100% - 28px));max-width:none;max-height:calc(100dvh - 28px);border:1px solid var(--line);border-radius:14px;color:var(--ink);background:var(--bg);box-shadow:0 24px 90px #0006;overflow:auto;overscroll-behavior:contain}
+.crm-dialog::backdrop{background:#081610a6;backdrop-filter:blur(4px)}
+.crm-dialog-shell{min-width:0}
+.crm-dialog-header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;background:var(--surface);border-bottom:1px solid var(--line)}
+.crm-dialog-header h2{font-size:22px;margin-top:4px;outline:none}
+.crm-dialog-close{width:38px;min-width:38px;font-size:22px;line-height:1}
+.crm-dialog-body{padding:18px;min-height:130px}
+.crm-dialog .crm-detail{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+.crm-source{background:var(--surface2);border-radius:8px;padding:12px!important}
+.crm-source b{color:var(--green)}
+.crm-dialog[open]{animation:crm-dialog-enter .24s ease-out both}
+@keyframes crm-dialog-enter{from{opacity:0;transform:translateY(12px) scale(.99)}to{opacity:1;transform:none}}
+@media(max-width:760px){.crm-dialog .crm-detail{grid-template-columns:1fr}.crm-dialog-body{padding:12px}.crm-dialog-header{padding:12px 14px}}
+@media(prefers-reduced-motion:reduce){.crm-dialog[open]{animation:none}}

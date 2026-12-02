@@ -4,7 +4,7 @@ if (!defined('PP_CONSOLE_ENTRY')) { http_response_code(404); exit; }
 require __DIR__.'/core.php';
 require __DIR__.'/inquiries.php';
 header('Cache-Control: no-store'); header('X-Robots-Tag: noindex, nofollow'); header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: no-referrer'); header('X-Frame-Options: DENY');
-header("Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+header("Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
 header('Content-Type: text/html; charset=UTF-8');
 $method=$_SERVER['REQUEST_METHOD']??''; if (!in_array($method,['GET','HEAD','POST'],true)) { header('Allow: GET, HEAD, POST'); http_response_code(405); exit; }
 if (!pp_https() && !pp_local()) { http_response_code(404); exit('Not found'); }
@@ -15,6 +15,8 @@ function pp_field(string $label,string $name,string $type='text',string $value='
 $pages=['overview'=>'Overview','inquiries'=>'Project inquiries','heatmaps'=>'Heatmap explorer','sessions'=>'Visitor sessions','funnel'=>'Conversion funnel','settings'=>'Settings'];
 try {
     pp_session_start(); $db=pp_db(); $user=pp_actor($db);
+    $fragment=($_GET['fragment']??null)==='inquiry';
+    if($fragment && (!$user || (int)$user['must_change_password'])) {http_response_code(401);exit('Sign in again.');}
     if ($method==='POST') {
         if ((int)($_SERVER['CONTENT_LENGTH']??0)>16384) { http_response_code(413); exit('Request too large'); }
         if (!pp_csrf_ok($_POST['csrf']??null)) { http_response_code(403); exit('Invalid request. Reload the page.'); }
@@ -44,7 +46,7 @@ try {
                     if(!pp_inquiry_update($db,$user,$id,$action,pp_post($action==='inquiry_status'?'status':'note'))) { http_response_code(404);exit('Inquiry not found'); }
                     pp_flash($action==='inquiry_status'?'Status updated.':'Internal note saved.');
                 } catch(InvalidArgumentException $e) { pp_flash('Check the status or note and try again.'); }
-                pp_redirect('?page=inquiries&id='.$id);
+                pp_redirect('?page=inquiries&id='.$id.($fragment?'&fragment=inquiry':''));
             case 'inquiry_export':
                 pp_inquiry_export($db,$user,pp_inquiry_filters($_POST));
             case 'theme':
@@ -80,12 +82,13 @@ try {
         $audit=pp_query($db,'SELECT action,outcome,occurred_at FROM admin_audit_logs WHERE admin_id=? OR admin_id IS NULL ORDER BY id DESC LIMIT 50',[$user['id']])->fetchAll();
     }
     $flash=$_SESSION['flash']??''; unset($_SESSION['flash']);
+    if($fragment) {if($page!=='inquiries'||!$inquiry){http_response_code(404);exit('Inquiry not found');} require __DIR__.'/inquiry-view.php'; exit;}
     // Design assets are standalone; no dependency on a demo or synthetic dataset.
 } catch(Throwable $e) { error_log('Partner Console: '.get_class($e)); http_response_code(503); exit('Console temporarily unavailable. Check private server configuration.'); }
 ?>
-<!doctype html><html lang="en-CA" data-theme="<?=pp_e($user['theme']??'dark')?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Partner Console — I as Idea</title><link rel="stylesheet" href="/partner-console/console.css"><link rel="stylesheet" href="/partner-console/inquiry.css"><style>
+<!doctype html><html lang="en-CA" data-theme="<?=pp_e($user['theme']??'dark')?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Partner Console — I as Idea</title><link rel="stylesheet" href="/partner-console/console.css"><link rel="stylesheet" href="/partner-console/inquiry.css?v=13.3.2"><style>
 .live-login{min-height:100dvh;display:grid;place-items:center;padding:24px}.live-login>.card{width:min(100%,440px);padding:30px}.live-login form,.live-form{display:grid;gap:14px}.live-login h1{margin:18px 0 8px}.live-login form{margin-top:24px}.live-brand{font-family:var(--display);font-size:24px;font-weight:650;letter-spacing:-.04em}.live-brand i{font-style:normal;color:var(--red)}.live-nav{text-decoration:none}.live-stack{display:grid;gap:14px}.live-settings{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.live-settings .wide{grid-column:1/-1}.live-settings .card h2{margin-bottom:14px}.live-settings .card p{margin-bottom:10px}.live-flash{margin-bottom:16px}.live-hero{padding:24px}.live-hero h2{font-size:25px;margin:12px 0}.live-hero p{max-width:65ch;color:var(--muted)}.live-phases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.live-phases h3{margin:8px 0}.live-phases p{color:var(--muted)}.live-side{display:flex;flex-direction:column;gap:5px}.live-side .navitem{margin:0}.live-side .navitem[aria-disabled=true]{opacity:.5}.live-shell .sidebar{overflow-y:auto}.live-logout{margin-top:auto}.live-shell .topbar{position:static}.live-shell .live-current{color:var(--green)}.live-settings .statrow form{flex:none}.live-health{display:grid;gap:6px}.live-login .eyebrow{margin-top:12px}.live-shell .brand{padding-bottom:18px}.live-shell .brand small{margin-top:5px}@media(max-width:850px){.live-shell{display:block}.live-shell .sidebar{position:static;width:auto;height:auto;display:flex;padding:12px 16px;gap:8px;transform:none;visibility:visible}.live-shell .brand{padding:0}.live-side{display:flex;flex-direction:row;overflow-x:auto}.live-side .navitem{white-space:nowrap;width:auto;flex:none}.live-shell .live-logout{align-self:flex-end}.live-shell .content{padding:18px 16px}.live-settings,.live-phases{grid-template-columns:1fr}.live-shell .topbar{padding:0 16px;height:52px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body>
+</style><?php if($user && $page==='inquiries' && !(int)$user['must_change_password']): ?><script src="/partner-console/inquiry-dialog.js?v=13.3.2" defer></script><?php endif; ?></head><body>
 <?php if (!$user): ?>
 <main class="login"><section class="login-art"><?php readfile(__DIR__.'/brand.svg'); ?><div><div class="eyebrow">Partner operations / 01</div><h1>Clarity behind <span>every project.</span></h1><p>Manage project inquiries and understand how creative teams experience your website — in one private workspace.</p></div><?php readfile(__DIR__.'/blueprint.svg'); ?><small>FIRST-PARTY OPERATIONS · TORONTO, CANADA</small></section><section class="login-main"><article class="login-form"><div class="eyebrow">Partner Console / Secure access</div><h2>Welcome back.</h2><p class="muted">Sign in to your management workspace.</p><?php if ($flash): ?><div class="notice live-flash" role="status"><?=pp_e($flash)?></div><?php endif; ?><form method="post" action="/partner-console/"><?php pp_fields('login'); pp_field('Username','username','text','','required autocomplete="username" maxlength="48"'); pp_field('Password','password','password','','required autocomplete="current-password" maxlength="72"'); ?><button class="btn primary" type="submit">Sign in to console →</button></form><div class="divider"></div><small>Authorized administrators only · I as Idea</small></article></section></main>
 <?php else: ?>

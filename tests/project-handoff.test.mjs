@@ -19,3 +19,24 @@ test('success dialog opens only after confirmed receipt; native close releases C
   assert.match(css,/pp-ph-receipt-check/);
   assert.match(css,/prefers-reduced-motion:reduce/);
 });
+
+test('short receipt, copy toast and four second motion cycle',()=>{
+  assert.match(markup,/id="pp-ph-copy-reference"/);
+  assert.match(js,/navigator\.clipboard\.writeText\(receiptReference\)/);
+  assert.match(js,/Reference copied\./);
+  assert.match(js,/captureInquirySource/);
+  assert.match(css,/pp-ph-loop-document 4s infinite/);
+  assert.match(css,/pp-ph-loop-check 4s infinite/);
+});
+
+test('inquiry details are fetched on demand with existing auth and CSRF path',()=>{
+  const admin=read('partner-console/live.php'),view=read('partner-console/inquiry-view.php'),dialog=read('partner-console/inquiry-dialog.js');
+  assert.match(admin,/if\(\$fragment && \(!\$user \|\| \(int\)\$user\['must_change_password'\]\)\)/);
+  assert.match(admin,/pp_csrf_ok\(\$_POST\['csrf'\]/);
+  assert.match(view,/data-crm-open/);
+  assert.match(view,/id="crm-inquiry-dialog"/);
+  assert.match(view,/source_label/);
+  assert.match(dialog,/detailURL\.searchParams\.set\('fragment','inquiry'\)/);
+  assert.match(dialog,/new URLSearchParams\(new FormData\(form\)\)/);
+  assert.match(dialog,/await load\(detailURL,\{method:'POST',body:data\}\)/);
+});

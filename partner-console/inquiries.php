@@ -16,6 +16,35 @@ function pp_inquiry_migrate(PDO $db): void {
     ] as $sql) $db->exec($sql);
     pp_query($db,'INSERT INTO schema_migrations (version) VALUES (?)',['13.3.001']);
 }
+function pp_inquiry_attribution_migrate(PDO $db): void {
+    if (pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['13.3.002'])->fetch()) return;
+    $db->exec("ALTER TABLE project_inquiries ADD COLUMN IF NOT EXISTS source_label VARCHAR(64) NULL, ADD COLUMN IF NOT EXISTS source_host VARCHAR(253) NULL, ADD COLUMN IF NOT EXISTS source_medium VARCHAR(32) NULL");
+    pp_query($db,'INSERT INTO schema_migrations(version) VALUES (?)',['13.3.002']);
+}
+function pp_inquiry_attribution(mixed $raw): array {
+    if (!is_array($raw)) return ['label'=>null,'host'=>null,'medium'=>null];
+    $token=static function(string $key) use ($raw): string {
+        $v=$raw[$key]??null;
+        return is_string($v)&&strlen($v)<=64?strtolower(trim($v)):'';
+    };
+    $host=$raw['host']??'';
+    $host=is_string($host)&&strlen($host)<=253?strtolower(rtrim($host,'.')):'';
+    if (!preg_match('/\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\z/',$host)) $host='';
+    $brands=['google'=>'Google','bing'=>'Bing','duckduckgo'=>'DuckDuckGo','yahoo'=>'Yahoo','instagram'=>'Instagram','facebook'=>'Facebook','fb'=>'Facebook','linkedin'=>'LinkedIn','tiktok'=>'TikTok','youtube'=>'YouTube','whatsapp'=>'WhatsApp','telegram'=>'Telegram','chatgpt'=>'ChatGPT','chatgpt.com'=>'ChatGPT','openai'=>'ChatGPT','newsletter'=>'Newsletter','email'=>'Email','direct'=>'Direct / unknown','x'=>'X','twitter'=>'X'];
+    $medium=$token('medium');
+    $medium=in_array($medium,['organic','cpc','ppc','paid','paid_social','social','email','referral','display','affiliate','sms','qr','video'],true)?$medium:null;
+    $source=$token('source');
+    if ($source!=='') return ['label'=>$brands[$source]??'Tagged campaign','host'=>$host?:null,'medium'=>$medium];
+    $domains=['google.com'=>'Google','google.ca'=>'Google','google.co.uk'=>'Google','bing.com'=>'Bing','duckduckgo.com'=>'DuckDuckGo','yahoo.com'=>'Yahoo','instagram.com'=>'Instagram','facebook.com'=>'Facebook','fb.com'=>'Facebook','linkedin.com'=>'LinkedIn','tiktok.com'=>'TikTok','youtube.com'=>'YouTube','youtu.be'=>'YouTube','whatsapp.com'=>'WhatsApp','t.me'=>'Telegram','telegram.org'=>'Telegram','chatgpt.com'=>'ChatGPT','x.com'=>'X','twitter.com'=>'X','t.co'=>'X'];
+    foreach($domains as $domain=>$label) if($host===$domain||str_ends_with($host,'.'.$domain)) return ['label'=>$label,'host'=>$host,'medium'=>$medium];
+    return ['label'=>$host!==''?'Referral':'Direct / unknown','host'=>$host?:null,'medium'=>$medium];
+}
+function pp_inquiry_reference(): string {
+    $alphabet='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+    $code='PP-';
+    for($i=0;$i<8;$i++) $code.=$alphabet[random_int(0,31)];
+    return $code;
+}
 function pp_inquiry_text(mixed $value,int $max,bool $required=false,bool $multiline=false): string {
     if (!is_string($value) || strlen($value)>$max*4 || !preg_match('//u',$value)) throw new InvalidArgumentException('Invalid text field.');
     $value=trim($value);
@@ -36,7 +65,7 @@ function pp_inquiry_payload(array $input): array {
     foreach ($services as $service) if (!in_array($service,PP_INQUIRY_SERVICES,true)) throw new InvalidArgumentException('Invalid service.');
     $services=array_values(array_unique($services)); sort($services,SORT_STRING);
     if (count($services)>1 && in_array('Not sure yet',$services,true)) throw new InvalidArgumentException('Check the selected services.');
-    $out['services']=$services; return $out;
+    $out['services']=$services; $out['attribution']=pp_inquiry_attribution($input['attribution']??null); return $out;
 }
 function pp_inquiry_device(string $ua): string {
     if (preg_match('/iPad|Tablet|Android(?!.*Mobile)/i',$ua)) return 'Tablet';
@@ -54,11 +83,12 @@ function pp_inquiry_existing(PDO $db,string $key,string $hash): ?string {
     return $row['public_reference'];
 }
 function pp_inquiry_create(PDO $db,array $data,string $ip,string $ua): array {
-    $key=$data['request_key']; unset($data['request_key']);
+    $key=$data['request_key']; $attribution=$data['attribution']??pp_inquiry_attribution(null); unset($data['request_key'],$data['attribution']);
     $secret=pp_env('PP_CONSOLE_KEY'); if(strlen($secret)<32) throw new RuntimeException('Missing private key');
     $hash=hash_hmac('sha256',json_encode($data,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),$secret);
     $bucket=hash_hmac('sha256','inquiry:'.$ip,$secret);
     $existing=pp_inquiry_existing($db,$key,$hash); if ($existing!==null) return ['reference'=>$existing,'created'=>false];
+    for($attempt=0;$attempt<5;$attempt++) {
     $db->beginTransaction();
     try {
         pp_query($db,'INSERT IGNORE INTO inquiry_rate_limits(bucket_key,window_started,attempts) VALUES (?,UTC_TIMESTAMP(),0)',[$bucket]);
@@ -67,8 +97,8 @@ function pp_inquiry_create(PDO $db,array $data,string $ip,string $ua): array {
         $existing=pp_inquiry_existing($db,$key,$hash);
         if ($existing!==null) { $db->commit(); return ['reference'=>$existing,'created'=>false]; }
         if ((int)$limit['attempts']>=10) { $db->rollBack(); throw new OverflowException('Too many requests. Try again later.'); }
-        $reference='PP-'.strtoupper(bin2hex(random_bytes(10)));
-        pp_query($db,'INSERT INTO project_inquiries (public_reference,request_key,payload_hash,name,company,email,phone,brief,stage,timeline,browser,device) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',[$reference,$key,$hash,$data['name'],$data['company'],$data['email'],$data['phone'],$data['brief'],$data['stage'],$data['timeline'],pp_inquiry_browser($ua),pp_inquiry_device($ua)]);
+        $reference=pp_inquiry_reference();
+        pp_query($db,'INSERT INTO project_inquiries (public_reference,request_key,payload_hash,name,company,email,phone,brief,stage,timeline,browser,device,source_label,source_host,source_medium) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[$reference,$key,$hash,$data['name'],$data['company'],$data['email'],$data['phone'],$data['brief'],$data['stage'],$data['timeline'],pp_inquiry_browser($ua),pp_inquiry_device($ua),$attribution['label'],$attribution['host'],$attribution['medium']]);
         $id=$db->lastInsertId(); foreach($data['services'] as $service) pp_query($db,'INSERT INTO inquiry_services(inquiry_id,service) VALUES (?,?)',[$id,$service]);
         pp_query($db,'UPDATE inquiry_rate_limits SET attempts=attempts+1 WHERE bucket_key=?',[$bucket]);
         $db->commit(); return ['reference'=>$reference,'created'=>true];
@@ -76,9 +106,12 @@ function pp_inquiry_create(PDO $db,array $data,string $ip,string $ua): array {
         if ($db->inTransaction()) $db->rollBack();
         if ($e instanceof PDOException && ($e->errorInfo[1]??null)===1062) {
             $existing=pp_inquiry_existing($db,$key,$hash); if ($existing!==null) return ['reference'=>$existing,'created'=>false];
+            if ($attempt<4) continue; // unique reference collision: retry with fresh random code
         }
         throw $e;
     }
+    }
+    throw new RuntimeException('Reference allocation failed');
 }
 function pp_inquiry_id(mixed $v): ?string {
     return is_string($v)&&preg_match('/\A[1-9][0-9]{0,18}\z/',$v)?$v:null;
@@ -145,7 +178,7 @@ function pp_inquiry_export(PDO $db,array $user,array $f): never {
     pp_audit($db,(int)$user['id'],'inquiry_csv_exported');
     header('Content-Type: text/csv; charset=UTF-8');header('Content-Disposition: attachment; filename="project-inquiries.csv"');
     $out=fopen('php://output','wb');fwrite($out,"\xEF\xBB\xBF");
-    fputcsv($out,['Reference','Status','Name','Company','Email','Phone','Services','Stage','Timeline','Brief','Browser','Device','Received UTC'],',','"','');
-    foreach($rows as $r) fputcsv($out,array_map('pp_inquiry_csv_cell',[$r['public_reference'],$r['status'],$r['name'],$r['company'],$r['email'],$r['phone'],$r['services'],$r['stage'],$r['timeline'],$r['brief'],$r['browser'],$r['device'],$r['created_at']]),',','"','');
+    fputcsv($out,['Reference','Status','Name','Company','Email','Phone','Services','Stage','Timeline','Brief','Browser','Device','Received UTC','Source','Referrer host','Source medium'],',','"','');
+    foreach($rows as $r) fputcsv($out,array_map('pp_inquiry_csv_cell',[$r['public_reference'],$r['status'],$r['name'],$r['company'],$r['email'],$r['phone'],$r['services'],$r['stage'],$r['timeline'],$r['brief'],$r['browser'],$r['device'],$r['created_at'],$r['source_label']??'Not recorded',$r['source_host']??'',$r['source_medium']??'']),',','"','');
     fclose($out);exit;
 }

@@ -488,7 +488,7 @@ html:has(#pp-ph-success-dialog[open]){overflow:hidden}
 #project-handoff .pp-ph-success-kicker{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-right:42px;color:var(--form-muted);font-size:10px;font-weight:750;letter-spacing:.11em}
 #project-handoff .pp-ph-success-kicker span{width:6px;height:6px;border-radius:50%;background:var(--form-accent)}
 #project-handoff .pp-ph-success-kicker i{width:16px;height:1px;background:var(--form-border)}
-#project-handoff .pp-ph-success-art{position:relative;display:grid;place-items:center;overflow:hidden;min-height:110px;border:1px solid var(--form-border);border-radius:10px;background:linear-gradient(90deg,transparent 23px,var(--form-border) 24px,transparent 25px),linear-gradient(transparent 23px,var(--form-border) 24px,transparent 25px),var(--form-selected);background-size:25px 25px;color:var(--form-muted)}
+#project-handoff .pp-ph-success-art{position:relative;display:grid;place-items:center;overflow:hidden;min-height:110px;border:1px solid var(--form-border);border-radius:10px;background:linear-gradient(90deg,transparent 24px,color-mix(in srgb,var(--form-border) 24%,transparent) 24px),linear-gradient(transparent 24px,color-mix(in srgb,var(--form-border) 24%,transparent) 24px),var(--form-selected);background-size:25px 25px;color:var(--form-muted)}
 #project-handoff .pp-ph-success-art svg{width:min(100%,340px);height:clamp(110px,23dvh,185px)}
 #project-handoff .pp-ph-success-copy{text-align:center}
 #project-handoff .pp-ph-success-label{font-size:10px;color:var(--form-accent);font-weight:750;letter-spacing:.15em;margin:0 0 5px}
@@ -503,14 +503,14 @@ html:has(#pp-ph-success-dialog[open]){overflow:hidden}
 #project-handoff .pp-ph-success-footer span{color:var(--form-accent)}
 #project-handoff .pp-ph-success-dialog[open]{animation:pp-ph-receipt-in .36s cubic-bezier(.22,1,.36,1) both}
 #project-handoff .pp-ph-success-dialog[open]::backdrop{animation:pp-ph-receipt-fade .25s ease-out both}
-#project-handoff .pp-ph-success-dialog[open] .pp-ph-success-base{animation:pp-ph-receipt-fade .48s .08s both}
-#project-handoff .pp-ph-success-dialog[open] .pp-ph-success-layer-one{animation:pp-ph-receipt-assemble .48s .14s both}
-#project-handoff .pp-ph-success-dialog[open] .pp-ph-success-layer-two{animation:pp-ph-receipt-assemble .52s .25s both}
-#project-handoff .pp-ph-success-dialog[open] .pp-ph-success-document{animation:pp-ph-receipt-assemble .56s .38s both}
-#project-handoff .pp-ph-success-dialog[open] .pp-ph-success-guides{animation:pp-ph-receipt-fade .4s .55s both}
+#project-handoff .pp-ph-success-dialog[open] .pp-ph-success-base{animation:pp-ph-loop-base 4s infinite both}
+#project-handoff .pp-ph-success-dialog[open] .pp-ph-success-layer-one{animation:pp-ph-loop-layer-one 4s infinite both}
+#project-handoff .pp-ph-success-dialog[open] .pp-ph-success-layer-two{animation:pp-ph-loop-layer-two 4s infinite both}
+#project-handoff .pp-ph-success-dialog[open] .pp-ph-success-document{animation:pp-ph-loop-document 4s infinite both}
+#project-handoff .pp-ph-success-dialog[open] .pp-ph-success-guides{animation:pp-ph-loop-guides 4s infinite both}
 #project-handoff .pp-ph-success-seal{transform-box:fill-box;transform-origin:center}
-#project-handoff .pp-ph-success-dialog[open] .pp-ph-success-seal{animation:pp-ph-receipt-stamp .4s .77s both}
-#project-handoff .pp-ph-success-dialog[open] .pp-ph-success-check{stroke-dasharray:1;animation:pp-ph-receipt-check .42s .92s both}
+#project-handoff .pp-ph-success-dialog[open] .pp-ph-success-seal{animation:pp-ph-loop-seal 4s infinite both}
+#project-handoff .pp-ph-success-dialog[open] .pp-ph-success-check{stroke-dasharray:1;animation:pp-ph-loop-check 4s infinite both}
 @keyframes pp-ph-receipt-in{from{opacity:0;transform:translateY(16px) scale(.975)}to{opacity:1;transform:none}}
 @keyframes pp-ph-receipt-fade{from{opacity:0}to{opacity:1}}
 @keyframes pp-ph-receipt-assemble{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:translateY(0)}}
@@ -519,3 +519,19 @@ html:has(#pp-ph-success-dialog[open]){overflow:hidden}
 @media(max-height:650px){#project-handoff .pp-ph-success-inner{padding:18px;gap:9px}#project-handoff .pp-ph-success-art svg{height:110px}}
 @media(prefers-reduced-motion:reduce){#project-handoff .pp-ph-success-dialog,#project-handoff .pp-ph-success-dialog *,#project-handoff .pp-ph-success-dialog::backdrop{animation:none!important;transition:none!important}}
 :root[data-motion=off] #project-handoff .pp-ph-success-dialog,:root[data-motion=off] #project-handoff .pp-ph-success-dialog *,:root[data-motion=off] #project-handoff .pp-ph-success-dialog::backdrop{animation:none!important;transition:none!important}
+
+/* Phase 13.3.2: receipt copy, quieter grid and synchronized four-second cycle. */
+#project-handoff .pp-ph-success-ref{width:100%;position:relative;padding-right:48px;padding-left:48px;color:var(--form-ink);user-select:text}
+#project-handoff .pp-ph-success-ref:hover{border-color:var(--form-accent);background:var(--form-selected)}
+#project-handoff .pp-ph-success-ref svg{position:absolute;right:15px;top:50%;transform:translateY(-50%);width:20px;height:20px;color:var(--form-muted)}
+#project-handoff .pp-ph-success-ref strong{font-size:clamp(17px,4.5vw,23px);letter-spacing:.08em}
+#project-handoff .pp-ph-copy-toast{position:fixed;left:50%;bottom:18px;z-index:3;transform:translate(-50%,8px);opacity:0;pointer-events:none;background:var(--form-ink);color:var(--form-bg);border-radius:7px;padding:10px 16px;max-width:calc(100% - 30px);font-size:12px;font-weight:700;text-align:center;transition:opacity .18s,transform .18s}
+#project-handoff .pp-ph-copy-toast[data-visible]{opacity:1;transform:translate(-50%,0)}
+#project-handoff .pp-ph-copy-fallback{position:fixed;left:0;top:0;width:1px;height:1px;opacity:0}
+@keyframes pp-ph-loop-base{0%,2%{opacity:0}14%,88%{opacity:1}100%{opacity:0}}
+@keyframes pp-ph-loop-layer-one{0%,4%{opacity:0;transform:translateY(-18px)}16%,88%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes pp-ph-loop-layer-two{0%,7%{opacity:0;transform:translateY(-18px)}20%,88%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes pp-ph-loop-document{0%,10%{opacity:0;transform:translateY(-18px)}24%,88%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes pp-ph-loop-guides{0%,14%{opacity:0}24%,88%{opacity:1}100%{opacity:0}}
+@keyframes pp-ph-loop-seal{0%,19%{opacity:0;transform:scale(1.35)}30%,88%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
+@keyframes pp-ph-loop-check{0%,23%{stroke-dashoffset:1}34%,100%{stroke-dashoffset:0}}

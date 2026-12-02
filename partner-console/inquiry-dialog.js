@@ -1,0 +1,69 @@
+// Native top layer; only authenticated, on-demand detail fragments are loaded.
+(()=>{
+  const dialog=document.querySelector('#crm-inquiry-dialog');if(!dialog?.showModal)return;
+  const body=dialog.querySelector('[data-crm-body]'),title=dialog.querySelector('#crm-dialog-title');
+  let opener=null,detailURL=null,controller=null,busy=false,dirty=false,refreshing=false,outside=false;
+  const error=message=>{const p=document.createElement('p');p.className='notice';p.setAttribute('role','alert');p.textContent=message;return p;};
+  async function load(url,options={},signal){
+    const timeout=new AbortController(),abort=()=>timeout.abort();
+    signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
+    const timer=setTimeout(abort,15000);
+    try{
+    const r=await fetch(url,{credentials:'same-origin',cache:'no-store',...options,signal:timeout.signal});
+    if(r.status===401||r.status===403)throw Error('Session expired or request rejected. Reload the console.');
+    if(!r.ok)throw Error('Unable to load inquiry. Please retry.');
+    const d=new DOMParser().parseFromString(await r.text(),'text/html');
+    const record=d.querySelector('#crm-detail-content');
+    if(!record)throw Error('Sign in again or reload the console.');
+    return document.importNode(record,true);
+    }catch(e){if(e.name==='AbortError'&&!signal?.aborted)throw Error('Request timed out.');throw e;}
+    finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
+  }
+  async function open(link){
+    if(dialog.open||refreshing)return;
+    opener=link;detailURL=new URL(link.href,location.href);detailURL.searchParams.set('fragment','inquiry');
+    body.textContent='Loading inquiry…';dialog.showModal();title.focus({preventScroll:true});
+    controller=new AbortController();const current=controller;
+    try{const detail=await load(detailURL,{},current.signal);if(dialog.open&&controller===current)body.replaceChildren(detail);}
+    catch(e){if(dialog.open&&controller===current&&e.name!=='AbortError')body.replaceChildren(error(e.message));}
+  }
+  async function refresh(){
+    const r=await fetch(location.href,{credentials:'same-origin',cache:'no-store',signal:AbortSignal.timeout(15000)});
+    if(!r.ok)throw Error();
+    const d=new DOMParser().parseFromString(await r.text(),'text/html');
+    if(!d.querySelector('.crm-inbox')||!d.querySelector('.crm-metrics'))throw Error();
+    for(const selector of ['.crm-inbox','.crm-metrics','.live-side']){
+      const old=document.querySelector(selector),next=d.querySelector(selector);
+      if(old&&next)old.replaceWith(document.importNode(next,true));
+    }
+  }
+  function close(){if(!busy&&dialog.open)dialog.close();}
+  document.addEventListener('click',e=>{
+    const link=e.target.closest?.('[data-crm-open]');
+    if(!link||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+    e.preventDefault();void open(link);
+  });
+  dialog.querySelector('[data-crm-close]').addEventListener('click',close);
+  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
+  dialog.addEventListener('pointerdown',e=>{outside=e.target===dialog;});
+  dialog.addEventListener('click',e=>{if(outside&&e.target===dialog)close();outside=false;});
+  dialog.addEventListener('close',async()=>{
+    controller?.abort();controller=null;outside=false;
+    const href=opener?.getAttribute('href');
+    if(dirty){dirty=false;refreshing=true;try{await refresh();}catch{document.querySelector('.crm-inbox')?.prepend(error('Changes may be saved. Reload the inbox for current data.'));}finally{refreshing=false;}}
+    const next=[...document.querySelectorAll('[data-crm-open]')].find(a=>a.getAttribute('href')===href);
+    (next||document.querySelector('.crm-filters input[name=q]'))?.focus({preventScroll:true});
+    body.replaceChildren();opener=null;detailURL=null;
+  });
+  dialog.addEventListener('submit',async e=>{
+    if(!(e.target instanceof HTMLFormElement))return;
+    e.preventDefault();if(busy||!detailURL)return;
+    const form=e.target;
+    const data=new URLSearchParams(new FormData(form));
+    busy=true;dialog.setAttribute('aria-busy','true');dirty=true;
+    const buttons=[...dialog.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);
+    try{body.replaceChildren(await load(detailURL,{method:'POST',body:data}));}
+    catch(e){form.prepend(error(e.message+' Your input is retained; check the record before retrying.'));}
+    finally{busy=false;dialog.removeAttribute('aria-busy');buttons.forEach(b=>b.disabled=false);}
+  });
+})();

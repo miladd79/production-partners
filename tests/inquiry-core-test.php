@@ -24,4 +24,12 @@ $f=pp_inquiry_filters(['status'=>'new','q'=>'a%b_c!','p'=>'0','sort'=>'oldest'])
 [$where,$params]=pp_inquiry_where($f);
 check($f['p']===1&&$params[1]==='%a!%b!_c!!%','filters and LIKE escaping');
 check(pp_e('<script>')==='&lt;script&gt;','output escaping');
+for($i=0;$i<100;$i++) if(!preg_match('/\APP-[0-9A-HJKMNP-TV-Z]{8}\z/',pp_inquiry_reference())) throw new RuntimeException('Invalid reference');
+check(true,'short reference format');
+check(pp_inquiry_attribution(['source'=>'google','medium'=>'cpc','host'=>'www.google.ca'])===['label'=>'Google','host'=>'www.google.ca','medium'=>'cpc'],'tagged Google source');
+check(pp_inquiry_attribution(['host'=>'l.instagram.com'])['label']==='Instagram','social referrer');
+check(pp_inquiry_attribution(['host'=>'google.com.evil.example'])['label']==='Referral','domain boundary');
+check(pp_inquiry_attribution(['host'=>'https://example.com/private?email=x'])['host']===null,'reject full referrer URL');
+check(pp_inquiry_attribution([])['label']==='Direct / unknown','unknown source');
+check(pp_inquiry_attribution(null)['label']===null,'legacy source not recorded');
 echo "$n checks passed.\n";

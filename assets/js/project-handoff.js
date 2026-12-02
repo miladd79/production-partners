@@ -42,8 +42,31 @@ function startEntrance(){
 function setStep(step,focus=true){current=step;root.dataset.stepCurrent=String(step);qa('[data-step]').forEach(el=>el.hidden=Number(el.dataset.step)!==step);qa('[data-track]').forEach(el=>{const active=Number(el.dataset.track)<=Math.min(step,2);el.dataset.active=String(active);if(Number(el.dataset.track)===Math.min(step,2))el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');});inquiry.removeAttribute('data-enter');void inquiry.offsetWidth;if(focus&&entered&&motion())inquiry.setAttribute('data-enter','');if(step===2)renderChips();updateArt(step===1);if(focus){const title=q(`[data-step="${step}"] .pp-ph-step-title`);title.focus({preventScroll:true});const rect=title.getBoundingClientRect();if(rect.bottom>innerHeight||rect.top<0)title.scrollIntoView({block:'nearest',behavior:'instant'});}}function renderServices(){qa('[data-service]').forEach(el=>el.setAttribute('aria-pressed',String(chosen.has(el.dataset.service))));const f=q('#pp-ph-selection-feedback');f.toggleAttribute('data-selected',!!chosen.size);const latest=activeService();f.textContent=chosen.has('Not sure yet')?'Not sure yet · Explore the full process.':chosen.size?`${chosen.size} service${chosen.size>1?'s':''} selected · ${latest} highlighted in illustration.`:'No services selected · You can still continue.';updateArt();}function renderChips(){const box=q('#pp-ph-chips');box.replaceChildren();for(const item of chosen){const chip=document.createElement('span');chip.className='pp-ph-chip';chip.textContent=item;box.append(chip);}box.hidden=!chosen.size;}function validate(){let first=null;for(const id of ['brief','name','email']){const el=q('#pp-ph-'+id);const ok=!!el.value.trim()&&el.checkValidity();el.setAttribute('aria-invalid',String(!ok));q('#pp-ph-'+id+'-error').hidden=ok;if(!ok&&!first)first=el;}if(first){first.focus();return false;}return true;}function summary(){const entries=[['Services',[...chosen].join(', ')],['Project stage',form.elements.stage.value],['Project brief',form.elements.brief.value.trim()],['Name',form.elements.name.value.trim()],['Company',form.elements.company.value.trim()],['Email',form.elements.email.value.trim()],['Phone',form.elements.phone.value.trim()],['Timeline',form.elements.timeline.value]];const box=q('#pp-ph-summary');box.replaceChildren();for(const [label,value] of entries){const row=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value||'Not specified';row.append(dt,dd);box.append(row);}
   q('#pp-ph-send-status').textContent='Nothing has been sent yet.';
 }
+function captureInquirySource(){
+  const params=new URLSearchParams(location.search);
+  let host='';
+  try{const url=new URL(document.referrer);if(/^https?:$/.test(url.protocol)&&url.origin!==location.origin)host=url.hostname;}catch{}
+  return {source:(params.get('utm_source')||'').slice(0,64),medium:(params.get('utm_medium')||'').slice(0,64),host:host.slice(0,253)};
+}
+const inquirySource=captureInquirySource();
+let copyTimer=0,copyEpoch=0;
+function clearCopyToast(){copyEpoch++;clearTimeout(copyTimer);const toast=q('#pp-ph-copy-toast');toast.textContent='';toast.removeAttribute('data-visible');}
+async function copyReference(){
+  if(!receiptReference||!receiptDialog?.open)return;
+  const epoch=++copyEpoch;
+  let copied=false;
+  try{await navigator.clipboard.writeText(receiptReference);copied=true;}catch{
+    if(epoch!==copyEpoch||!receiptDialog.open)return;
+    const field=document.createElement('textarea');field.value=receiptReference;field.readOnly=true;field.className='pp-ph-copy-fallback';receiptDialog.append(field);
+    try{field.select();copied=document.execCommand('copy');}catch{}finally{field.remove();}
+    if(receiptDialog.open)q('#pp-ph-copy-reference').focus({preventScroll:true});
+  }
+  if(epoch!==copyEpoch||!receiptDialog.open)return;
+  const toast=q('#pp-ph-copy-toast');clearTimeout(copyTimer);toast.textContent=copied?'Reference copied.':'Could not copy. Select the reference to copy manually.';toast.setAttribute('data-visible','');
+  copyTimer=setTimeout(()=>{toast.removeAttribute('data-visible');toast.textContent='';},2600);
+}
 function payload(){
-  const data={services:[...chosen].sort()};
+  const data={services:[...chosen].sort(),attribution:inquirySource};
   for(const key of ['stage','brief','name','company','email','phone','timeline'])data[key]=form.elements.namedItem(key).value.trim();
   return data;
 }
@@ -59,12 +82,13 @@ function closeReceipt(){if(receiptDialog?.open)receiptDialog.close();}
 if(receiptDialog?.showModal){
   receiptButton.hidden=false;
   receiptButton.addEventListener('click',openReceipt);
+  q('#pp-ph-copy-reference').addEventListener('click',copyReference);
   q('#pp-ph-success-close').addEventListener('click',closeReceipt);
   q('#pp-ph-success-done').addEventListener('click',closeReceipt);
   receiptDialog.addEventListener('pointerdown',e=>{outsideDown=e.target===receiptDialog;});
   receiptDialog.addEventListener('click',e=>{if(outsideDown&&e.target===receiptDialog)closeReceipt();outsideDown=false;});
   receiptDialog.addEventListener('cancel',e=>{e.preventDefault();closeReceipt();});
-  receiptDialog.addEventListener('close',()=>{outsideDown=false;if(current===4)receiptButton.focus({preventScroll:true});});
+  receiptDialog.addEventListener('close',()=>{clearCopyToast();outsideDown=false;if(current===4)receiptButton.focus({preventScroll:true});});
 }
 async function sendInquiry(){
   if(sending||received||current!==3)return;
@@ -82,7 +106,7 @@ async function sendInquiry(){
     const response=await fetch(form.getAttribute('action'),{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({...data,request_key:requestKey}),signal:controller.signal});
     let result;
     try{result=await response.json();}catch{status.textContent='Unable to confirm receipt (HTTP '+response.status+'). Please retry with the same details.';return;}
-    if(!response.ok||result?.ok!==true||!/^PP-[A-F0-9]{20}$/.test(result?.reference||'')){
+    if(!response.ok||result?.ok!==true||!/^PP-(?:[0-9A-HJKMNP-TV-Z]{8}|[A-F0-9]{20})$/.test(result?.reference||'')){
       status.textContent=(typeof result?.error==='string'?result.error:'Unable to confirm receipt. Please retry.')+(/^[a-f0-9]{12}$/.test(result?.error_id||'')?' · Error ID: '+result.error_id:'');
       return;
     }
