@@ -1,10 +1,11 @@
 <?php
 if(!defined('PP_CONSOLE_ENTRY')||empty($user)){http_response_code(404);exit;}
 ?>
-<div class="pageintro"><div><div class="eyebrow">Management workspace</div><h1><?=pp_e($pages[$page])?></h1><p><?=$page==='settings'?'Manage your profile, security and workspace health.':'Real administrator account · No synthetic analytics'?></p></div></div><?php if ($flash): ?><div class="notice live-flash" role="status"><?=pp_e($flash)?></div><?php endif; ?>
+<div class="pageintro"><div><div class="eyebrow">Management workspace</div><h1><?=pp_e($pages[$page])?></h1><?php if($page==='settings'): ?><p>Manage your profile, security and workspace health.</p><?php endif; ?></div></div><?php if ($flash): ?><div class="notice live-flash" role="status"><?=pp_e($flash)?></div><?php endif; ?>
 <?php if ($page==='settings'): require __DIR__.'/settings-view.php'; ?>
 <?php elseif($page==='inquiries'): require __DIR__.'/inquiry-view.php'; ?>
 <?php elseif($page==='chat'): require __DIR__.'/chat-view.php'; ?>
+<?php elseif($page==='chat-contacts'): require __DIR__.'/chat-contacts-view.php'; ?>
 <?php elseif($page==='sessions'): require __DIR__.'/analytics-view.php'; ?>
 <?php elseif($page==='heatmaps'): require __DIR__.'/heatmap-view.php'; ?>
 <?php elseif($page==='funnel'): require __DIR__.'/funnel-view.php'; ?>

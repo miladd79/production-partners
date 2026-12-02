@@ -26,8 +26,44 @@ function pp_chat_migrate(PDO $db): void {
     ) ENGINE=InnoDB");
     pp_query($db,"INSERT IGNORE INTO schema_migrations(version) VALUES (?)",['14.1.001']);
 }
+function pp_chat_retention_migrate(PDO $db): void {
+    if(pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['14.1.002'])->fetchColumn())return;
+    $db->exec("CREATE TABLE IF NOT EXISTS chat_contacts (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, source_reference CHAR(24) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE,
+        name VARCHAR(120) NOT NULL, email VARCHAR(254) NOT NULL, phone VARCHAR(40) NOT NULL,
+        marketing_email_at DATETIME NULL, marketing_revoked_at DATETIME NULL, marketing_notice VARCHAR(32) NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX(created_at,id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $db->exec("ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS read_at DATETIME NULL");
+    $db->exec("ALTER TABLE chat_conversations ADD INDEX IF NOT EXISTS chat_expiry (updated_at)");
+    // Old support-only contacts never acquire marketing permission during migration.
+    $db->exec("INSERT IGNORE INTO chat_contacts(source_reference,name,email,phone,created_at) SELECT public_id,name,email,phone,created_at FROM chat_conversations");
+    $db->exec("UPDATE chat_conversations SET unread_admin=(SELECT COUNT(*) FROM chat_messages WHERE conversation_id=chat_conversations.id AND sender='visitor' AND read_at IS NULL)");
+    $db->exec("UPDATE chat_conversations SET status='active',waiting_since=NULL WHERE status='resolved'");
+    pp_query($db,'INSERT IGNORE INTO schema_migrations(version) VALUES (?)',['14.1.002']);
+}
 function pp_chat_ready(PDO $db): bool {
-    return (bool)pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['14.1.001'])->fetchColumn();
+    return (bool)pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['14.1.002'])->fetchColumn();
+}
+function pp_chat_prune(PDO $db,int $limit=100): int {
+    // Preserve the separate contact record. Never delete a conversation whose contact copy is missing.
+    $limit=max(1,min(1000,$limit));
+    return $db->exec("DELETE FROM chat_conversations WHERE updated_at<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY)
+        AND EXISTS (SELECT 1 FROM chat_contacts WHERE source_reference=chat_conversations.public_id) ORDER BY updated_at LIMIT ".$limit);
+}
+function pp_chat_mark_read(PDO $db,int $id,string $reader,mixed $ids): void {
+    if(!in_array($reader,['visitor','admin'],true)||!is_array($ids)||!array_is_list($ids)||count($ids)>100||!$ids)throw new InvalidArgumentException('Invalid read receipt.');
+    foreach($ids as $v)if(!is_string($v)||!preg_match('/\A[1-9][0-9]{0,19}\z/',$v))throw new InvalidArgumentException('Invalid message reference.');
+    $ids=array_values(array_unique($ids));$sender=$reader==='admin'?'visitor':'admin';
+    $db->beginTransaction();
+    try{
+        $c=pp_query($db,"SELECT id FROM chat_conversations WHERE id=? AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY) FOR UPDATE",[$id])->fetch();
+        if(!$c)throw new DomainException('Conversation expired.');
+        $marks=implode(',',array_fill(0,count($ids),'?'));
+        pp_query($db,"UPDATE chat_messages SET read_at=UTC_TIMESTAMP() WHERE conversation_id=? AND sender=? AND read_at IS NULL AND id IN ($marks)",array_merge([$id,$sender],$ids));
+        if($reader==='admin')pp_query($db,"UPDATE chat_conversations SET unread_admin=(SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND sender='visitor' AND read_at IS NULL) WHERE id=?",[$id,$id]);
+        $db->commit();
+    }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 }
 function pp_chat_enabled(): bool {
     $forwarded=isset($_SERVER['HTTP_FORWARDED'])||isset($_SERVER['HTTP_X_FORWARDED_FOR'])||isset($_SERVER['HTTP_X_FORWARDED_HOST'])||isset($_SERVER['HTTP_X_FORWARDED_PROTO']);
@@ -72,32 +108,37 @@ function pp_chat_rate(PDO $db,string $kind,string $key,int $max): void {
 }
 function pp_chat_by_token(PDO $db,string $token): ?array {
     if(!pp_chat_token($token))return null;
-    return pp_query($db,'SELECT * FROM chat_conversations WHERE token_hash=? AND created_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 DAY)',[hash('sha256',$token)])->fetch()?:null;
+    return pp_query($db,'SELECT * FROM chat_conversations WHERE token_hash=? AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY)',[hash('sha256',$token)])->fetch()?:null;
 }
 function pp_chat_start(PDO $db,string $token,array $in): array {
     $existing=pp_chat_by_token($db,$token);if($existing)return $existing;
     [$name,$email,$phone]=pp_chat_contact($in);
-    pp_query($db,'INSERT IGNORE INTO chat_conversations(public_id,token_hash,name,email,phone) VALUES (?,?,?,?,?)',[bin2hex(random_bytes(12)),hash('sha256',$token),$name,$email,$phone]);
-    return pp_chat_by_token($db,$token)??throw new DomainException('Conversation expired. Start again.');
+    $db->beginTransaction();
+    try{
+        pp_query($db,'INSERT IGNORE INTO chat_conversations(public_id,token_hash,name,email,phone) VALUES (?,?,?,?,?)',[bin2hex(random_bytes(12)),hash('sha256',$token),$name,$email,$phone]);
+        $c=pp_chat_by_token($db,$token)??throw new DomainException('Conversation expired. Start again.');
+        $marketing=($in['marketing_email']??false)===true;
+        pp_query($db,"INSERT IGNORE INTO chat_contacts(source_reference,name,email,phone,marketing_email_at,marketing_notice) VALUES (?,?,?,?,IF(?,UTC_TIMESTAMP(),NULL),?)",[$c['public_id'],$c['name'],$c['email'],$c['phone'],$marketing?1:0,$marketing?'chat-email-v1':null]);
+        $db->commit();return $c;
+    }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 }
 function pp_chat_messages(PDO $db,int $id,int $after=0): array {
-    $rows=pp_query($db,'SELECT id,sender,body,created_at FROM chat_messages WHERE conversation_id=? AND id>? ORDER BY id LIMIT 500',[$id,max(0,$after)])->fetchAll();
-    return array_map(static fn($r)=>['id'=>(string)$r['id'],'sender'=>$r['sender'],'body'=>$r['body'],'at'=>str_replace(' ','T',$r['created_at']).'Z'],$rows);
+    $rows=pp_query($db,'SELECT id,sender,body,created_at,read_at FROM chat_messages WHERE conversation_id=? AND id>? ORDER BY id LIMIT 500',[$id,max(0,$after)])->fetchAll();
+    return array_map(static fn($r)=>['id'=>(string)$r['id'],'sender'=>$r['sender'],'body'=>$r['body'],'at'=>str_replace(' ','T',$r['created_at']).'Z','read'=>$r['read_at']!==null],$rows);
 }
 function pp_chat_append(PDO $db,int $id,string $sender,string $body,string $request,?int $admin=null): void {
     if(!in_array($sender,['visitor','admin'],true))throw new InvalidArgumentException('Invalid sender.');
     $body=pp_chat_text($body,6000);$request=pp_chat_request_id($request);
     $db->beginTransaction();
     try{
-        $c=pp_query($db,'SELECT status FROM chat_conversations WHERE id=? FOR UPDATE',[$id])->fetch();
+        $c=pp_query($db,'SELECT status FROM chat_conversations WHERE id=? AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY) FOR UPDATE',[$id])->fetch();
         if(!$c)throw new DomainException('Conversation unavailable.');
         $prior=pp_query($db,'SELECT sender,body FROM chat_messages WHERE conversation_id=? AND request_id=?',[$id,$request])->fetch();
         if($prior){if($prior['sender']!==$sender||$prior['body']!==$body)throw new DomainException('Message reference already used.');$db->commit();return;}
-        if($c['status']==='resolved')throw new DomainException('Conversation is closed.');
         if((int)pp_query($db,'SELECT COUNT(*) FROM chat_messages WHERE conversation_id=?',[$id])->fetchColumn()>=490)throw new DomainException('Conversation limit reached. Please contact us directly.');
         pp_query($db,'INSERT INTO chat_messages(conversation_id,request_id,sender,body,admin_id) VALUES (?,?,?,?,?)',[$id,$request,$sender,$body,$admin]);
         if($sender==='visitor')pp_query($db,"UPDATE chat_conversations SET status='waiting',waiting_since=COALESCE(waiting_since,UTC_TIMESTAMP()),unread_admin=unread_admin+1,updated_at=UTC_TIMESTAMP() WHERE id=?",[$id]);
-        else pp_query($db,"UPDATE chat_conversations SET status='active',waiting_since=NULL,fallback_sent_at=NULL,unread_admin=0,updated_at=UTC_TIMESTAMP() WHERE id=?",[$id]);
+        else pp_query($db,"UPDATE chat_conversations SET status='active',waiting_since=NULL,fallback_sent_at=NULL,updated_at=UTC_TIMESTAMP() WHERE id=?",[$id]);
         $db->commit();
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 }
@@ -105,7 +146,7 @@ function pp_chat_fallback(PDO $db,int $id): void {
     $wa=pp_chat_whatsapp();if(!$wa)return;
     $db->beginTransaction();
     try{
-        $c=pp_query($db,"SELECT status,waiting_since,fallback_sent_at,waiting_since<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 3 MINUTE) AS due FROM chat_conversations WHERE id=? FOR UPDATE",[$id])->fetch();
+        $c=pp_query($db,"SELECT status,waiting_since,fallback_sent_at,waiting_since<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 3 MINUTE) AS due FROM chat_conversations WHERE id=? AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY) FOR UPDATE",[$id])->fetch();
         if($c&&$c['status']==='waiting'&&$c['fallback_sent_at']===null&&(int)$c['due']===1){
             // Row lock serializes human replies and automated fallback.
             pp_query($db,"INSERT INTO chat_messages(conversation_id,request_id,sender,body) VALUES (?,?,'system',?)",[$id,bin2hex(random_bytes(16)),"Thanks for your patience! Our team may be busy assisting other clients. For a faster response, feel free to reach us on WhatsApp."]);

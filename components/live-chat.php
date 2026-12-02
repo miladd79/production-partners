@@ -19,7 +19,8 @@ $chatWa=is_string($chatWa)&&preg_match('/\A[1-9][0-9]{7,14}\z/',$chatWa)?'https:
         <label>Full name<input name="name" autocomplete="name" placeholder="Your name" maxlength="120" required></label>
         <label>Phone number<input name="phone" type="tel" autocomplete="tel" placeholder="+1 416 …" maxlength="40" required></label>
         <label>Email address<input name="email" type="email" autocomplete="email" placeholder="you@studio.com" maxlength="254" required></label>
-        <label class="pp-chat-consent"><input name="notice" type="checkbox" required><span>I understand my contact details and messages are stored for responding to my request.</span></label>
+        <label class="pp-chat-consent"><input name="notice" type="checkbox" required><span>I understand my contact details are retained for support, and conversation history is deleted after 10 days of inactivity.</span></label>
+        <label class="pp-chat-consent"><input name="marketing_email" type="checkbox"><span>Optional: I agree to receive promotional emails from I as Idea. I can unsubscribe at any time.</span></label>
         <button class="pp-chat-primary" type="submit">Start conversation <span aria-hidden="true">↗</span></button>
       </form>
       <div data-chat-thread class="pp-chat-thread" hidden>
@@ -30,7 +31,6 @@ $chatWa=is_string($chatWa)&&preg_match('/\A[1-9][0-9]{7,14}\z/',$chatWa)?'https:
           <textarea name="body" rows="2" maxlength="1500" aria-label="Message" placeholder="Write a message…" required></textarea>
           <button class="pp-chat-send" type="submit" aria-label="Send message"><svg viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>
         </form>
-        <button data-chat-new class="pp-chat-primary pp-chat-new" type="button" hidden>Start another conversation ↗</button>
       </div>
       <p class="pp-chat-error" data-chat-error role="status" hidden></p>
     </div>

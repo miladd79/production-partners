@@ -4,9 +4,9 @@
  const shell=document.querySelector('.live-shell'),status=document.getElementById('pp-workspace-status');
  if(!root||!shell||!status||!window.fetch||!window.AbortController||!history.pushState)return;
  const message=status.querySelector('[data-pp-workspace-message]'),retry=status.querySelector('[data-pp-workspace-retry]');
- const pages=new Set(['overview','inquiries','chat','heatmaps','sessions','funnel','settings']);
+ const pages=new Set(['overview','inquiries','chat','chat-contacts','heatmaps','sessions','funnel','settings']);
  const safeWrites=new Set(['profile','profile_confirm','profile_cancel','revoke','inquiry_status','inquiry_note']);
- const modules={chat:['PPConsoleChat','chat.js'],inquiries:['PPConsoleInquiry','inquiry-dialog.js'],sessions:['PPConsoleSession','session-dialog.js'],heatmaps:['PPConsoleHeatmap','heatmap-live.js']};
+ const modules={chat:['PPConsoleChat','chat.js'],'chat-contacts':['PPConsoleChatContacts','chat-contacts.js'],inquiries:['PPConsoleInquiry','inquiry-dialog.js'],sessions:['PPConsoleSession','session-dialog.js'],heatmaps:['PPConsoleHeatmap','heatmap-live.js']};
  const loaded=new Map();
  let dispose=null,epoch=0,request=null,writing=false,queuedPop=null,debounce=null,lastRetry=null,committed=new URL(location.href),scrollFrame=0;
  const isFilter=form=>form.matches('.hm-filter,.pa-filter,.crm-filters,.fn-filter');
@@ -26,7 +26,7 @@
   const [name,file]=spec;if(typeof window[name]==='function')return Promise.resolve(window[name]);
   if(!loaded.has(name)){
    loaded.set(name,new Promise((resolve,reject)=>{
-    const script=document.createElement('script');script.src='/partner-console/'+file+'?v=13.5.7';script.async=true;
+    const script=document.createElement('script');script.src='/partner-console/'+file+(page==='chat'||page==='chat-contacts'?'?v=14.1.1':'?v=13.5.7');script.async=true;
     const timer=setTimeout(()=>{script.remove();reject(Error('Workspace controls timed out.'));},12000);
     script.onload=()=>{clearTimeout(timer);typeof window[name]==='function'?resolve(window[name]):reject(Error('Workspace controls unavailable.'));};
     script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error('Workspace controls unavailable.'));};document.head.append(script);
