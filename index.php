@@ -128,7 +128,7 @@ require __DIR__ . '/components/icons.php';
 <script type="module" src="assets/js/project-handoff.js?v=13.5.4"></script>
 <script type="module" src="assets/js/footer.js"></script>
 <script defer src="assets/js/heatmap-anchors.js?v=13.5.4"></script>
-<?php if($heatmapPreview): ?><link rel="stylesheet" href="/partner-console/heatmap-preview.css?v=13.5.4"><script defer src="/partner-console/heatmap-preview.js?v=13.5.4"></script><?php else: ?><script defer src="assets/js/analytics.js?v=13.5.4"></script><?php endif; ?>
+<?php if($heatmapPreview): ?><link rel="stylesheet" href="/partner-console/heatmap-preview.css?v=13.5.5"><script defer src="/partner-console/heatmap-preview.js?v=13.5.5"></script><?php else: ?><script defer src="assets/js/analytics.js?v=13.5.4"></script><?php endif; ?>
 </head>
 <body id="page-top" data-hero-mode="<?= e($heroMode) ?>">
 <a class="skip-link" href="#main">Skip to content</a>

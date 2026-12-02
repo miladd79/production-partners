@@ -5,7 +5,7 @@
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  const q=(s,r=document)=>r.querySelector(s);
  const NS='http://www.w3.org/2000/svg';
- let target,layer,shape,warning='',range=null,locked=false,stateMatches=true,lastPoints=[],mode='click',alpha=.8,show=true;
+ let target,layer,shape,warning='',range=null,locked=false,stateMatches=true,lastPoints=[],mode='click';
  const physical=section==='hero-experience'?'hero-experience':section;
  const shared=['hero-intro','work-section','hero-experience'].includes(section);
  // Block actual input/navigation, not the controlled synthetic actions used to set component state.
@@ -46,7 +46,7 @@
  }
  function draw(){
   const r=rect();if(!r.width||!r.height)return {mapped:0,element:0,relative:0,geometry:0,center:0};
-  Object.assign(layer.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',opacity:String(show?alpha:0)});
+  Object.assign(layer.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
   shape.setAttribute('viewBox','0 0 '+r.width+' '+r.height);shape.replaceChildren();
   const counts={mapped:0,element:0,relative:0,geometry:0,center:0};
   if(mode==='scroll'||mode==='engagement')return counts;
@@ -121,5 +121,5 @@
  }
  const ready=prepare();ready.catch(()=>{});
  // No requests, persistence, navigation or public analytics from this API.
- window.PPHeatmapPreview={ready,render(points,kind,opacity,visible){lastPoints=Array.isArray(points)?points:[];mode=kind;alpha=opacity;show=visible;return draw();}};
+ window.PPHeatmapPreview={ready,render(points,kind){lastPoints=Array.isArray(points)?points:[];mode=kind;return draw();}};
 })();

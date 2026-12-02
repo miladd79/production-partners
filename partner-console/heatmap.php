@@ -18,13 +18,21 @@ function pp_heatmap_states(string $section):array{
     };
     return array_merge($states,['default']);
 }
+function pp_heatmap_is_visual(string $mode):bool{return in_array($mode,['click','pointer'],true);}
+function pp_heatmap_modes(string $section,string $viewport,string $state):array{
+    $modes=PP_HEATMAP_MODES;
+    if($viewport==='mobile'||!pp_heatmap_spatial($section,'pointer',$state))unset($modes['pointer']);
+    if($section==='site-header')unset($modes['scroll'],$modes['engagement']);
+    return $modes;
+}
 function pp_heatmap_filters(array $get):array{
     $pick=static fn($v,$allowed,$default)=>is_string($v)&&in_array($v,$allowed,true)?$v:$default;
     $section=$pick($get['section']??null,array_merge(array_keys(PP_ANALYTICS_SECTIONS),[PP_ANALYTICS_LEGACY_SECTION]),'why-partner');
     $viewport=$pick($get['viewport']??null,['desktop','tablet','mobile'],'desktop');
     $states=pp_heatmap_states($section);
     $default=$section==='testimonials'?match($viewport){'mobile'=>'r0-s1','tablet'=>'r0-s2',default=>'r0-s4'}:($section==='work-section'?'p10':($section==='site-header'?'default':$states[0]));
-    return ['days'=>$pick($get['days']??null,['7','30','90'],'7'),'section'=>$section,'viewport'=>$viewport,'theme'=>$pick($get['theme']??null,['dark','light'],'dark'),'state'=>$pick($get['state']??null,$states,$default),'mode'=>$pick($get['mode']??null,array_keys(PP_HEATMAP_MODES),'click')];
+    $state=$pick($get['state']??null,$states,$default);
+    return ['days'=>$pick($get['days']??null,['7','30','90'],'7'),'section'=>$section,'viewport'=>$viewport,'theme'=>$pick($get['theme']??null,['dark','light'],'dark'),'state'=>$state,'mode'=>$pick($get['mode']??null,array_keys(pp_heatmap_modes($section,$viewport,$state)),'click')];
 }
 function pp_heatmap_spatial(string $section,string $mode,string $state='default'):bool{return in_array($mode,['click','pointer'],true)&&!in_array($section,['hero-experience','hero-intro','work-section','project-handoff'],true)&&!($section==='site-header'&&$state==='menu-open');}
 function pp_heatmap_bin(int $coordinate):int{return max(0,min(100,$coordinate));}
@@ -38,6 +46,13 @@ function pp_heatmap_depth(array $rows):array{
     $out=[];$running=0;for($i=10;$i>=0;$i--){$running+=$counts[$i];$out[$i]=$running;}
     ksort($out);return array_values($out);
 }
+function pp_heatmap_depth_summary(array $depth,int $sessions):array{
+    if($sessions<=0)return ['completion'=>null,'average'=>null];
+    // Each measured session contributes its highest observed decile once.
+    $sum=0;for($d=1;$d<=10;$d++)$sum+=(int)($depth[$d]??0)*10;
+    return ['completion'=>round((int)($depth[10]??0)*100/$sessions,1),'average'=>round($sum/$sessions,1)];
+}
+function pp_heatmap_average_time(int $ms,int $sessions):?int{return $sessions>0?(int)round($ms/$sessions):null;}
 function pp_heatmap_report(PDO $db,array $f):array{
     $days=(int)$f['days'];
     $from=' FROM analytics_events e JOIN visitor_sessions s ON s.id=e.session_id JOIN privacy_consents c ON c.id=s.consent_id';
@@ -46,6 +61,8 @@ function pp_heatmap_report(PDO $db,array $f):array{
     $mode=$f['mode'];$spatial=pp_heatmap_spatial($f['section'],$mode,$f['state']);
     $extra=$spatial?' AND e.x BETWEEN 0 AND 100 AND e.y BETWEEN 0 AND 100':($mode==='scroll'?' AND e.metric BETWEEN 0 AND 10':($mode==='engagement'?' AND e.metric BETWEEN 1 AND 5000':''));
     $filter=$where.' AND e.event_type=?'.$extra;$args=array_merge($params,[$mode]);
+    // Active time compares all states; totals and distinct-session denominator must use that same cohort.
+    if($mode==='engagement'){$filter=str_replace(' AND e.component_state=?','',$filter);array_splice($args,5,1);}
     $summary=pp_query($db,'SELECT COUNT(*) events,COUNT(DISTINCT e.session_id) sessions,COALESCE(SUM(e.metric),0) metric'.$from.$filter,$args)->fetch();
     $rows=[];$depth=[];$points=[];
     if($mode==='click'||$mode==='pointer'){
@@ -56,9 +73,7 @@ function pp_heatmap_report(PDO $db,array $f):array{
     }elseif($mode==='scroll'){
         $depth=pp_heatmap_depth(pp_query($db,'SELECT q.depth,COUNT(*) n FROM (SELECT e.session_id,MAX(e.metric) depth'.$from.$filter.' GROUP BY e.session_id) q GROUP BY q.depth',$args)->fetchAll());
     }elseif($mode==='engagement'){
-        // Compare all component states for the same device/theme/section and period, not mixed spatial coordinates.
-        $all=str_replace(' AND e.component_state=?','',$filter);$allArgs=$args;array_splice($allArgs,5,1);
-        $rows=pp_query($db,'SELECT e.component_state label,SUM(e.metric) n,COUNT(DISTINCT e.session_id) sessions'.$from.$all.' GROUP BY e.component_state ORDER BY n DESC,e.component_state',$allArgs)->fetchAll();
+        $rows=pp_query($db,'SELECT e.component_state label,SUM(e.metric) n,COUNT(DISTINCT e.session_id) sessions'.$from.$filter.' GROUP BY e.component_state ORDER BY n DESC,e.component_state',$args)->fetchAll();
     }
     return ['summary'=>$summary,'rows'=>$rows,'depth'=>$depth,'points'=>$points,'spatial'=>$spatial];
 }
