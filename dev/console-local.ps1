@@ -33,6 +33,11 @@ $env:PP_CONSOLE_KEY = (Get-Content -LiteralPath $secretFile -Raw).Trim()
 $env:PP_DB_HOST = '127.0.0.1'; $env:PP_DB_PORT = '3307'; $env:PP_DB_NAME = 'production_partners'; $env:PP_DB_USER = 'pp_app'
 $env:PP_CONSOLE_SESSION_PATH = $sessionDir
 $env:PP_PUSH_RUNTIME = Join-Path $parent 'production-partners-push-runtime'
+if ($Action -in @('PushSetup','PushWorker','PushTick') -and -not $env:OPENSSL_CONF) {
+    # Herd can lack a default OpenSSL configuration. Minishlink also generates
+    # an ephemeral P-256 key for encrypted delivery, so workers need it too.
+    $env:OPENSSL_CONF = Join-Path $PSScriptRoot 'push-openssl.cnf'
+}
 $phpExe = (php -r 'echo PHP_BINARY;').Trim()
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $phpExe)) { throw 'PHP executable not found.' }
 $modules = @(& $phpExe -m)
@@ -92,5 +97,5 @@ if ($Action -eq 'Setup') {
     Write-Host "Optional analytics: $($env:PP_ANALYTICS_ENABLED) (automatic on direct loopback when enabled; production configured separately)"
     Write-Host "Landing: http://127.0.0.1:$Port/"
     Write-Host "Partner Console: http://127.0.0.1:$Port/partner-console/"
-    & $phpExe -d upload_max_filesize=10M -d post_max_size=12M -S "127.0.0.1:$Port" -t $repo
+    & $phpExe -d upload_max_filesize=10M -d post_max_size=12M -S "127.0.0.1:$Port" -t $repo dev/public-router.php
 }

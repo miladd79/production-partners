@@ -1,0 +1,5 @@
+# PHP's OpenSSL extension reads a request configuration when generating EC keys.
+[req]
+distinguished_name = req_distinguished_name
+
+[req_distinguished_name]
