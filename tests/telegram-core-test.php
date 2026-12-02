@@ -27,7 +27,7 @@ putenv('PP_CONSOLE_KEY='.str_repeat('z',64));
 try{pp_tg_decrypt($cipher);throw new RuntimeException('Wrong key accepted');}catch(RuntimeException $e){tg_check($e->getMessage()!=='Wrong key accepted','wrong key rejected');}
 $public=pp_tg_public(['token_cipher'=>$cipher,'revision'=>1,'ids'=>$ids,'bot_username'=>null]);
 tg_check($public['has_token']&&!array_key_exists('token_cipher',$public),'safe public projection');
-try{pp_tg_call($token,'deleteWebhook');throw new RuntimeException('Mutating method accepted');}catch(InvalidArgumentException){echo "PASS transport rejects unsupported methods\n";}
+try{pp_tg_call($token,'deleteMyCommands');throw new RuntimeException('Mutating method accepted');}catch(InvalidArgumentException){echo "PASS transport rejects unsupported methods\n";}
 
 $id='123456789';
 tg_check(pp_tg_delivery_result($id,['ok'=>true,'result'=>['chat'=>['id'=>123456789,'type'=>'private'],'message_id'=>7]])['state']==='connected','confirmed private recipient');

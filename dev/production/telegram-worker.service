@@ -1,0 +1,23 @@
+# Install as /etc/systemd/system/pp-telegram-worker.service after adjusting paths/user.
+[Unit]
+Description=Production Partners Telegram worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/production-partners
+EnvironmentFile=/etc/production-partners/runtime.env
+Environment=PP_TELEGRAM_WORKER_ENABLED=1
+ExecStart=/usr/bin/php /srv/production-partners/dev/console-admin.php telegram-worker
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target

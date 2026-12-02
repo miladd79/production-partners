@@ -55,7 +55,35 @@ if(!defined('PP_CONSOLE_ENTRY')||empty($user)||(int)$user['must_change_password'
         </dl>
         <form data-tg-test method="post" action="/partner-console/?page=settings&amp;tab=telegram"><?php pp_fields('telegram_test'); ?><input type="hidden" name="revision" value="<?=pp_e($tg['revision'])?>"><button class="btn" type="submit" <?=$tg['has_token']?'':'disabled'?>><?=pp_settings_icon('pulse')?> <span data-tg-test-label>Test saved connection</span></button></form><p class="pp-tg-test-feedback" data-tg-feedback role="status" aria-live="polite"></p>
         <p class="pp-tg-hint">Checks the saved bot and sends one silent test message to each saved administrator. No customer data is sent. Save changes before testing.</p>
-        <p class="pp-tg-warning" data-tg-webhook-warning <?=$verified&&$tg['webhook_present']?'':'hidden'?>>An existing webhook was detected. It is not modified. Long polling cannot run while a webhook is registered.</p>
+        <p class="pp-tg-warning" data-tg-webhook-warning <?=$verified&&$tg['webhook_present']?'':'hidden'?>>Telegram reports a registered webhook. Long polling is unavailable until it is removed. See Connection method below.</p>
+      </article>
+      <article class="card pp-settings-card pp-tg-transport">
+        <div class="pp-settings-heading"><?=pp_settings_icon('telegram')?><div><h2>Connection method</h2><p>Choose how incoming Telegram updates reach the support system.</p></div></div>
+        <?php $mode=$tg['transport_mode']??'polling';$origin=pp_tg_webhook_url();$canActivate=$origin&&pp_https()&&!pp_local()&&$verified&&!empty($tg['notifications_enabled']);$inbox=array_column($inboxQueue??[],'total','state'); ?>
+        <form class="pp-settings-form" method="post" action="/partner-console/?page=settings&amp;tab=telegram">
+          <?php pp_fields('telegram_transport'); ?><input type="hidden" name="revision" value="<?=pp_e($tg['revision'])?>">
+          <fieldset class="pp-tg-modes"><legend class="pp-tg-hint">Incoming transport</legend>
+            <label><input type="radio" name="transport" value="polling" <?=$mode==='polling'?'checked':''?>><span><b>Long Polling</b><small>Local development · CLI worker with --poll</small></span><i><?=$mode==='polling'?'Selected':''?></i></label>
+            <label><input type="radio" name="transport" value="webhook" <?=$mode==='webhook'?'checked':''?> <?=!$canActivate&&$mode!=='webhook'?'disabled':''?>><span><b>Production Webhook</b><small>HTTPS endpoint · durable incoming queue</small></span><i><?=$mode==='webhook'?'Selected':''?></i></label>
+          </fieldset>
+          <div class="pp-tg-webhook-url"><small>Webhook endpoint</small><code><?=pp_e($tg['webhook_url']??$origin??'Configure PP_TELEGRAM_WEBHOOK_ORIGIN on the server')?></code></div>
+          <p class="pp-tg-hint">Secret: <?=($mode==='webhook'?'Managed privately by the server':'Generated on activation')?>. Pending Telegram updates are preserved; an unrelated registered webhook is never overwritten.</p>
+          <?php if(!$canActivate): ?><p class="pp-tg-warning">Webhook activation requires an explicitly configured public HTTPS origin, verified bot and enabled customer notifications. Local polling stays available.</p><?php endif; ?>
+          <?php pp_field('Confirm current console password','current','password','','required autocomplete="current-password" maxlength="72"'); ?>
+          <button type="submit" class="btn primary" <?=$tg['has_token']?'':'disabled'?>>Apply connection method</button>
+        </form>
+        <div class="pp-tg-section-title"><h3>Webhook health</h3><small>Last verified remote status</small></div>
+        <dl class="pp-tg-diagnostic">
+          <div><dt>Transport</dt><dd><?=pp_e($tg['transport_state']??'Not checked')?></dd></div>
+          <div><dt>Last health check · Toronto</dt><dd><?=$tg['transport_checked_at']?pp_e(pp_date($tg['transport_checked_at'])):'Never'?></dd></div>
+          <div><dt>Telegram pending updates</dt><dd><?=pp_e($tg['pending_updates']??'Unknown')?></dd></div>
+          <div><dt>Last delivery error · Toronto</dt><dd><?=$tg['transport_error_at']?pp_e(pp_date($tg['transport_error_at'])):'None reported / not checked'?></dd></div>
+          <div><dt>Last accepted webhook · Toronto</dt><dd><?=$tg['webhook_seen_at']?pp_e(pp_date($tg['webhook_seen_at'])):'None yet'?></dd></div>
+          <div><dt>Last accepted update · Toronto</dt><dd><?=$tg['inbound_seen_at']?pp_e(pp_date($tg['inbound_seen_at'])):'None yet'?></dd></div>
+        </dl>
+        <div class="pp-tg-queue"><?php foreach(['queued'=>'Queued','processing'=>'Processing','processed'=>'Handled','failed'=>'Failed','uncertain'=>'Unconfirmed','discarded'=>'Discarded'] as $key=>$label): ?><div><small><?=pp_e($label)?></small><strong><?=pp_e($inbox[$key]??0)?></strong></div><?php endforeach; ?></div>
+        <form method="post" action="/partner-console/?page=settings&amp;tab=telegram"><?php pp_fields('telegram_health'); ?><input type="hidden" name="revision" value="<?=pp_e($tg['revision'])?>"><button type="submit" class="btn" <?=$tg['has_token']?'':'disabled'?>>Refresh transport health</button></form>
+        <p class="pp-tg-hint">Registered means Telegram reports the configured URL, not proof of endpoint delivery. Send an authorized test message or callback and check Last accepted webhook and worker status. Remote health is refreshed by the running worker approximately once per minute. Queue counts cover retained records, not lifetime totals.</p>
       </article>
       <article class="card pp-settings-card">
         <div class="pp-settings-heading"><?=pp_settings_icon('pulse')?><div><h2>Delivery worker</h2><p>Background notification queue · last recorded activity</p></div></div>
@@ -71,7 +99,7 @@ if(!defined('PP_CONSOLE_ENTRY')||empty($user)||(int)$user['must_change_password'
         <?php $clean=array_column($cleanupQueue??[],'total','bucket'); ?>
         <div class="pp-tg-queue"><?php foreach(['active'=>'Active session','pending'=>'Pending cleanup','deleted'=>'Deleted / already absent','failed'=>'Failed','expired'=>'Expired','skipped'=>'Protected'] as $key=>$label): ?><div><small><?=pp_e($label)?></small><strong><?=pp_e($clean[$key]??0)?></strong></div><?php endforeach; ?></div>
         <p class="pp-tg-hint">Only recorded temporary messages in authorized private bot chats are deleted after exit. Entry notifications and website history are protected. Telegram limits deletion to 48 hours; counts retain recent results for seven days.</p>
-        <p class="pp-tg-hint">Direct replies require polling, an active session and Reply to a message in that session. A session expires after 30 minutes without a manager reply.</p>
+        <p class="pp-tg-hint">Direct replies require a running worker, an active session and Reply to a message in that session. A session expires after 30 minutes without a manager reply.</p>
         <p class="pp-tg-hint">Counts are from retained conversations, not lifetime totals. Refresh this tab to see new activity. Pending alerts expire after 30 minutes.</p>
       </article>
       <article class="card pp-settings-card">
@@ -79,11 +107,11 @@ if(!defined('PP_CONSOLE_ENTRY')||empty($user)||(int)$user['must_change_password'
         <div class="pp-tg-step"><span>01</span><div><b>Create your bot</b><p>Use /newbot in @BotFather and copy the token into this panel.</p></div></div>
         <div class="pp-tg-step"><span>02</span><div><b>Authorize your team</b><p>Add up to four personal numeric Telegram IDs. Each member should open the bot and press Start before future notifications.</p></div></div>
         <div class="pp-tg-step"><span>03</span><div><b>Verify connection</b><p>Save settings, then test. Green means Telegram accepted the test message; red means delivery failed or could not be confirmed.</p></div></div>
-        <div class="pp-tg-step"><span>04</span><div><b>Activate notifications</b><p>Enable delivery and run the Telegram worker. Use polling for a dedicated local bot. Tap Reply to message on a new notification, then use Telegram Reply on a message in that session. Production webhook setup remains a later stage.</p></div></div>
+        <div class="pp-tg-step"><span>04</span><div><b>Activate notifications</b><p>Enable delivery and run the Telegram worker. Use polling for a dedicated local bot. Tap Reply to message on a new notification, then use Telegram Reply on a message in that session. On a public HTTPS deployment, select Production Webhook and run the worker without --poll.</p></div></div>
       </article>
       <?php if($tg['has_token']): ?>
       <article class="card pp-settings-card pp-tg-disconnect">
-        <div class="pp-settings-heading"><?=pp_settings_icon('shield')?><div><h2>Disconnect integration</h2><p>Remove local token and all authorized IDs. This does not revoke the token at BotFather or change any existing webhook.</p></div></div>
+        <div class="pp-settings-heading"><?=pp_settings_icon('shield')?><div><h2>Disconnect integration</h2><p>Remove local token and all authorized IDs. Switch a managed webhook to Long Polling first. This removes local configuration, not the token at BotFather or an unrelated webhook.</p></div></div>
         <form class="pp-settings-form" method="post" action="/partner-console/?page=settings&amp;tab=telegram"><?php pp_fields('telegram_disconnect'); ?><input type="hidden" name="revision" value="<?=pp_e($tg['revision'])?>"><?php pp_field('Current console password','current','password','','required autocomplete="current-password" maxlength="72"'); ?><button class="btn danger" type="submit">Disconnect &amp; clear</button></form>
       </article>
       <?php endif; ?>

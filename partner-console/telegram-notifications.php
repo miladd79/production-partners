@@ -3,6 +3,7 @@ declare(strict_types=1);
 if(!defined('PP_CONSOLE_ENTRY')){http_response_code(404);exit;}
 require_once __DIR__.'/telegram.php';
 require_once __DIR__.'/telegram-direct.php';
+require_once __DIR__.'/telegram-webhook.php';
 
 function pp_tg_notifications_migrate(PDO $db): void {
     $db->exec("ALTER TABLE telegram_integration ADD COLUMN IF NOT EXISTS notifications_enabled TINYINT NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS poll_offset BIGINT UNSIGNED NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS worker_seen_at DATETIME NULL, ADD COLUMN IF NOT EXISTS worker_state VARCHAR(32) NULL");
@@ -119,28 +120,12 @@ function pp_tg_dispatch(PDO $db,int $limit=4): array {
     return $stats;
 }
 // Poll only a dedicated bot, explicitly enabled by the worker command. No webhook changes.
-function pp_tg_poll(PDO $db): string {
-    $cfg=pp_tg_config($db);
-    if(empty($cfg['notifications_enabled'])||empty($cfg['token_cipher'])||!$cfg['ids'])return 'disabled';
-    if($cfg['check_state']==='checking')return 'diagnostics_running';
-    if(!empty($cfg['webhook_present']))return 'webhook_detected';
-    $token=pp_tg_decrypt($cfg['token_cipher']);
-    $args=['timeout'=>2,'limit'=>10,'allowed_updates'=>['message','callback_query']];
-    if((int)$cfg['poll_offset']>0)$args['offset']=(int)$cfg['poll_offset'];
-    $res=pp_tg_call($token,'getUpdates',$args);
-    if(!$res['ok'])return $res['state'];
-    foreach($res['result'] as $update){
-        if(!is_array($update)||!is_int($update['update_id']??null)||$update['update_id']<0)continue;
-        $current=pp_tg_config($db);
-        if((int)$current['revision']!==(int)$cfg['revision'])return 'settings_changed';
-        $offset=$update['update_id']+1;
-        if($offset<=(int)$current['poll_offset'])continue;
-        // Reserve before replying: duplicate updates cannot generate duplicate messages.
-        if(!pp_query($db,'UPDATE telegram_integration SET poll_offset=? WHERE id=1 AND revision=? AND poll_offset<?',[$offset,$cfg['revision'],$offset])->rowCount())continue;
+function pp_tg_handle_update(PDO $db,string $token,array $cfg,array $update): void {
+    if(!pp_tg_update_actor($cfg,$update))return;
         $cb=$update['callback_query']??null;
         if(is_array($cb)){
-            $qid=$cb['id']??null;if(!is_string($qid)||strlen($qid)>128)continue;
-            $actor=pp_tg_authorized_actor($current['ids'],$cb['from']??[],$cb['message']['chat']??[]);
+            $qid=$cb['id']??null;if(!is_string($qid)||strlen($qid)>128)return;
+            $actor=pp_tg_authorized_actor($cfg['ids'],$cb['from']??[],$cb['message']['chat']??[]);
             $answer='Access unavailable.';
             if($actor&&is_string($cb['data']??null)&&preg_match('/\Astatus:([a-f0-9]{24})\z/',$cb['data'],$m)){
                 $messageId=$cb['message']['message_id']??null;
@@ -151,24 +136,60 @@ function pp_tg_poll(PDO $db): string {
             }
             if($actor&&is_string($cb['data']??null)){
                 if(preg_match('/\Aback:([a-f0-9]{32})\z/',$cb['data'],$m))$answer=pp_tg_back($db,$token,$actor,(int)$cfg['revision'],$m[1],$cb['message']['message_id']??null);
-                elseif(preg_match('/\Areply:([a-f0-9]{24})\z/',$cb['data'],$m))$answer=pp_tg_open_session($db,$token,$current,$actor,$m[1],$cb['message']['message_id']??null);
+                elseif(preg_match('/\Areply:([a-f0-9]{24})\z/',$cb['data'],$m))$answer=pp_tg_open_session($db,$token,$cfg,$actor,$m[1],$cb['message']['message_id']??null);
             }
             pp_tg_call($token,'answerCallbackQuery',['callback_query_id'=>$qid,'text'=>$answer,'show_alert'=>true]);
         }elseif(is_array($msg=$update['message']??null)){
-            $actor=pp_tg_authorized_actor($current['ids'],$msg['from']??[],$msg['chat']??[]);
-            if($actor){if(preg_match('/\A\/start(?:@[A-Za-z0-9_]+)?\z/',(string)($msg['text']??''))){pp_tg_exit_session($db,$token,$actor,(int)$cfg['revision'],'Support notifications are enabled. Tap Reply to message on a conversation notification.');}else pp_tg_admin_reply($db,$token,$current,$actor,$msg);}
+            $actor=pp_tg_authorized_actor($cfg['ids'],$msg['from']??[],$msg['chat']??[]);
+            if($actor&&is_int($msg['date']??null)&&$msg['date']>=time()-600){if(preg_match('/\A\/start(?:@[A-Za-z0-9_]+)?\z/',(string)($msg['text']??''))){pp_tg_exit_session($db,$token,$actor,(int)$cfg['revision'],'Support notifications are enabled. Tap Reply to message on a conversation notification.');}else pp_tg_admin_reply($db,$token,$cfg,$actor,$msg);}
         }
+}
+function pp_tg_poll(PDO $db): string {
+    $cfg=pp_tg_config($db);
+    if($cfg['transport_mode']!=='polling')return 'webhook_selected';
+    if(empty($cfg['notifications_enabled'])||empty($cfg['token_cipher'])||!$cfg['ids'])return 'disabled';
+    if($cfg['check_state']==='checking')return 'diagnostics_running';
+    if(!empty($cfg['webhook_present']))return 'webhook_detected';
+    $token=pp_tg_decrypt($cfg['token_cipher']);
+    // Telegram may choose a new random update ID after a week without updates.
+    if($cfg['poll_cursor_at']&&strtotime($cfg['poll_cursor_at'].' UTC')<time()-518400){
+        pp_query($db,'UPDATE telegram_integration SET poll_offset=0,poll_cursor_at=NULL WHERE id=1');$cfg['poll_offset']=0;
+    }
+    $args=['timeout'=>2,'limit'=>10,'allowed_updates'=>['message','callback_query']];
+    if((int)$cfg['poll_offset']>0)$args['offset']=(int)$cfg['poll_offset'];
+    $res=pp_tg_call($token,'getUpdates',$args);
+    if(!$res['ok'])return $res['state'];
+    foreach($res['result'] as $update){
+        if(!is_array($update)||($id=pp_tg_update_id($update))===null)continue;
+        $db->beginTransaction();
+        try{
+            $current=pp_tg_config($db,true);
+            if((int)$current['revision']!==(int)$cfg['revision']||$current['transport_mode']!=='polling'){$db->rollBack();return 'settings_changed';}
+            // Commit the inbox record before advancing the acknowledgment cursor.
+            if((int)$id>=(int)$current['poll_offset']){
+                pp_tg_inbox_enqueue($db,$current,$update,'polling');
+                $offset=(int)$id+1;
+                pp_query($db,'UPDATE telegram_integration SET poll_offset=?,poll_cursor_at=UTC_TIMESTAMP() WHERE id=1 AND revision=? AND poll_offset<?',[$offset,$cfg['revision'],$offset]);
+            }
+            $db->commit();
+        }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
     }
     return 'ok';
 }
 function pp_tg_worker_tick(PDO $db,bool $poll=false): array {
-    if(!pp_tg_direct_ready($db)||!pp_tg_cleanup_ready($db))throw new RuntimeException('Run Telegram migration first.');
+    if(!pp_tg_direct_ready($db)||!pp_tg_cleanup_ready($db)||!pp_tg_webhook_ready($db))throw new RuntimeException('Run Telegram migration first.');
     if((int)$db->query("SELECT GET_LOCK('pp_tg_connection_test',0)")->fetchColumn()!==1)return ['state'=>'busy'];
     try{
         pp_query($db,"UPDATE telegram_integration SET worker_seen_at=UTC_TIMESTAMP(),worker_state='running' WHERE id=1");
         $config=pp_tg_config($db);
+        // Refresh remote health at most once per minute; never mutate remote transport here.
+        if(!empty($config['token_cipher'])&&$config['check_state']!=='checking'&&($config['transport_mode']==='webhook'||$poll)&&(!$config['transport_checked_at']||strtotime($config['transport_checked_at'].' UTC')<time()-60)){
+            try{pp_tg_transport_health($db,$config,pp_tg_decrypt($config['token_cipher']));}catch(Throwable $e){error_log('Telegram health: '.get_class($e));}
+            $config=pp_tg_config($db);
+        }
         // Best-effort removal on expiry/revoke under the current bot and revision.
-        $expired=$poll&&!empty($config['notifications_enabled'])&&!empty($config['token_cipher'])&&$config['check_state']!=='checking'
+        $receive=$poll||$config['transport_mode']==='webhook';
+        $expired=$receive&&!empty($config['notifications_enabled'])&&!empty($config['token_cipher'])&&$config['check_state']!=='checking'
             ?pp_query($db,"SELECT s.recipient,s.id FROM telegram_reply_sessions s JOIN chat_conversations c ON c.id=s.conversation_id WHERE s.closed_at IS NULL AND s.revision=? AND (s.expires_at<=UTC_TIMESTAMP() OR c.status='resolved' OR c.updated_at<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY))",[$config['revision']])->fetchAll():[];
         $db->exec("UPDATE telegram_reply_sessions s JOIN chat_conversations c ON c.id=s.conversation_id JOIN telegram_integration t ON t.id=1 SET s.closed_at=UTC_TIMESTAMP() WHERE s.closed_at IS NULL AND (s.expires_at<=UTC_TIMESTAMP() OR s.revision<>t.revision OR t.notifications_enabled=0 OR c.status='resolved' OR c.updated_at<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY))");
         if($expired){
@@ -178,9 +199,13 @@ function pp_tg_worker_tick(PDO $db,bool $poll=false): array {
                     pp_tg_remove_back_keyboard($db,$token,(string)$expiredSession['recipient'],(int)$config['revision'],'Reply session ended. Open a notification to start again.',(string)$expiredSession['id']);
             }catch(Throwable $e){error_log('Telegram keyboard removal: '.get_class($e));}
         }
-        $state=$poll?pp_tg_poll($db):'outbound_only';
-        if($poll&&$state==='ok')pp_tg_sync_sessions($db);
-        $stats=pp_tg_dispatch($db)+pp_tg_cleanup_tick($db);
+        // Drain durable work even when switching transports; never poll in webhook mode.
+        // A full inbox or failed polling request must not starve already queued work.
+        try{$state=$config['transport_mode']==='webhook'?'webhook':($poll?pp_tg_poll($db):'outbound_only');}
+        catch(Throwable $e){$state='poll_ingest_error';error_log('Telegram polling ingest: '.get_class($e));}
+        $stats=pp_tg_inbox_tick($db);
+        if($receive)pp_tg_sync_sessions($db);
+        $stats+=pp_tg_dispatch($db)+pp_tg_cleanup_tick($db);
         pp_query($db,'UPDATE telegram_integration SET worker_seen_at=UTC_TIMESTAMP(),worker_state=? WHERE id=1',[$state]);
         return ['state'=>$state]+$stats;
     }finally{$db->query("SELECT RELEASE_LOCK('pp_tg_connection_test')");}

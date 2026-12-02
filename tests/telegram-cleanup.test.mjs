@@ -14,7 +14,7 @@ test('close or expiry releases only authorized bot chat temporary messages; noti
  assert.ok(q.includes('q.bot_id=? AND q.recipient=?'));assert.ok(q.includes('(s.id IS NULL OR s.closed_at IS NOT NULL)'));
  assert.ok(q.includes("state='sent' LIMIT 1"));assert.ok(q.includes('protected_alert'));
  assert.ok(q.includes("in_array($actor,$fresh['ids'],true)"));assert.ok(q.includes("pp_tg_call($token,'deleteMessages',['chat_id'=>$actor"));
- assert.ok(t.includes("['answerCallbackQuery','deleteMessages']"));
+ assert.ok(t.includes("['answerCallbackQuery','deleteMessages','setWebhook','deleteWebhook']"));
  assert.ok(!q.includes('DELETE FROM chat_messages'));assert.ok(!q.includes('DELETE FROM chat_conversations'));assert.ok(!q.includes('DELETE FROM telegram_outbox'));
  assert.ok(n.includes('pp_tg_cleanup_tick($db)'));assert.ok(d.includes('pp_tg_exit_session'));assert.ok(d.includes('pp_tg_close_session($db,$actor)'));
 });
