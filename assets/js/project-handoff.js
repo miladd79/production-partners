@@ -7,6 +7,8 @@ const q=s=>root.querySelector(s),qa=s=>[...root.querySelectorAll(s)];
 const art=q('#pp-ph-art'),inquiry=q('#pp-ph-inquiry'),form=q('#pp-ph-project-form'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
 if(!art||!inquiry||!form)return;
 let requestKey='',lastPayload='',sending=false,received=false;
+const receiptDialog=q('#pp-ph-success-dialog'),receiptButton=q('#pp-ph-view-receipt');
+let receiptReference='',outsideDown=false;
 let current=1,chosen=new Set(),artVisible=false,sectionVisible=false,entered=false,entranceComplete=false,cycleTimer=0,animations=[];
 const motion=()=>html.dataset.motion!=='off'&&!reduced.matches;
 const canRun=()=>entered&&entranceComplete&&sectionVisible&&artVisible&&!document.hidden&&motion()&&current===1;
@@ -42,13 +44,33 @@ function setStep(step,focus=true){current=step;root.dataset.stepCurrent=String(s
 }
 function payload(){
   const data={services:[...chosen].sort()};
-  for(const key of ['stage','brief','name','company','email','phone','timeline'])data[key]=form.elements[key].value.trim();
+  for(const key of ['stage','brief','name','company','email','phone','timeline'])data[key]=form.elements.namedItem(key).value.trim();
   return data;
+}
+function openReceipt(){
+  if(!receiptReference||!receiptDialog?.showModal||receiptDialog.open)return;
+  q('#pp-ph-modal-reference').textContent=receiptReference;
+  try{
+    receiptDialog.showModal();
+    q('#pp-ph-success-title').focus({preventScroll:true});
+  }catch{ /* The inline receipt remains usable if native dialog is unavailable. */ }
+}
+function closeReceipt(){if(receiptDialog?.open)receiptDialog.close();}
+if(receiptDialog?.showModal){
+  receiptButton.hidden=false;
+  receiptButton.addEventListener('click',openReceipt);
+  q('#pp-ph-success-close').addEventListener('click',closeReceipt);
+  q('#pp-ph-success-done').addEventListener('click',closeReceipt);
+  receiptDialog.addEventListener('pointerdown',e=>{outsideDown=e.target===receiptDialog;});
+  receiptDialog.addEventListener('click',e=>{if(outsideDown&&e.target===receiptDialog)closeReceipt();outsideDown=false;});
+  receiptDialog.addEventListener('cancel',e=>{e.preventDefault();closeReceipt();});
+  receiptDialog.addEventListener('close',()=>{outsideDown=false;if(current===4)receiptButton.focus({preventScroll:true});});
 }
 async function sendInquiry(){
   if(sending||received||current!==3)return;
   const status=q('#pp-ph-send-status'),button=q('#pp-ph-send'),edit=q('#pp-ph-edit');
-  const data=payload(),serialized=JSON.stringify(data);
+  let data,serialized;
+  try{data=payload();serialized=JSON.stringify(data);}catch{status.textContent='Unable to read your details. Please reload the page or email us directly.';return;}
   if(!requestKey||lastPayload!==serialized){
     if(!globalThis.crypto?.getRandomValues){status.textContent='Secure submission is unavailable. Please email us directly.';return;}
     requestKey=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -57,18 +79,23 @@ async function sendInquiry(){
   sending=true;button.disabled=true;edit.disabled=true;status.textContent='Sending your inquiry…';inquiry.setAttribute('aria-busy','true');
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
   try{
-    const response=await fetch('/api/inquiries/',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({...data,request_key:requestKey}),signal:controller.signal});
-    const result=await response.json();
-    if(!response.ok||result.ok!==true||!/^PP-[A-F0-9]{20}$/.test(result.reference||'')){
-      status.textContent=typeof result.error==='string'?result.error:'Unable to confirm receipt. Please retry.';
+    const response=await fetch(form.getAttribute('action'),{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({...data,request_key:requestKey}),signal:controller.signal});
+    let result;
+    try{result=await response.json();}catch{status.textContent='Unable to confirm receipt (HTTP '+response.status+'). Please retry with the same details.';return;}
+    if(!response.ok||result?.ok!==true||!/^PP-[A-F0-9]{20}$/.test(result?.reference||'')){
+      status.textContent=(typeof result?.error==='string'?result.error:'Unable to confirm receipt. Please retry.')+(/^[a-f0-9]{12}$/.test(result?.error_id||'')?' · Error ID: '+result.error_id:'');
       return;
     }
-    received=true;q('#pp-ph-reference').textContent=result.reference;
-    form.reset();chosen.clear();renderServices();q('#pp-ph-summary').replaceChildren();q('#pp-ph-chips').replaceChildren();setStep(4);
+    received=true;receiptReference=result.reference;
   }catch{status.textContent='Unable to confirm receipt. Retry with the same details or email us directly.';}
   finally{clearTimeout(timer);sending=false;button.disabled=false;edit.disabled=false;inquiry.removeAttribute('aria-busy');}
-
-}q('#pp-ph-continue').addEventListener('click',()=>setStep(2));q('#pp-ph-back').addEventListener('click',()=>setStep(1));q('#pp-ph-edit').addEventListener('click',()=>{if(!sending)setStep(2);});q('#pp-ph-send').addEventListener('click',sendInquiry);q('#pp-ph-new').addEventListener('click',()=>{requestKey='';lastPayload='';received=false;setStep(1);});qa('[data-service]').forEach(el=>el.addEventListener('click',()=>{const name=el.dataset.service;if(chosen.has(name))chosen.delete(name);else if(name==='Not sure yet'){chosen.clear();chosen.add(name);}else{chosen.delete('Not sure yet');chosen.add(name);}renderServices();}));form.addEventListener('submit',e=>{e.preventDefault();if(current===2&&validate()){summary();setStep(3);}});for(const id of ['brief','name','email'])q('#pp-ph-'+id).addEventListener('input',()=>{const el=q('#pp-ph-'+id);if(el.value.trim()&&el.checkValidity()){el.removeAttribute('aria-invalid');q('#pp-ph-'+id+'-error').hidden=true;}});q('#pp-ph-view-art').addEventListener('click',()=>{art.focus({preventScroll:true});art.scrollIntoView({block:'nearest',behavior:motion()?'smooth':'instant'});});// Stop whenever either the section or the artwork leaves the viewport.
+  if(received){
+    // A presentation failure must never change an already confirmed database result.
+    q('#pp-ph-reference').textContent=receiptReference;
+    form.reset();chosen.clear();renderServices();q('#pp-ph-summary').replaceChildren();q('#pp-ph-chips').replaceChildren();setStep(4);
+    openReceipt();
+  }
+}q('#pp-ph-continue').addEventListener('click',()=>setStep(2));q('#pp-ph-back').addEventListener('click',()=>setStep(1));q('#pp-ph-edit').addEventListener('click',()=>{if(!sending)setStep(2);});q('#pp-ph-send').addEventListener('click',sendInquiry);q('#pp-ph-new').addEventListener('click',()=>{requestKey='';lastPayload='';received=false;receiptReference='';q('#pp-ph-reference').textContent='';q('#pp-ph-modal-reference').textContent='';setStep(1);});qa('[data-service]').forEach(el=>el.addEventListener('click',()=>{const name=el.dataset.service;if(chosen.has(name))chosen.delete(name);else if(name==='Not sure yet'){chosen.clear();chosen.add(name);}else{chosen.delete('Not sure yet');chosen.add(name);}renderServices();}));form.addEventListener('submit',e=>{e.preventDefault();if(current===2&&validate()){summary();setStep(3);}});for(const id of ['brief','name','email'])q('#pp-ph-'+id).addEventListener('input',()=>{const el=q('#pp-ph-'+id);if(el.value.trim()&&el.checkValidity()){el.removeAttribute('aria-invalid');q('#pp-ph-'+id+'-error').hidden=true;}});q('#pp-ph-view-art').addEventListener('click',()=>{art.focus({preventScroll:true});art.scrollIntoView({block:'nearest',behavior:motion()?'smooth':'instant'});});// Stop whenever either the section or the artwork leaves the viewport.
 function syncVisibility(){if(sectionVisible&&!entered)startEntrance();if(!canRun())stopArt();else if(!art.hasAttribute('data-running')&&!art.hasAttribute('data-pulse'))updateArt();}
 if('IntersectionObserver' in window){
   if(motion()&&root.getBoundingClientRect().top>=innerHeight)root.setAttribute('data-ph-pending','');

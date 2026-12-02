@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 base=os.environ.get("PP_TEST_URL","http://127.0.0.1:8001").rstrip("/")
 origin=urlsplit(base).scheme+"://"+urlsplit(base).netloc
 if urlsplit(base).hostname not in ("127.0.0.1","localhost"): raise SystemExit("Loopback test only")
-url=origin+"/api/inquiries/"
+url=origin+"/api/inquiries/index.php"
 def post(payload, orig=origin):
     r=urllib.request.Request(url,data=json.dumps(payload).encode(),headers={"Content-Type":"application/json","Origin":orig},method="POST")
     try:

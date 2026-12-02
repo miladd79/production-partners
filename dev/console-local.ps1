@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Setup','Migrate','Serve','Prune')][string]$Action = 'Setup',
+    [ValidateSet('Setup','Migrate','Check','Serve','Prune')][string]$Action = 'Setup',
     [ValidateRange(1,65535)][int]$Port = 8001,
     [string]$Username = 'admin'
 )
@@ -52,10 +52,16 @@ if ($Action -eq 'Setup') {
 } elseif ($Action -eq 'Migrate') {
     & $phpExe dev/console-admin.php migrate
     if ($LASTEXITCODE -ne 0) { throw 'Migration failed.' }
+} elseif ($Action -eq 'Check') {
+    & $phpExe dev/console-admin.php check
+    if ($LASTEXITCODE -ne 0) { throw 'Readiness check failed. Review the preceding error; do not delete your database.' }
 } elseif ($Action -eq 'Prune') {
     & $phpExe dev/console-admin.php prune
     if ($LASTEXITCODE -ne 0) { throw 'Prune failed.' }
 } else {
+    & $phpExe dev/console-admin.php check
+    if ($LASTEXITCODE -ne 0) { Write-Warning 'Console/inquiry database is not ready. The landing may run, but submissions can fail. Run -Action Check or Migrate.' }
+    Write-Host "Landing: http://127.0.0.1:$Port/"
     Write-Host "Partner Console: http://127.0.0.1:$Port/partner-console/"
     & $phpExe -S "127.0.0.1:$Port" -t $repo
 }

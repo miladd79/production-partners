@@ -22,6 +22,25 @@ try {
             pp_inquiry_migrate($db);
         } finally { $db->query("SELECT RELEASE_LOCK('pp_console_migrate')"); }
         echo "Migrations 13.2.001 and 13.3.001 ready.\n";
+    } elseif ($command==='check') {
+        echo "Database connection: OK\n";
+        if (strlen(pp_env('PP_CONSOLE_KEY'))<32) throw new RuntimeException('Console key is missing or too short');
+        echo "Console key: configured\n";
+        $versions=$db->query('SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN);
+        foreach (['13.2.001','13.3.001'] as $version) {
+            if (!in_array($version,$versions,true)) throw new RuntimeException('Missing migration '.$version.'; run -Action Migrate');
+            echo "Migration $version: OK\n";
+        }
+        // Check actual columns and tables, not only migration markers.
+        foreach ([
+            'SELECT id,public_reference,request_key,payload_hash,name,company,email,phone,brief,stage,timeline,status,browser,device,created_at,updated_at FROM project_inquiries LIMIT 0',
+            'SELECT inquiry_id,service FROM inquiry_services LIMIT 0',
+            'SELECT id,inquiry_id,admin_id,kind,note,created_at FROM inquiry_notes LIMIT 0',
+            'SELECT bucket_key,window_started,attempts FROM inquiry_rate_limits LIMIT 0',
+            'SELECT id,password_hash FROM admin_users LIMIT 0'
+        ] as $sql) $db->query($sql);
+        echo "Inquiry schema: OK\n";
+        echo "Read-only readiness check complete. No inquiry was created.\n";
     } elseif ($command==='create-admin') {
         $name=pp_username($argv[2]??'admin'); if (!pp_valid_username($name)) throw new RuntimeException('Username must be 3–48 ASCII letters, numbers, dot, dash or underscore');
         if ((int)$db->query("SELECT GET_LOCK('pp_console_bootstrap',10)")->fetchColumn()!==1) throw new RuntimeException('Bootstrap lock unavailable');
@@ -37,5 +56,5 @@ try {
         $db->exec('DELETE FROM inquiry_rate_limits WHERE window_started<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY)');
         $db->exec('DELETE FROM admin_sessions WHERE expires_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 7 DAY)');
         $db->exec('DELETE FROM admin_audit_logs WHERE occurred_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 90 DAY)'); echo "Pruned expired records.\n";
-    } else { fwrite(STDERR,"Usage: php dev/console-admin.php migrate|create-admin [username]|prune\n"); exit(2); }
+    } else { fwrite(STDERR,"Usage: php dev/console-admin.php migrate|check|create-admin [username]|prune\n"); exit(2); }
 } catch(Throwable $e) { fwrite(STDERR,"Console command failed: ".$e->getMessage()."\n"); exit(1); }

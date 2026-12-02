@@ -5,7 +5,27 @@ require dirname(__DIR__,2).'/partner-console/core.php';
 require dirname(__DIR__,2).'/partner-console/inquiries.php';
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-store');header('X-Content-Type-Options: nosniff');header('X-Robots-Tag: noindex, nofollow');
-function pp_inquiry_response(int $code,array $payload): never { http_response_code($code);echo json_encode($payload,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit; }
+function pp_inquiry_response(int $code,array $payload): never {
+    http_response_code($code);
+    echo json_encode($payload,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+function pp_inquiry_unavailable(Throwable $e): never {
+    $ticket=bin2hex(random_bytes(6));
+    $state=$e instanceof PDOException?(string)($e->errorInfo[0]??$e->getCode()):'';
+    $driver=$e instanceof PDOException?(string)($e->errorInfo[1]??''):'';
+    $state=preg_match('/\A[A-Z0-9]{5}\z/',$state)?$state:'n/a';
+    $driver=ctype_digit($driver)?$driver:'n/a';
+    // Never log the request body, SQL values, connection details or exception message.
+    error_log("Project inquiry [$ticket] ".get_class($e)." SQLSTATE=$state driver=$driver");
+    $error='Unable to confirm receipt. Please try again or email us directly.';
+    if(pp_local()) {
+        if(in_array($driver,['1146','1054'],true)) $error='Local inquiry schema is incomplete. Run the console Migrate action and retry.';
+        elseif(in_array($driver,['1044','1045','1049','2002','2003','2006','2013'],true)) $error='Local database connection failed. Run the console Check action.';
+        else $error='Local submission failed. Run the console Check action and inspect the PHP terminal.';
+    }
+    pp_inquiry_response(503,['error'=>$error,'error_id'=>$ticket]);
+}
 if (($_SERVER['REQUEST_METHOD']??'')!=='POST') {header('Allow: POST');pp_inquiry_response(405,['error'=>'Method not allowed.']);}
 if (!pp_https()&&!pp_local()) pp_inquiry_response(404,['error'=>'Unavailable.']);
 $host=$_SERVER['HTTP_HOST']??'';
@@ -24,4 +44,4 @@ try {
 } catch(JsonException|InvalidArgumentException $e) { pp_inquiry_response(422,['error'=>'Please check your project details and try again.']); }
 catch(DomainException $e) { pp_inquiry_response(409,['error'=>'This submission reference is already used. Contact us directly if you need to amend a submitted inquiry.']); }
 catch(OverflowException $e) { header('Retry-After: 900');pp_inquiry_response(429,['error'=>'Too many inquiries. Please wait before trying again.']); }
-catch(Throwable $e) { error_log('Project inquiry: '.get_class($e));pp_inquiry_response(503,['error'=>'Unable to confirm receipt. Please try again or email us directly.']); }
+catch(Throwable $e) { pp_inquiry_unavailable($e); }
