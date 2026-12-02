@@ -2,7 +2,8 @@
 (()=>{
   const dialog=document.querySelector('#crm-inquiry-dialog');if(!dialog?.showModal)return;
   const body=dialog.querySelector('[data-crm-body]'),title=dialog.querySelector('#crm-dialog-title');
-  let opener=null,detailURL=null,controller=null,busy=false,dirty=false,refreshing=false,outside=false;
+  let opener=null,detailURL=null,controller=null,busy=false,dirty=false,refreshing=false,outside=false,activeTab='overview';
+  const announcement=dialog.querySelector('[data-crm-announcement]');
   const error=message=>{const p=document.createElement('p');p.className='notice';p.setAttribute('role','alert');p.textContent=message;return p;};
   async function load(url,options={},signal){
     const timeout=new AbortController(),abort=()=>timeout.abort();
@@ -19,12 +20,37 @@
     }catch(e){if(e.name==='AbortError'&&!signal?.aborted)throw Error('Request timed out.');throw e;}
     finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
   }
+  function selectTab(key,focus=false){
+    const tabs=[...body.querySelectorAll('[data-crm-tab]')],panels=[...body.querySelectorAll('[data-crm-panel]')];
+    if(!tabs.some(t=>t.dataset.crmTab===key))return;
+    activeTab=key;
+    for(const tab of tabs){const selected=tab.dataset.crmTab===key;tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;if(selected&&focus)tab.focus({preventScroll:true});}
+    for(const panel of panels)panel.hidden=panel.dataset.crmPanel!==key;
+  }
+  function renderDetail(record,key='overview',draft=''){
+    body.replaceChildren(record);
+    const nav=body.querySelector('[data-crm-tabs]');
+    if(nav){
+      nav.hidden=false;nav.setAttribute('role','tablist');
+      for(const tab of nav.querySelectorAll('[data-crm-tab]')){const k=tab.dataset.crmTab;tab.id='crm-record-tab-'+k;tab.setAttribute('role','tab');tab.setAttribute('aria-controls','crm-record-panel-'+k);}
+      for(const panel of body.querySelectorAll('[data-crm-panel]')){const k=panel.dataset.crmPanel;panel.id='crm-record-panel-'+k;panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby','crm-record-tab-'+k);panel.tabIndex=0;}
+      selectTab(key);
+    }
+    const note=body.querySelector('textarea[name=note]');if(note&&draft)note.value=draft;
+  }
+  body.addEventListener('click',e=>{const tab=e.target.closest?.('[data-crm-tab]');if(tab)selectTab(tab.dataset.crmTab,true);});
+  body.addEventListener('keydown',e=>{
+    const tab=e.target.closest?.('[data-crm-tab]');if(!tab||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+    const tabs=[...body.querySelectorAll('[data-crm-tab]')];const index=tabs.indexOf(tab);
+    const next=e.key==='Home'?0:e.key==='End'?tabs.length-1:(index+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+    e.preventDefault();selectTab(tabs[next].dataset.crmTab,true);
+  });
   async function open(link){
     if(dialog.open||refreshing)return;
     opener=link;detailURL=new URL(link.href,location.href);detailURL.searchParams.set('fragment','inquiry');
-    body.textContent='Loading inquiry…';dialog.showModal();title.focus({preventScroll:true});
+    activeTab='overview';announcement.textContent='Loading inquiry…';body.textContent='Loading inquiry…';dialog.showModal();dialog.scrollTop=0;title.focus({preventScroll:true});
     controller=new AbortController();const current=controller;
-    try{const detail=await load(detailURL,{},current.signal);if(dialog.open&&controller===current)body.replaceChildren(detail);}
+    try{const detail=await load(detailURL,{},current.signal);if(dialog.open&&controller===current){renderDetail(detail);announcement.textContent='Inquiry details loaded.';}}
     catch(e){if(dialog.open&&controller===current&&e.name!=='AbortError')body.replaceChildren(error(e.message));}
   }
   async function refresh(){
@@ -53,17 +79,19 @@
     if(dirty){dirty=false;refreshing=true;try{await refresh();}catch{document.querySelector('.crm-inbox')?.prepend(error('Changes may be saved. Reload the inbox for current data.'));}finally{refreshing=false;}}
     const next=[...document.querySelectorAll('[data-crm-open]')].find(a=>a.getAttribute('href')===href);
     (next||document.querySelector('.crm-filters input[name=q]'))?.focus({preventScroll:true});
-    body.replaceChildren();opener=null;detailURL=null;
+    body.replaceChildren();announcement.textContent='';activeTab='overview';opener=null;detailURL=null;
   });
   dialog.addEventListener('submit',async e=>{
     if(!(e.target instanceof HTMLFormElement))return;
     e.preventDefault();if(busy||!detailURL)return;
     const form=e.target;
     const data=new URLSearchParams(new FormData(form));
+    const tab=activeTab,action=form.dataset.crmAction,draft=body.querySelector('textarea[name=note]')?.value||'';
+    announcement.textContent='Saving changes…';
     busy=true;dialog.setAttribute('aria-busy','true');dirty=true;
     const buttons=[...dialog.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);
-    try{body.replaceChildren(await load(detailURL,{method:'POST',body:data}));}
-    catch(e){form.prepend(error(e.message+' Your input is retained; check the record before retrying.'));}
+    try{const record=await load(detailURL,{method:'POST',body:data});const message=record.querySelector('[role=status]')?.textContent?.trim()||'';renderDetail(record,action==='note'?'activity':tab,action==='note'&&message==='Internal note saved.'?'':draft);announcement.textContent=message||'Inquiry updated.';const notice=body.querySelector('[role=status]');if(notice){notice.tabIndex=-1;notice.focus({preventScroll:true});}else body.querySelector('[data-crm-action="'+(action==='note'?'note':'status')+'"] button')?.focus({preventScroll:true});}
+    catch(e){announcement.textContent='Unable to confirm changes.';form.prepend(error(e.message+' Your input is retained; check the record before retrying.'));}
     finally{busy=false;dialog.removeAttribute('aria-busy');buttons.forEach(b=>b.disabled=false);}
   });
 })();

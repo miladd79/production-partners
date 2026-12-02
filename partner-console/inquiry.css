@@ -60,3 +60,72 @@ html:has(#crm-inquiry-dialog[open]){overflow:hidden}
 @keyframes crm-dialog-enter{from{opacity:0;transform:translateY(12px) scale(.99)}to{opacity:1;transform:none}}
 @media(max-width:760px){.crm-dialog .crm-detail{grid-template-columns:1fr}.crm-dialog-body{padding:12px}.crm-dialog-header{padding:12px 14px}}
 @media(prefers-reduced-motion:reduce){.crm-dialog[open]{animation:none}}
+
+/* Phase 13.3.3 — inquiry record, not a generic stacked form. */
+.crm-record{display:grid;gap:16px;min-width:0}
+.crm-record [hidden]{display:none!important}
+.crm-record-icon{width:20px;height:20px;flex:none}
+.crm-record-summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 20px;align-items:center;padding:18px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.crm-record-identity{display:flex;align-items:center;gap:12px;min-width:0}
+.crm-record-avatar{width:50px;height:50px;display:grid;place-items:center;flex:none;background:var(--surface3);color:var(--green);border:1px solid var(--line);border-radius:11px}
+.crm-record-avatar .crm-record-icon{width:25px;height:25px}
+.crm-record-person{min-width:0;overflow-wrap:anywhere}
+.crm-record-ref{font-size:10px;font-weight:750;letter-spacing:.1em;color:var(--muted);font-variant-numeric:tabular-nums}
+.crm-record-person h2{font-size:clamp(21px,2.6vw,28px);line-height:1.18;margin:3px 0}
+.crm-record-person p{color:var(--muted);font-size:12px}
+.crm-record-state{display:grid;justify-items:end;gap:8px}
+.crm-record-received{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:11px;flex-wrap:wrap}
+.crm-record-received .crm-record-icon{width:14px;height:14px}
+.crm-record-status-form{grid-column:1/-1;display:flex;align-items:end;gap:9px;padding-top:13px;border-top:1px solid var(--line)}
+.crm-record-status-form .field{display:grid;gap:4px;width:min(100%,230px)}
+.crm-record-status-form .btn{min-height:41px}
+.crm-record-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
+.crm-record-tabs button{display:flex;align-items:center;gap:8px;white-space:nowrap;padding:10px 15px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font-weight:650}
+.crm-record-tabs button[aria-selected=true]{color:var(--green);border-bottom-color:var(--green)}
+.crm-record-tabs .crm-record-icon{width:17px;height:17px}
+.crm-record-tab-count{font-size:10px;border-radius:20px;background:var(--surface3);padding:1px 7px;color:var(--ink)}
+.crm-record-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px;align-items:start}
+.crm-record-column{display:grid;gap:14px;min-width:0}
+.crm-record-card{display:grid;gap:14px;min-width:0;padding:17px;border:1px solid var(--line);border-radius:11px;background:var(--surface)}
+.crm-record-heading{display:flex;gap:10px;align-items:center;min-width:0}
+.crm-record-heading>.crm-record-icon{box-sizing:content-box;width:20px;height:20px;padding:8px;background:var(--surface2);border:1px solid var(--line);border-radius:8px;color:var(--green)}
+.crm-record-heading h3{font-size:16px;line-height:1.25}
+.crm-record-heading p{font-size:11px;color:var(--muted);margin-top:3px}
+.crm-record-brief{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;font-size:14px;padding:14px;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.crm-record-label,.crm-record dt{font-size:10px;font-weight:650;letter-spacing:.055em;text-transform:uppercase;color:var(--muted)}
+.crm-record-services{display:grid;gap:7px}
+.crm-service-chips{display:flex;flex-wrap:wrap;gap:6px}
+.crm-service-chips span,.crm-record-medium{padding:4px 9px;border-radius:6px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font-size:11px;font-weight:650}
+.crm-service-chips .crm-record-empty{color:var(--muted);font-weight:400}
+.crm-record dl{margin:0;min-width:0}
+.crm-record dd{margin:4px 0 0;overflow-wrap:anywhere;font-size:13px}
+.crm-record-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-top:12px;border-top:1px solid var(--line)}
+.crm-record-contact{display:grid;gap:11px}
+.crm-record-contact>div{display:flex;align-items:flex-start;gap:9px;min-width:0;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.crm-record-contact>div>div{min-width:0}
+.crm-record-contact>.crm-record-icon,.crm-record-contact>div>.crm-record-icon{width:16px;height:16px;margin-top:2px;color:var(--muted)}
+.crm-record-contact a{text-decoration:none;color:var(--ink)}
+.crm-record-contact a:hover{text-decoration:underline}
+.crm-record-email{justify-content:flex-start;text-decoration:none}
+.crm-record-email span{margin-left:auto}
+.crm-record-email .crm-record-icon{width:16px;height:16px}
+.crm-record-source{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.crm-record-source strong{font:600 23px/1.2 var(--display);color:var(--green);overflow-wrap:anywhere}
+.crm-record-host{color:var(--muted);font-size:12px;overflow-wrap:anywhere;margin-top:-7px}
+.crm-record-times{display:grid;gap:10px;padding-top:12px;border-top:1px solid var(--line)}
+.crm-record-activity{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px;align-items:start}
+.crm-record-compose .field{display:grid;gap:6px}
+.crm-record-compose textarea{width:100%;resize:vertical}
+.crm-record-timeline{display:grid;gap:0}
+.crm-record-event{position:relative;display:grid;grid-template-columns:32px minmax(0,1fr);gap:11px;padding-bottom:18px}
+.crm-record-event:not(:last-child):before{content:'';position:absolute;left:15px;top:32px;bottom:0;width:1px;background:var(--line)}
+.crm-record-event:last-child{padding-bottom:0}
+.crm-record-event-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:var(--surface2);border:1px solid var(--line);color:var(--green)}
+.crm-record-event-icon .crm-record-icon{width:16px;height:16px}
+.crm-record-event-meta{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 8px}
+.crm-record-event p{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px;line-height:1.6}
+.crm-record-announcement{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.crm-dialog{width:min(1100px,calc(100% - 28px))}
+.crm-dialog-body{padding:16px 20px 20px}
+@media(max-width:760px){.crm-record-layout,.crm-record-activity{grid-template-columns:1fr}.crm-dialog-body{padding:12px}.crm-record-summary{padding:13px;gap:12px}.crm-record-state{grid-column:1/-1;justify-items:start;display:flex;align-items:center;flex-wrap:wrap}.crm-record-card{padding:14px}.crm-record-tabs button{padding:10px}.crm-record-status-form .field{flex:1;min-width:0}}
+@media(max-width:360px){.crm-record-grid{grid-template-columns:1fr}.crm-record-avatar{width:40px;height:40px}}
