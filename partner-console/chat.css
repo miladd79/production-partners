@@ -112,3 +112,7 @@
 .lc-revoke-btn:disabled{opacity:.55;cursor:wait}
 .lc-revoke-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:12px}
 .lc-revoke-feedback:empty{display:none}
+
+/* Keep chat text field focus subtle and scoped to the chat workspace. */
+.lc-workspace .lc-compose textarea:focus,.lc-workspace .lc-inbox input[type=search]:focus{border-color:var(--green);outline:none;box-shadow:none}
+@media(forced-colors:active){.lc-workspace .lc-compose textarea:focus,.lc-workspace .lc-inbox input[type=search]:focus{outline:1px solid Highlight;outline-offset:1px}}
