@@ -91,6 +91,7 @@ if(receiptDialog?.showModal){
   receiptDialog.addEventListener('close',()=>{clearCopyToast();outsideDown=false;if(current===4)receiptButton.focus({preventScroll:true});});
 }
 async function sendInquiry(){
+if(html.dataset.heatmapPreview==='1')return;
   if(sending||received||current!==3)return;
   const status=q('#pp-ph-send-status'),button=q('#pp-ph-send'),edit=q('#pp-ph-edit');
   let data,serialized;
@@ -133,6 +134,7 @@ reduced.addEventListener?.('change',syncPreference);
 root.addEventListener('focusin',()=>{if(!entranceComplete){finishEntrance();syncVisibility();}});
 form.hidden=false;q('.pp-ph-steps').hidden=false;root.setAttribute('data-ph-ready','');
 setStep(1,false);q('button[type="submit"]').disabled=false;
+if(html.dataset.heatmapPreview==='1')window.ppPreviewInquiryStep=step=>{if(step>=1&&step<=4){if(step===4){q('#pp-ph-reference').textContent='PREVIEW';}setStep(step,false);}};
 
 }
 if(typeof document!=='undefined')initProjectHandoff();

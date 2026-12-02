@@ -1,5 +1,6 @@
 // Phase 13.5.2: independent hero and selected-work reporting without changing scroll motion.
 (()=>{
+ if(document.documentElement.dataset.heatmapPreview==='1'||window.top!==window.self)return;
  const root=document.documentElement,box=document.querySelector('#pp-analytics-choice'),trigger=document.querySelector('#pp-an-trigger');
  if(!box||!trigger)return;
  const enabled=root.dataset.analyticsEnabled==='1'&&navigator.globalPrivacyControl!==true&&!navigator.webdriver;
@@ -159,13 +160,14 @@
   const target=element(e,el);if(!target)return;
   const extra={element:target};
   if(!isShared(el.id)&&el.id!=='project-handoff'&&!(el.id==='site-header'&&state(el)==='menu-open')){if(e.detail===0)return;const p=position(e,el);if(!p)return;Object.assign(extra,p);}
+  Object.assign(extra,window.PPHeatmapAnchors?.sample(el,e.target,e.clientX,e.clientY)||{});
   if(isShared(el.id)||el.id==='site-header')observeSection(el,sectionObservation(el));
   enqueue('click',el,extra);
  }
  function pointer(e){
   if(!active||!visible()||overlay()||!e.isTrusted||e.pointerType!=='mouse'||performance.now()-lastPointer<500)return;
   const el=interactionSection(e.target);if(!el||isShared(el.id)||el.id==='project-handoff'||(el.id==='site-header'&&state(el)==='menu-open')||!element(e,el))return;
-  const p=position(e,el);if(!p)return;lastPointer=performance.now();lastActivity=lastPointer;enqueue('pointer',el,p);
+  const p=position(e,el);if(!p)return;lastPointer=performance.now();lastActivity=lastPointer;enqueue('pointer',el,{...p,...(window.PPHeatmapAnchors?.sample(el,e.target,e.clientX,e.clientY)||{})});
  }
  function interact(e){if(active&&e.isTrusted&&visible()&&!overlay())lastActivity=performance.now();}
  function observeSection(el,observation){

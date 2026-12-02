@@ -62,6 +62,11 @@ function pp_analytics_country_label(?string $code,string $scope):string{
     return PP_ANALYTICS_COUNTRY_NAMES[$code]??$code;
 }
 const PP_ANALYTICS_COUNTRY_NAMES=['CA'=>'Canada','US'=>'United States','GB'=>'United Kingdom','AU'=>'Australia','NZ'=>'New Zealand','DE'=>'Germany','FR'=>'France','IR'=>'Iran','AE'=>'United Arab Emirates','TR'=>'Türkiye','IN'=>'India','CN'=>'China','JP'=>'Japan','KR'=>'South Korea','BR'=>'Brazil','MX'=>'Mexico','ES'=>'Spain','IT'=>'Italy','NL'=>'Netherlands','BE'=>'Belgium','CH'=>'Switzerland','AT'=>'Austria','SE'=>'Sweden','NO'=>'Norway','DK'=>'Denmark','FI'=>'Finland','IE'=>'Ireland','PL'=>'Poland','PT'=>'Portugal','SA'=>'Saudi Arabia','QA'=>'Qatar','SG'=>'Singapore','HK'=>'Hong Kong','TW'=>'Taiwan','ZA'=>'South Africa','PK'=>'Pakistan','BD'=>'Bangladesh','EG'=>'Egypt','RU'=>'Russia','UA'=>'Ukraine','ID'=>'Indonesia','MY'=>'Malaysia','TH'=>'Thailand','VN'=>'Vietnam','PH'=>'Philippines','GR'=>'Greece','RO'=>'Romania','CZ'=>'Czechia','IL'=>'Israel','IQ'=>'Iraq','AF'=>'Afghanistan','AM'=>'Armenia','AZ'=>'Azerbaijan','GE'=>'Georgia','OM'=>'Oman','KW'=>'Kuwait','BH'=>'Bahrain','JO'=>'Jordan','LB'=>'Lebanon','PS'=>'Palestine','AR'=>'Argentina','CL'=>'Chile','CO'=>'Colombia','PE'=>'Peru','NG'=>'Nigeria','KE'=>'Kenya','MA'=>'Morocco','TN'=>'Tunisia','DZ'=>'Algeria'];
+function pp_analytics_anchor_migrate(PDO $db):void{
+    if(pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['13.5.002'])->fetch())return;
+    $db->exec("ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS anchor_id VARCHAR(48) CHARACTER SET ascii COLLATE ascii_bin NULL, ADD COLUMN IF NOT EXISTS anchor_x_bp SMALLINT UNSIGNED NULL, ADD COLUMN IF NOT EXISTS anchor_y_bp SMALLINT UNSIGNED NULL");
+    pp_query($db,'INSERT INTO schema_migrations(version) VALUES (?)',['13.5.002']);
+}
 function pp_analytics_precision_migrate(PDO $db):void{
     if(pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['13.5.001'])->fetch())return;
     $db->exec("ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS x_bp SMALLINT UNSIGNED NULL, ADD COLUMN IF NOT EXISTS y_bp SMALLINT UNSIGNED NULL, ADD COLUMN IF NOT EXISTS geometry_key VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NULL");
@@ -107,7 +112,7 @@ function pp_analytics_state(string $section,mixed $state):string{
     return $state;
 }
 function pp_analytics_event(mixed $raw):array{
-    if(!is_array($raw)||array_is_list($raw)||array_diff(array_keys($raw),['id','page','seq','type','section','state','element','viewport','theme','layout','x','y','metric','offset','x_bp','y_bp','geometry']))throw new InvalidArgumentException('Invalid event fields');
+    if(!is_array($raw)||array_is_list($raw)||array_diff(array_keys($raw),['id','page','seq','type','section','state','element','viewport','theme','layout','x','y','metric','offset','x_bp','y_bp','geometry','anchor','ax','ay']))throw new InvalidArgumentException('Invalid event fields');
     $type=pp_analytics_enum($raw['type']??null,PP_ANALYTICS_TYPES);
     $section=pp_analytics_enum($raw['section']??null,$type==='page_view'?['page']:array_merge(array_keys(PP_ANALYTICS_SECTIONS),[PP_ANALYTICS_LEGACY_SECTION]));
     $element=pp_analytics_enum($raw['element']??null,['section','header-menu','header-theme','header-brand','header-contact','header-home','header-work','header-website','hero-project-cta','hero-explore-work','hero-scroll-explore','hero-video-toggle','work-card-1','work-card-2','work-card-3','work-card-4','work-card-5','service-tab','stage-nav','review-nav','faq-nav','faq-question','inquiry-service','inquiry-continue','inquiry-back','inquiry-edit','inquiry-send','inquiry-review','inquiry-received']);
@@ -131,6 +136,11 @@ function pp_analytics_event(mixed $raw):array{
         if(!$spatial)throw new InvalidArgumentException('Unexpected spatial geometry');
         $precision=['x_bp'=>pp_analytics_int($raw['x_bp']??null,0,10000),'y_bp'=>pp_analytics_int($raw['y_bp']??null,0,10000),'geometry'=>pp_analytics_geometry($raw['geometry']??null)];
         if(abs($precision['x_bp']/100-$x)>.51||abs($precision['y_bp']/100-$y)>.51)throw new InvalidArgumentException('Coordinate mismatch');
+    }
+    if(array_key_exists('anchor',$raw)||array_key_exists('ax',$raw)||array_key_exists('ay',$raw)){
+        if(!in_array($type,['click','pointer'],true))throw new InvalidArgumentException('Unexpected anchor');
+        static $registry=null;$registry??=require __DIR__.'/heatmap-anchor-registry.php';
+        $precision+=['anchor'=>pp_analytics_enum($raw['anchor']??null,$registry[$section]??[]),'ax'=>pp_analytics_int($raw['ax']??null,0,10000),'ay'=>pp_analytics_int($raw['ay']??null,0,10000)];
     }
     return ['id'=>pp_analytics_token($raw['id']??null,32),'page'=>pp_analytics_token($raw['page']??null,32),'seq'=>pp_analytics_int($raw['seq']??null,1,1000000),'type'=>$type,'section'=>$section,'state'=>pp_analytics_state($section,$raw['state']??null),'element'=>$element,'viewport'=>pp_analytics_enum($raw['viewport']??null,['mobile','tablet','desktop']),'theme'=>pp_analytics_enum($raw['theme']??null,['light','dark']),'layout'=>pp_analytics_enum($raw['layout']??null,[PP_ANALYTICS_LAYOUT]),'x'=>$x,'y'=>$y,'metric'=>$metric,'offset'=>pp_analytics_int($raw['offset']??null,0,86400000)]+$precision;
 }
@@ -198,7 +208,7 @@ function pp_analytics_store(PDO $db,string $token,array $events,array $source,st
         }else $sid=$session['id'];
         $count=$active=$clicks=$views=0;
         foreach($events as $e){
-            $s=pp_query($db,'INSERT INTO analytics_events(event_key,session_id,page_key,sequence_no,event_type,section_id,component_state,element_id,viewport,theme,layout_version,x,y,metric,offset_ms,x_bp,y_bp,geometry_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[$e['id'],$sid,$e['page'],$e['seq'],$e['type'],$e['section'],$e['state'],$e['element'],$e['viewport'],$e['theme'],$e['layout'],$e['x'],$e['y'],$e['metric'],$e['offset'],$e['x_bp']??null,$e['y_bp']??null,$e['geometry']??null]);
+            $s=pp_query($db,'INSERT INTO analytics_events(event_key,session_id,page_key,sequence_no,event_type,section_id,component_state,element_id,viewport,theme,layout_version,x,y,metric,offset_ms,x_bp,y_bp,geometry_key,anchor_id,anchor_x_bp,anchor_y_bp) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[$e['id'],$sid,$e['page'],$e['seq'],$e['type'],$e['section'],$e['state'],$e['element'],$e['viewport'],$e['theme'],$e['layout'],$e['x'],$e['y'],$e['metric'],$e['offset'],$e['x_bp']??null,$e['y_bp']??null,$e['geometry']??null,$e['anchor']??null,$e['ax']??null,$e['ay']??null]);
             $count+=$s->rowCount();if($e['type']==='engagement')$active+=$e['metric'];if($e['type']==='click')$clicks++;if($e['type']==='page_view')$views++;
         }
         pp_query($db,'UPDATE visitor_sessions SET last_seen_at=UTC_TIMESTAMP(),event_count=event_count+?,active_ms=active_ms+?,click_count=click_count+?,page_views=page_views+? WHERE id=?',[$count,$active,$clicks,$views,$sid]);

@@ -1,4 +1,5 @@
 <?php
+$heatmapPreview=defined('PP_HEATMAP_PREVIEW')&&PP_HEATMAP_PREVIEW===true;
 $media = require __DIR__ . '/config/media.php';
 $site = require __DIR__ . '/config/site.php';
 function e($v): string { return htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
@@ -78,8 +79,9 @@ $analyticsProductionAuto = !$debug && getenv('PP_ANALYTICS_ENABLED')==='1'
     && in_array(strtolower((string)($_SERVER['HTTPS']??'')), ['on','1'], true);
 require __DIR__ . '/components/icons.php';
 ?><!doctype html>
-<html lang="en-CA" data-analytics-local-auto="<?= $analyticsLocalAuto ? '1' : '0' ?>" data-analytics-production-auto="<?= $analyticsProductionAuto ? '1' : '0' ?>" data-analytics-enabled="<?= (!$debug && getenv('PP_ANALYTICS_ENABLED')==='1' && (($isLocalHost && PHP_SAPI==='cli-server' && in_array($_SERVER['REMOTE_ADDR']??'', ['127.0.0.1','::1'], true)) || in_array(strtolower((string)($_SERVER['HTTPS']??'')), ['on','1'], true)))?'1':'0' ?>" data-hero-mode="<?= e($heroMode) ?>"<?= $debug ? ' data-debug="1"' : '' ?><?= $performanceDebug ? ' data-performance-debug="1"' : '' ?>>
+<html lang="en-CA"<?= $heatmapPreview ? ' data-heatmap-preview="1" data-preview-theme="'.e($heatmapFilters['theme']).'" data-preview-section="'.e($heatmapFilters['section']).'" data-preview-state="'.e($heatmapFilters['state']).'"' : '' ?> data-analytics-local-auto="<?= !$heatmapPreview && $analyticsLocalAuto ? '1' : '0' ?>" data-analytics-production-auto="<?= !$heatmapPreview && $analyticsProductionAuto ? '1' : '0' ?>" data-analytics-enabled="<?= (!$heatmapPreview && !$debug && getenv('PP_ANALYTICS_ENABLED')==='1' && (($isLocalHost && PHP_SAPI==='cli-server' && in_array($_SERVER['REMOTE_ADDR']??'', ['127.0.0.1','::1'], true)) || in_array(strtolower((string)($_SERVER['HTTPS']??'')), ['on','1'], true)))?'1':'0' ?>" data-hero-mode="<?= e($heroMode) ?>"<?= $debug ? ' data-debug="1"' : '' ?><?= $performanceDebug ? ' data-performance-debug="1"' : '' ?>>
 <head>
+<?php if($heatmapPreview): ?><base href="/"><meta name="robots" content="noindex,nofollow"><?php endif; ?>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script><?php readfile(__DIR__ . "/assets/js/theme-boot.js"); ?></script>
@@ -115,17 +117,18 @@ require __DIR__ . '/components/icons.php';
 <?php /* Sync boot: hash cleanup + manual scroll restoration before body/deferred modules. */ ?>
 <script id="boot-scroll"><?php readfile(__DIR__ . '/assets/js/boot-scroll.js'); ?></script>
 <?php if ($debug && !$performanceDebug): ?><script src="assets/js/debug-boot.js"></script><?php endif; ?>
-<script type="module" src="assets/js/theme.js"></script>
-<script type="module" src="assets/js/main.js"></script>
+<script type="module" src="assets/js/theme.js?v=13.5.4"></script>
+<script type="module" src="assets/js/main.js?v=13.5.4"></script>
 <script type="module" src="assets/js/beyond-design.js"></script>
 <script type="module" src="assets/js/why-partner.js"></script>
 <script type="module" src="assets/js/how-we-work.js"></script>
 <script type="module" src="assets/js/partnership.js"></script>
 <script type="module" src="assets/js/testimonials.js"></script>
 <script type="module" src="assets/js/faq.js"></script>
-<script type="module" src="assets/js/project-handoff.js?v=13.3.2"></script>
+<script type="module" src="assets/js/project-handoff.js?v=13.5.4"></script>
 <script type="module" src="assets/js/footer.js"></script>
-<script defer src="assets/js/analytics.js?v=13.5.3"></script>
+<script defer src="assets/js/heatmap-anchors.js?v=13.5.4"></script>
+<?php if($heatmapPreview): ?><link rel="stylesheet" href="/partner-console/heatmap-preview.css?v=13.5.4"><script defer src="/partner-console/heatmap-preview.js?v=13.5.4"></script><?php else: ?><script defer src="assets/js/analytics.js?v=13.5.4"></script><?php endif; ?>
 </head>
 <body id="page-top" data-hero-mode="<?= e($heroMode) ?>">
 <a class="skip-link" href="#main">Skip to content</a>

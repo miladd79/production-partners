@@ -1,6 +1,7 @@
 export function initTheme() {
   const root = document.documentElement;
   const theme = document.querySelector('.theme-toggle');
+  if(root.dataset.heatmapPreview==='1'){if(theme){theme.disabled=false;theme.setAttribute('aria-pressed',String(root.dataset.theme==='dark'));}return;}
   const motion = document.querySelector('.motion-preference');
   const system = matchMedia('(prefers-color-scheme: dark)');
   let explicit = false, switchingTimer;

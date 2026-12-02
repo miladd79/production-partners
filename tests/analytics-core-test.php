@@ -51,4 +51,11 @@ check(rejects(array_replace($precise,['x_bp'=>2000])),'inconsistent coordinate r
 $header=array_replace($precise,['section'=>'site-header','state'=>'default','element'=>'header-theme']);
 check(pp_analytics_event($header)['section']==='site-header','header spatial click');
 check(rejects(array_replace($header,['state'=>'menu-open'])),'open menu spatial excluded');
+$anchored=array_replace($header,['anchor'=>'header-toggle','ax'=>5000,'ay'=>5000]);
+check(pp_analytics_event($anchored)['anchor']==='header-toggle','allowlisted anchor accepted');
+check(rejects(array_replace($anchored,['anchor'=>'wp-print'])),'foreign section anchor rejected');
+check(rejects(array_replace($anchored,['ax'=>10001])),'anchor coordinate bounds');
+check(rejects(array_replace($anchored,['anchor'=>'input[name=email]'])),'arbitrary selector not accepted');
+$anchoredHero=array_replace($hero,['anchor'=>'hero-explore','ax'=>1000,'ay'=>9000]);
+check(pp_analytics_event($anchoredHero)['anchor']==='hero-explore','nonspatial hero control anchor allowed');
 echo "$n checks passed.\n";
