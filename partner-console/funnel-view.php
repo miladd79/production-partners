@@ -55,6 +55,7 @@ foreach($r['stages'] as $i=>$stage){if(!$i||$stage['previous']===null||$stage['n
    </article>
   </div>
  </div>
+ <?php require __DIR__.'/funnel-demand-view.php'; ?>
  <div class="fn-breakdowns">
  <?php foreach(['devices'=>'By device','sources'=>'By acquisition source'] as $key=>$title):?>
   <article class="card fn-table-card"><header class="fn-head"><div><h2><?=pp_e($title)?></h2><p><?=$key==='sources'?'Top 8 sources by tracked sessions':'Observed completion by device'?></p></div></header>

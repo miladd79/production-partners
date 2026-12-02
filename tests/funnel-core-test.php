@@ -3,6 +3,7 @@ declare(strict_types=1);
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 define('PP_CONSOLE_ENTRY',true);
 require dirname(__DIR__).'/partner-console/core.php';
+require dirname(__DIR__).'/partner-console/inquiries.php';
 require dirname(__DIR__).'/partner-console/analytics.php';
 require dirname(__DIR__).'/partner-console/funnel.php';
 $n=0;
@@ -24,7 +25,7 @@ ck($empty[0]['share']===null&&$empty[4]['previous']===null,'empty data does not 
 $t=pp_funnel_empty();pp_funnel_accumulate($t,$c);pp_funnel_accumulate($t,$c);
 ck($t['sessions']===200&&$t['verified_submissions']===18,'group accumulation');
 $user=['must_change_password'=>0];$funnelFilters=['days'=>7,'device'=>''];
-$funnelReport=['totals'=>$c,'stages'=>$s,'devices'=>['Desktop'=>$c],'sources'=>['Direct / unknown'=>$c],'crm'=>['total'=>14,'spam'=>1,'won'=>3]];
+$funnelReport=['totals'=>$c,'stages'=>$s,'devices'=>['Desktop'=>$c],'sources'=>['Direct / unknown'=>$c],'crm'=>['total'=>14,'spam'=>1,'won'=>3],'demand'=>pp_funnel_demand_summary([])];
 ob_start();require dirname(__DIR__).'/partner-console/funnel-view.php';$html=ob_get_clean();
 ck(str_contains($html,'10.0%')&&str_contains($html,'Server-confirmed submissions')&&str_contains($html,'Receipt-only sessions'),'report renders actual fixture data');
 ck(!str_contains($html,'<iframe')&&str_contains($html,'fn-filter'),'no live preview or new tracking in report');

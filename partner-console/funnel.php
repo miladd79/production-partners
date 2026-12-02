@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 if(!defined('PP_CONSOLE_ENTRY')){http_response_code(404);exit;}
+require_once __DIR__.'/funnel-demand.php';
 const PP_FUNNEL_STEPS=['sessions'=>'Visitor sessions','reached'=>'Inquiry reached','started'=>'Details opened','reviewed'=>'Review reached','completed'=>'Submission confirmed'];
 function pp_funnel_filters(array $get):array{
     $f=pp_analytics_filters($get);return ['days'=>$f['days'],'device'=>$f['device']];
@@ -71,5 +72,5 @@ function pp_funnel_report(PDO $db,array $f):array{
     $crmParams=[];$crmWhere=" WHERE created_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL $days DAY)";
     if($f['device']!==''){$crmWhere.=' AND device=?';$crmParams[]=$f['device'];}
     $crm=pp_query($db,"SELECT COUNT(*) total,COALESCE(SUM(status='spam'),0) spam,COALESCE(SUM(status='won'),0) won FROM project_inquiries".$crmWhere,$crmParams)->fetch();
-    return ['totals'=>$totals,'stages'=>pp_funnel_stages($totals),'devices'=>$devices,'sources'=>array_slice($sources,0,8,true),'crm'=>$crm];
+    return ['totals'=>$totals,'stages'=>pp_funnel_stages($totals),'devices'=>$devices,'sources'=>array_slice($sources,0,8,true),'crm'=>$crm,'demand'=>pp_funnel_demand($db,$f)];
 }
