@@ -9,7 +9,7 @@
  const modules={inquiries:['PPConsoleInquiry','inquiry-dialog.js'],sessions:['PPConsoleSession','session-dialog.js'],heatmaps:['PPConsoleHeatmap','heatmap-live.js']};
  const loaded=new Map();
  let dispose=null,epoch=0,request=null,writing=false,queuedPop=null,debounce=null,lastRetry=null,committed=new URL(location.href),scrollFrame=0;
- const isFilter=form=>form.matches('.hm-filter,.pa-filter,.crm-filters');
+ const isFilter=form=>form.matches('.hm-filter,.pa-filter,.crm-filters,.fn-filter');
  function localURL(value){
   try{const u=new URL(value,location.href);return u.origin===location.origin&&['/partner-console/','/partner-console/index.php'].includes(u.pathname)&&!u.searchParams.has('fragment')?u:null;}catch{return null;}
  }
@@ -44,7 +44,7 @@
   const form=node.closest?.('form');return form&&isFilter(form)&&node.name?{name:node.name,start:node.selectionStart,end:node.selectionEnd}:null;
  }
  function restoreFocus(key,wasInside){
-  if(key){const form=root.querySelector('.hm-filter,.pa-filter,.crm-filters');const field=form&&Array.from(form.elements).find(x=>x.name===key.name&&x.type!=='hidden');if(field){field.focus({preventScroll:true});if(typeof key.start==='number'&&field.setSelectionRange)try{field.setSelectionRange(key.start,key.end);}catch{}return;}}
+  if(key){const form=root.querySelector('.hm-filter,.pa-filter,.crm-filters,.fn-filter');const field=form&&Array.from(form.elements).find(x=>x.name===key.name&&x.type!=='hidden');if(field){field.focus({preventScroll:true});if(typeof key.start==='number'&&field.setSelectionRange)try{field.setSelectionRange(key.start,key.end);}catch{}return;}}
   if(wasInside){const h=root.querySelector('h1');if(h){h.tabIndex=-1;h.focus({preventScroll:true});}}
  }
  function updateShell(data){

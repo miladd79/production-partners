@@ -106,6 +106,18 @@
   if(!active||queue.length>=120||performance.now()-started>86400000)return;
   queue.push({id:random(16),page,seq:++seq,type,section:el.id,state:state(el),element:'section',viewport:viewport(),theme:theme(),layout:'pp-landing-13.4.1',x:null,y:null,metric:null,offset:int(performance.now()-started,0,86400000),...extra});
  }
+ // Reuse the existing state events at real form transitions.
+ window.PPInquiryAnalytics=Object.freeze({
+  context(){return active&&enabled&&!optedOut&&token&&page?{token,page}:null;},
+  step(step){
+   if(!active||!enabled||optedOut||!visible()||![2,3,4].includes(step))return;
+   const el=document.getElementById('project-handoff');if(!el||state(el)!=='step'+step)return;
+   const k=el.id+'|'+viewport()+'|'+theme();
+   if(!reached.has(k)){reached.add(k);enqueue('reach',el);}
+   if(states.get(k)!=='step'+step){states.set(k,'step'+step);enqueue('state',el);}
+   void flush();
+  }
+ });
  function geometryKey(el,r){
   const parts=[innerWidth,innerHeight,r.width,r.height];
   const nested=[...el.querySelectorAll('.hww-board,.pp-faq-category-grid,.wp-tabs')];

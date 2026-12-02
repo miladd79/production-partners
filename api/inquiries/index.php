@@ -3,6 +3,8 @@ declare(strict_types=1);
 define('PP_CONSOLE_ENTRY',true);
 require dirname(__DIR__,2).'/partner-console/core.php';
 require dirname(__DIR__,2).'/partner-console/inquiries.php';
+require dirname(__DIR__,2).'/partner-console/analytics.php';
+require dirname(__DIR__,2).'/partner-console/funnel.php';
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-store');header('X-Content-Type-Options: nosniff');header('X-Robots-Tag: noindex, nofollow');
 function pp_inquiry_response(int $code,array $payload): never {
@@ -39,7 +41,11 @@ try {
     $input=json_decode($body,true,16,JSON_THROW_ON_ERROR);
     if (!is_array($input)||array_is_list($input)) throw new InvalidArgumentException('Invalid submission.');
     $data=pp_inquiry_payload($input);
-    $result=pp_inquiry_create(pp_db(),$data,$_SERVER['REMOTE_ADDR']??'unknown',substr($_SERVER['HTTP_USER_AGENT']??'',0,512));
+    $db=pp_db();$ua=substr($_SERVER['HTTP_USER_AGENT']??'',0,512);
+    $result=pp_inquiry_create($db,$data,$_SERVER['REMOTE_ADDR']??'unknown',$ua);
+    if($result['created']&&isset($input['analytics_context'])){
+        try{pp_funnel_record($db,$input['analytics_context'],$ua);}catch(Throwable $analyticsError){error_log('Inquiry conversion: '.get_class($analyticsError));}
+    }
     pp_inquiry_response($result['created']?201:200,['ok'=>true,'reference'=>$result['reference']]);
 } catch(JsonException|InvalidArgumentException $e) { pp_inquiry_response(422,['error'=>'Please check your project details and try again.']); }
 catch(DomainException $e) { pp_inquiry_response(409,['error'=>'This submission reference is already used. Contact us directly if you need to amend a submitted inquiry.']); }
