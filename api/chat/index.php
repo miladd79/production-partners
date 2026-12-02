@@ -9,17 +9,17 @@ try{
     $token=$_COOKIE['PP_CHAT']??'';
     $summary=$m==='GET'&&($_GET['mode']??'')==='status';
     // No cookie creation or database access for an unregistered visitor's passive status.
-    if($summary&&!pp_chat_token($token))pp_chat_json(200,['active'=>false,'unread_visitor'=>0]);
+    if($summary&&!pp_chat_token($token))pp_chat_json(200,['active'=>false,'unread_visitor'=>0,'latest_incoming'=>'0']);
     $db=pp_db();if(!pp_chat_ready($db))pp_chat_json(503,['error'=>'Chat is not available yet.']);
     $mediaRequest=$m==='GET'&&($_GET['mode']??'')==='media';
     if(!$summary&&!$mediaRequest)pp_chat_prune($db);
     $c=pp_chat_token($token)?pp_chat_by_token($db,$token):null;
     if($mediaRequest){if(!$c)pp_chat_json(404,['error'=>'Attachment unavailable.']);pp_chat_media_output($db,$_GET['id']??null,(int)$c['id']);}
     if($summary){
-        if(!$c)pp_chat_json(200,['active'=>false,'unread_visitor'=>0]);
+        if(!$c)pp_chat_json(200,['active'=>false,'unread_visitor'=>0,'latest_incoming'=>'0']);
         if(($_SERVER['HTTP_X_PP_CHAT_PRESENCE']??'')==='1')pp_chat_touch_presence($db,(int)$c['id']);
         if($c['waiting_since']!==null&&$c['fallback_sent_at']===null&&strtotime($c['waiting_since'].' UTC')<=time()-180)pp_chat_fallback($db,(int)$c['id']);
-        pp_chat_json(200,['active'=>true,'unread_visitor'=>pp_chat_unread_visitor($db,(int)$c['id'])]);
+        pp_chat_json(200,['active'=>true,'unread_visitor'=>pp_chat_unread_visitor($db,(int)$c['id']),'latest_incoming'=>pp_chat_latest_incoming($db,(int)$c['id'])]);
     }
     if($m==='GET'){
         // GET initializes a private credential, never creates a contact record.

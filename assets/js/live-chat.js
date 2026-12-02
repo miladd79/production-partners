@@ -3,6 +3,7 @@
  const q=s=>root.querySelector(s),launch=q('.pp-chat-launch'),panel=q('.pp-chat-panel'),start=q('[data-chat-start]'),thread=q('[data-chat-thread]'),send=q('[data-chat-send]'),messages=q('[data-chat-messages]'),err=q('[data-chat-error]'),loading=q('[data-chat-loading]');
  let opened=false,ready=false,busy=false,timer=0,request=null,epoch=0,ref=null,signature='',pending=null,hideTimer=0,wa=null,ackInFlight=false,seen=new Set(),receiptFrame=0,activeConversation=false,unreadCount=0;
  const media=window.PPChatMedia,composer=media.composer(send);
+ const incoming=window.PPChatNotification?.tracker(window.PPChatNotification.play)||(()=>false);
  const endpoint='/api/chat/index.php',badge=q('.pp-chat-unread'),announcement=q('[data-chat-announcement]');
  function updateUnread(value){
   const count=Number.isSafeInteger(value)&&value>=0?value:0;
@@ -30,7 +31,8 @@
  }
  function render(data){
   ready=true;loading.hidden=true;const c=data.conversation;wa=c?.whatsapp||data.whatsapp||null;
-  if(!c){resetConversation();return;}
+  if(!c){incoming('0');resetConversation();return;}
+  incoming(c.latest_incoming);
   activeConversation=true;updateUnread(c?.unread_visitor??0);
   start.hidden=true;thread.hidden=false;
   if(ref!==c.reference){ref=c.reference;signature='';pending=null;seen.clear();composer.reset();media.disposeAudio(messages);send.reset();messages.querySelectorAll('.pp-chat-message').forEach(n=>n.remove());}
@@ -62,7 +64,7 @@
   if(document.hidden||busy){schedule();return;}
   const summary=!opened,ticket=++epoch;request?.abort();request=new AbortController();
   try{const data=await api(null,request.signal,summary);if(ticket===epoch&&!document.hidden){
-    if(summary&&!opened){if(data.active!==true&&(ref||activeConversation)){resetConversation();ready=false;}else activeConversation=data.active===true;updateUnread(data.unread_visitor);}
+    if(summary&&!opened){incoming(data.latest_incoming);if(data.active!==true&&(ref||activeConversation)){resetConversation();ready=false;}else activeConversation=data.active===true;updateUnread(data.unread_visitor);}
     else if(!summary&&opened){render(data);error('');}
   }}
   catch(e){if(e.name!=='AbortError'&&ticket===epoch&&opened){loading.hidden=true;error(e.message||'Connection unavailable. Retrying…');}}

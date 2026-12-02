@@ -65,6 +65,10 @@ function pp_chat_presence(array $c): array {
 function pp_chat_unread_visitor(PDO $db,int $id): int {
     return (int)pp_query($db,"SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND sender='admin' AND read_at IS NULL",[$id])->fetchColumn();
 }
+function pp_chat_latest_incoming(PDO $db,?int $conversation=null): string {
+    if($conversation!==null)return (string)pp_query($db,"SELECT COALESCE(MAX(id),0) FROM chat_messages WHERE conversation_id=? AND sender IN ('admin','system')",[$conversation])->fetchColumn();
+    return (string)pp_query($db,"SELECT COALESCE(MAX(m.id),0) FROM chat_messages m JOIN chat_conversations c ON c.id=m.conversation_id WHERE m.sender='visitor' AND c.status<>'resolved' AND c.updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY)")->fetchColumn();
+}
 function pp_chat_prune(PDO $db,int $limit=100): int {
     // Preserve the separate contact record. Never delete a conversation whose contact copy is missing.
     $limit=max(1,min(1000,$limit));
@@ -156,7 +160,7 @@ function pp_chat_start(PDO $db,string $token,array $in): array {
         $marketing=($in['marketing_email']??false)===true;
         $marketingNotice=($in['marketing_notice']??null)==='chat-email-v2'?'chat-email-v2':'chat-email-v1';
         pp_query($db,"INSERT IGNORE INTO chat_contacts(source_reference,name,email,phone,marketing_email_at,marketing_notice) VALUES (?,?,?,?,IF(?,UTC_TIMESTAMP(),NULL),?)",[$c['public_id'],$c['name'],$c['email'],$c['phone'],$marketing?1:0,$marketing?$marketingNotice:null]);
-        if($inserted)pp_tg_enqueue($db,(int)$c['id'],null,'new');
+        // Notify on the first actual visitor message, not on contact registration.
         $db->commit();return $c;
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 }
@@ -204,7 +208,7 @@ function pp_chat_fallback(PDO $db,int $id): void {
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 }
 function pp_chat_snapshot(PDO $db,array $c): array {
-    return ['reference'=>$c['public_id'],'status'=>$c['status'],'messages'=>pp_chat_messages($db,(int)$c['id']),'unread_visitor'=>pp_chat_unread_visitor($db,(int)$c['id']),'whatsapp'=>pp_chat_whatsapp()];
+    return ['reference'=>$c['public_id'],'status'=>$c['status'],'messages'=>pp_chat_messages($db,(int)$c['id']),'unread_visitor'=>pp_chat_unread_visitor($db,(int)$c['id']),'latest_incoming'=>pp_chat_latest_incoming($db,(int)$c['id']),'whatsapp'=>pp_chat_whatsapp()];
 }
 function pp_chat_json(int $status,array $payload): never {
     http_response_code($status);echo json_encode($payload,JSON_INVALID_UTF8_SUBSTITUTE|JSON_UNESCAPED_UNICODE);exit;

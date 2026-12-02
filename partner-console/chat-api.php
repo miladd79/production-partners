@@ -15,6 +15,7 @@ try{
     if($m==='POST'&&in_array($in['action']??'',['send','send_media','revoke_marketing','revoke_chat'],true))pp_query($db,'UPDATE admin_sessions SET last_seen_at=UTC_TIMESTAMP() WHERE id=? AND revoked_at IS NULL',[$user['session_id']]);
     session_write_close();
     if($m==='GET'&&($in['mode']??'')==='media')pp_chat_media_output($db,$in['id']??null,null);
+    if($m==='GET'&&($in['mode']??'')==='notification')pp_chat_json(200,['latest_incoming'=>pp_chat_latest_incoming($db)]);
     pp_chat_prune($db);
     if($m==='POST'&&($in['action']??'')==='revoke_marketing'){
         $contact=pp_chat_public_id($in['reference']??null);

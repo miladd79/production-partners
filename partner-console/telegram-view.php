@@ -34,12 +34,13 @@ if(!defined('PP_CONSOLE_ENTRY')||empty($user)||(int)$user['must_change_password'
         </div>
         <div class="pp-tg-section-title"><h3>Notification preferences</h3><small>Live delivery</small></div>
         <div class="pp-tg-preferences">
-          <label class="pp-tg-enable"><span><b>Enable customer notifications</b><small>Share disclosed support contact details and message previews with authorized Telegram administrators. Verify your privacy notice before enabling.</small></span><input type="checkbox" name="notifications_enabled" value="1" <?=!empty($tg['notifications_enabled'])?'checked':''?>></label>
-          <?php foreach(['notify_new'=>['New conversations','Contact details and entry notification'],'notify_messages'=>['New visitor messages','Text previews for unread visitor messages'],'notify_media'=>['Image and voice messages','Attachment alerts; open a reply session to receive the actual file']] as $key=>[$title,$description]): ?>
+          <label class="pp-tg-enable"><span><b>Enable customer notifications</b><small>Share disclosed support contact details and presence with authorized Telegram administrators. Verify your privacy notice before enabling.</small></span><input type="checkbox" name="notifications_enabled" value="1" <?=!empty($tg['notifications_enabled'])?'checked':''?>></label>
+          <?php foreach(['notify_new'=>['New conversations','Contact details after the first actual message'],'notify_messages'=>['New visitor messages','Contact-only alerts for unread visitor messages'],'notify_media'=>['Image and voice messages','Contact-only alerts; open a reply session to receive the actual file']] as $key=>[$title,$description]): ?>
           <label><span><b><?=pp_e($title)?></b><small><?=pp_e($description)?></small></span><input type="checkbox" name="<?=pp_e($key)?>" value="1" <?=$tg[$key]?'checked':''?>></label>
           <?php endforeach; ?>
         </div>
         <small class="pp-tg-hint">Save and test credentials before enabling. To replace a token or administrator ID, disable notifications, save, then test and enable again. A separate worker must be running.</small>
+        <p class="pp-tg-hint">Panel link: <?=pp_e(pp_tg_console_url('')?strtok(pp_tg_console_url(''),'?'):'Configure PP_TELEGRAM_CONSOLE_ORIGIN')?>. Confirm this HTTPS address is reachable from Telegram.</p>
         <?php pp_field('Confirm current console password','current','password','','required autocomplete="current-password" maxlength="72"'); ?>
         <div class="pp-settings-form-end"><button class="btn primary" type="submit">Save settings</button><small>Changes apply to the shared support integration.</small></div>
       </form>
@@ -74,7 +75,7 @@ if(!defined('PP_CONSOLE_ENTRY')||empty($user)||(int)$user['must_change_password'
         <div class="pp-tg-step"><span>01</span><div><b>Create your bot</b><p>Use /newbot in @BotFather and copy the token into this panel.</p></div></div>
         <div class="pp-tg-step"><span>02</span><div><b>Authorize your team</b><p>Add up to four personal numeric Telegram IDs. Each member should open the bot and press Start before future notifications.</p></div></div>
         <div class="pp-tg-step"><span>03</span><div><b>Verify connection</b><p>Save settings, then test. Green means Telegram accepted the test message; red means delivery failed or could not be confirmed.</p></div></div>
-        <div class="pp-tg-step"><span>04</span><div><b>Activate notifications</b><p>Enable delivery and run the Telegram worker. Use polling for a dedicated local bot. Tap Reply directly on a new notification, then use Telegram Reply on a message in that session. Production webhook setup remains a later stage.</p></div></div>
+        <div class="pp-tg-step"><span>04</span><div><b>Activate notifications</b><p>Enable delivery and run the Telegram worker. Use polling for a dedicated local bot. Tap Reply to message on a new notification, then use Telegram Reply on a message in that session. Production webhook setup remains a later stage.</p></div></div>
       </article>
       <?php if($tg['has_token']): ?>
       <article class="card pp-settings-card pp-tg-disconnect">

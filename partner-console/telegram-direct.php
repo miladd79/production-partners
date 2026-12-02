@@ -133,7 +133,7 @@ function pp_tg_admin_reply(PDO $db,string $token,array $cfg,string $actor,array 
     $s=pp_tg_active_session($db,$actor,(int)$cfg['revision']);
     $mid=pp_tg_message_id($msg['message_id']??null);
     if(!$s||!$mid||!pp_tg_reply_matches($db,$s,$msg['reply_to_message']['message_id']??null)){
-        pp_tg_call($token,'sendMessage',['chat_id'=>$actor,'text'=>'Not sent. Open Reply directly and use Reply on a message in that conversation.']);return;
+        pp_tg_call($token,'sendMessage',['chat_id'=>$actor,'text'=>'Not sent. Open Reply to message and use Reply on a message in that conversation.']);return;
     }
     if(!is_int($msg['date']??null)||$msg['date']<time()-600||$msg['date']<strtotime($s['opened_at'].' UTC')-2){
         pp_tg_session_send($db,$token,$s,'sendMessage',['text'=>'Not sent: this message is too old. Please send it again.']);return;
@@ -169,7 +169,7 @@ function pp_tg_sync_sessions(PDO $db): void {
         // Reserve cursor before network send. An uncertain delivery is not blindly repeated.
         if(!pp_query($db,'UPDATE telegram_reply_sessions SET cursor_id=? WHERE id=? AND cursor_id=? AND closed_at IS NULL',[$m['id'],$s['id'],$s['cursor_id']])->rowCount())continue;
         if($m['sender']==='admin'&&$m['telegram_actor']===$actor)continue;
-        $who=match($m['sender']){'visitor'=>'Visitor','admin'=>'Support','system'=>'System',default=>'Message'};
+        $who=match($m['sender']){'visitor'=>preg_replace('/[\r\n\t]+/u',' ',pp_tg_excerpt($s['name'],120)),'admin'=>'Support','system'=>'System',default=>'Message'};
         $sent=false;
         if($m['kind']!==null){
             $media=pp_query($db,'SELECT mime,content FROM chat_media WHERE message_id=?',[$m['id']])->fetch();

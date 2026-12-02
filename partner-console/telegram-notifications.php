@@ -38,6 +38,7 @@ function pp_tg_enqueue(PDO $db,int $conversation,?string $message,string $kind):
     try{
         if(pp_tg_notifications_ready($db)){
             $cfg=pp_tg_config($db);
+            if($message!==null&&!empty($cfg['notify_new'])&&(int)pp_query($db,"SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND sender='visitor'",[$conversation])->fetchColumn()===1)$kind='new';
             if(pp_tg_pref($cfg,$kind)&&$cfg['ids']&&(int)pp_query($db,'SELECT telegram_notice FROM chat_conversations WHERE id=?',[$conversation])->fetchColumn()===1){
                 $key=$message===null?'new:'.$conversation:'message:'.$message;
                 foreach($cfg['ids'] as $id)pp_query($db,'INSERT IGNORE INTO telegram_outbox(conversation_id,message_id,event_key,recipient,revision,kind) VALUES (?,?,?,?,?,?)',[$conversation,$message,$key,$id,$cfg['revision'],$kind]);
@@ -51,8 +52,9 @@ function pp_tg_enqueue(PDO $db,int $conversation,?string $message,string $kind):
     }
 }
 function pp_tg_console_url(string $reference): ?string {
-    $origin=rtrim(pp_env('PP_TELEGRAM_CONSOLE_ORIGIN',''),'/');
-    // Explicit HTTPS public origin only; never derive it from request Host or visitor data.
+    $site=require dirname(__DIR__).'/config/site.php';
+    $origin=rtrim(pp_env('PP_TELEGRAM_CONSOLE_ORIGIN',(string)($site['home']??'')),'/');
+    // Configured site origin or explicit deployment override; never trust request Host.
     if(!preg_match('~\Ahttps://[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?(?::[0-9]{1,5})?\z~',$origin))return null;
     return $origin.'/partner-console/?page=chat&reference='.rawurlencode($reference);
 }
@@ -60,22 +62,19 @@ function pp_tg_excerpt(string $text,int $limit=400): string {
     $text=trim($text);if(preg_match('/\A.{0,'.$limit.'}/us',$text,$m)!==1)return '';
     return $m[0].(strlen($m[0])<strlen($text)?'…':'');
 }
-function pp_tg_notification_payload(array $job,array $c,?array $message): array {
-    $ref=$c['public_id'];$name=pp_tg_excerpt($c['name'],120);
-    if($job['kind']==='new'){
-        $text="🔔 New website conversation\n\nName: ".$name."\nEmail: ".$c['email']."\nPhone: ".$c['phone'];
-    }else{
-        $title=match($job['kind']){'image'=>'New image','voice'=>'New voice message',default=>'New visitor message'};
-        $text="💬 ".$title."\n\n".$name;
-        if(!empty($message['body']))$text.="\n".pp_tg_excerpt($message['body']);
-        if(in_array($job['kind'],['image','voice'],true))$text.="\nAttachment available in Partner Console.";
-    }
-    $text.="\n\nReference: ".$ref;
-    $buttons=[[['text'=>'Reply directly','callback_data'=>'reply:'.$ref]],[['text'=>'Conversation status','callback_data'=>'status:'.$ref]]];
+function pp_tg_notification_payload(array $job,array $c): array {
+    $ref=$c['public_id'];$name=preg_replace('/[\r\n\t]+/u',' ',pp_tg_excerpt($c['name'],120));
+    $presence=pp_chat_presence($c);
+    $status=$presence['online']?'🟢 Online':'⚪ Offline';
+    $text="🔔 New website conversation\n\nName: ".$name."\nEmail: ".$c['email']."\nPhone: ".$c['phone']."\nStatus: ".$status;
+    if(!$presence['online']&&$presence['last_seen_at'])$text.="\nLast seen: ".pp_date(gmdate('Y-m-d H:i:s',strtotime($presence['last_seen_at'])))." (Toronto)";
+    $text.="\nUnread messages: ".(int)$c['unread_admin']."\nReference: ".$ref;
     $url=pp_tg_console_url($ref);
-    if($url)$buttons[]=[['text'=>'Open Partner Console','url'=>$url]];
-    else $text.="\nOpen your local Partner Console → Live Chat.";
-    return ['chat_id'=>$job['recipient'],'text'=>$text,'link_preview_options'=>['is_disabled'=>true],'reply_markup'=>['inline_keyboard'=>$buttons]];
+    if(!$url)throw new DomainException('Configure a valid HTTPS Partner Console origin.');
+    return ['chat_id'=>$job['recipient'],'text'=>$text,'link_preview_options'=>['is_disabled'=>true],'reply_markup'=>['inline_keyboard'=>[
+        [['text'=>'Reply to message','callback_data'=>'reply:'.$ref]],
+        [['text'=>'View in Partner Console','url'=>$url]]
+    ]]];
 }
 function pp_tg_finish(PDO $db,int $id,string $state,string $code,?string $messageId=null): void {
     pp_query($db,'UPDATE telegram_outbox SET state=?,result_code=?,telegram_message_id=?,finished_at=UTC_TIMESTAMP() WHERE id=? AND state=\'sending\'',[$state,$code,$messageId,$id]);
@@ -85,12 +84,14 @@ function pp_tg_dispatch(PDO $db,int $limit=4): array {
     // A previous crashed process may have sent a message: never blindly retry it.
     $db->exec("UPDATE telegram_outbox SET state='uncertain',result_code='interrupted',finished_at=UTC_TIMESTAMP() WHERE state='sending'");
     $db->exec("UPDATE telegram_outbox SET state='cancelled',result_code='stale',finished_at=UTC_TIMESTAMP() WHERE state='queued' AND created_at<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 MINUTE)");
+    // Old registration-only jobs must not send an alert before any visitor message.
+    $db->exec("UPDATE telegram_outbox SET state='cancelled',result_code='registration_only',finished_at=UTC_TIMESTAMP() WHERE state='queued' AND message_id IS NULL");
     $ids=pp_query($db,"SELECT o.id FROM telegram_outbox o WHERE o.state='queued' AND o.available_at<=UTC_TIMESTAMP() AND (o.message_id IS NULL OR NOT EXISTS (SELECT 1 FROM telegram_reply_sessions s WHERE s.recipient=o.recipient AND s.revision=o.revision AND s.conversation_id=o.conversation_id AND s.closed_at IS NULL AND s.expires_at>UTC_TIMESTAMP())) ORDER BY o.id LIMIT ".max(1,min(20,$limit)))->fetchAll(PDO::FETCH_COLUMN);
     foreach($ids as $id){
         $job=pp_query($db,'SELECT * FROM telegram_outbox WHERE id=? AND state=\'queued\'',[$id])->fetch();if(!$job)continue;
         $cfg=pp_tg_config($db);
         $c=pp_query($db,"SELECT * FROM chat_conversations WHERE id=? AND telegram_notice=1 AND status<>'resolved' AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY)",[$job['conversation_id']])->fetch();
-        $message=$job['message_id']===null?null:pp_query($db,"SELECT body,read_at FROM chat_messages WHERE id=? AND conversation_id=? AND sender='visitor'",[$job['message_id'],$job['conversation_id']])->fetch();
+        $message=$job['message_id']===null?null:pp_query($db,"SELECT read_at FROM chat_messages WHERE id=? AND conversation_id=? AND sender='visitor'",[$job['message_id'],$job['conversation_id']])->fetch();
         if(!$c||($job['message_id']!==null&&(!$message||$message['read_at']!==null))||!pp_tg_pref($cfg,$job['kind'])||(int)$cfg['revision']!==(int)$job['revision']||!in_array($job['recipient'],$cfg['ids'],true)){
             pp_query($db,"UPDATE telegram_outbox SET state='cancelled',result_code='no_longer_eligible',finished_at=UTC_TIMESTAMP() WHERE id=? AND state='queued'",[$id]);$stats['cancelled']++;continue;
         }
@@ -100,7 +101,7 @@ function pp_tg_dispatch(PDO $db,int $limit=4): array {
             $token=pp_tg_decrypt($cfg['token_cipher']);
             // Revalidate revision immediately before network I/O; in-flight messages cannot be recalled.
             if((int)pp_query($db,'SELECT revision FROM telegram_integration WHERE id=1')->fetchColumn()!==(int)$job['revision']||!pp_query($db,"SELECT id FROM chat_conversations WHERE id=? AND status<>'resolved' AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY)",[$job['conversation_id']])->fetchColumn()){pp_tg_finish($db,(int)$id,'cancelled','settings_changed');$stats['cancelled']++;continue;}
-            $result=pp_tg_call($token,'sendMessage',pp_tg_notification_payload($job,$c,$message?:null));
+            $result=pp_tg_call($token,'sendMessage',pp_tg_notification_payload($job,$c));
             $delivery=pp_tg_delivery_result($job['recipient'],$result);
             if($delivery['state']==='connected'){pp_tg_finish($db,(int)$id,'sent','ok',(string)$result['result']['message_id']);$stats['sent']++;}
             elseif(($result['state']??null)==='rate_limited'&&(int)$job['attempts']<2){
@@ -155,7 +156,7 @@ function pp_tg_poll(PDO $db): string {
             pp_tg_call($token,'answerCallbackQuery',['callback_query_id'=>$qid,'text'=>$answer,'show_alert'=>true]);
         }elseif(is_array($msg=$update['message']??null)){
             $actor=pp_tg_authorized_actor($current['ids'],$msg['from']??[],$msg['chat']??[]);
-            if($actor){if(preg_match('/\A\/start(?:@[A-Za-z0-9_]+)?\z/',(string)($msg['text']??''))){pp_tg_close_session($db,$actor);pp_tg_call($token,'sendMessage',['chat_id'=>$actor,'text'=>'Support notifications are enabled. Tap Reply directly on a conversation notification.']);}else pp_tg_admin_reply($db,$token,$current,$actor,$msg);}
+            if($actor){if(preg_match('/\A\/start(?:@[A-Za-z0-9_]+)?\z/',(string)($msg['text']??''))){pp_tg_close_session($db,$actor);pp_tg_call($token,'sendMessage',['chat_id'=>$actor,'text'=>'Support notifications are enabled. Tap Reply to message on a conversation notification.']);}else pp_tg_admin_reply($db,$token,$current,$actor,$msg);}
         }
     }
     return 'ok';
