@@ -45,11 +45,11 @@ function pp_session_start(): void {
 }
 function pp_csrf_ok(mixed $value): bool { return is_string($value) && isset($_SESSION['csrf']) && hash_equals($_SESSION['csrf'],$value); }
 function pp_token_hash(): string { return hash('sha256', (string)($_SESSION['token'] ?? '')); }
-function pp_actor(PDO $db): ?array {
+function pp_actor(PDO $db, bool $touch = true): ?array {
     if (!isset($_SESSION['token'])) return null;
     $user = pp_query($db, 'SELECT u.*, s.id AS session_id FROM admin_sessions s JOIN admin_users u ON u.id=s.admin_id WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>UTC_TIMESTAMP() AND s.last_seen_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 30 MINUTE) AND s.session_version=u.session_version', [pp_token_hash()])->fetch();
     if (!$user) { unset($_SESSION['token']); return null; }
-    pp_query($db,'UPDATE admin_sessions SET last_seen_at=UTC_TIMESTAMP() WHERE id=? AND revoked_at IS NULL',[$user['session_id']]); return $user;
+    if($touch) pp_query($db,'UPDATE admin_sessions SET last_seen_at=UTC_TIMESTAMP() WHERE id=? AND revoked_at IS NULL',[$user['session_id']]); return $user;
 }
 // Reserve attempts under row locks before password verification. No raw IP or username stored here.
 function pp_reserve_attempt(PDO $db, string $username, string $ip): bool {

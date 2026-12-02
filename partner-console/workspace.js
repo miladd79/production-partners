@@ -4,9 +4,9 @@
  const shell=document.querySelector('.live-shell'),status=document.getElementById('pp-workspace-status');
  if(!root||!shell||!status||!window.fetch||!window.AbortController||!history.pushState)return;
  const message=status.querySelector('[data-pp-workspace-message]'),retry=status.querySelector('[data-pp-workspace-retry]');
- const pages=new Set(['overview','inquiries','heatmaps','sessions','funnel','settings']);
+ const pages=new Set(['overview','inquiries','chat','heatmaps','sessions','funnel','settings']);
  const safeWrites=new Set(['profile','profile_confirm','profile_cancel','revoke','inquiry_status','inquiry_note']);
- const modules={inquiries:['PPConsoleInquiry','inquiry-dialog.js'],sessions:['PPConsoleSession','session-dialog.js'],heatmaps:['PPConsoleHeatmap','heatmap-live.js']};
+ const modules={chat:['PPConsoleChat','chat.js'],inquiries:['PPConsoleInquiry','inquiry-dialog.js'],sessions:['PPConsoleSession','session-dialog.js'],heatmaps:['PPConsoleHeatmap','heatmap-live.js']};
  const loaded=new Map();
  let dispose=null,epoch=0,request=null,writing=false,queuedPop=null,debounce=null,lastRetry=null,committed=new URL(location.href),scrollFrame=0;
  const isFilter=form=>form.matches('.hm-filter,.pa-filter,.crm-filters,.fn-filter');
@@ -53,6 +53,9 @@
    if(selected)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
    if(new URL(link.href).searchParams.get('page')==='inquiries'){
     let badge=link.querySelector('.crm-count');if(data.newCount>0){if(!badge){badge=document.createElement('span');badge.className='crm-count';link.append(badge);}badge.textContent=String(data.newCount);}else badge?.remove();
+   }
+   if(new URL(link.href).searchParams.get('page')==='chat'&&Number.isSafeInteger(data.chatUnread)){
+    let badge=link.querySelector('[data-chat-unread]');if(data.chatUnread>0){if(!badge){badge=document.createElement('span');badge.className='crm-count';badge.setAttribute('data-chat-unread','');link.append(badge);}badge.textContent=String(data.chatUnread);}else badge?.remove();
    }
   }
   const crumb=shell.querySelector('.breadcrumb b'),account=shell.querySelector('.topbar .account'),theme=shell.querySelector('[data-pp-theme]');

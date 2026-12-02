@@ -71,6 +71,7 @@ if (PHP_SAPI === 'cli-server' && getenv('PP_PERF_DEV') === '1' && !$forwarded
     }
 }
 // Automatic analytics is an operator-enabled, direct loopback test mode only.
+$chatVisible = !$heatmapPreview && !$debug && ((PHP_SAPI==='cli-server' && !$forwarded && in_array($_SERVER['REMOTE_ADDR']??'', ['127.0.0.1','::1'],true) && preg_match('/\A(?:localhost|127\.0\.0\.1)(?::[0-9]{1,5})?\z/i',$host)) || (getenv('PP_CHAT_ENABLED')==='1' && in_array(strtolower((string)($_SERVER['HTTPS']??'')),['on','1'],true)));
 $analyticsLocalAuto = !$debug && !$forwarded && getenv('PP_ANALYTICS_ENABLED')==='1'
     && PHP_SAPI==='cli-server' && in_array($_SERVER['REMOTE_ADDR']??'', ['127.0.0.1','::1'], true)
     && preg_match('/\A(?:localhost|127\.0\.0\.1)(?::[0-9]{1,5})?\z/i', $host);
@@ -109,6 +110,7 @@ require __DIR__ . '/components/icons.php';
 <link rel="stylesheet" href="assets/css/project-handoff.css?v=13.7.2">
 <link rel="stylesheet" href="assets/css/footer.css">
 <link rel="stylesheet" href="assets/css/analytics-privacy.css?v=13.4.2">
+<?php if($chatVisible): ?><link rel="stylesheet" href="assets/css/live-chat.css?v=14.1"><script defer src="assets/js/live-chat.js?v=14.1"></script><?php endif; ?>
 <?php if ($debug || $performanceDebug): ?><link rel="stylesheet" href="assets/css/debug.css"><?php endif; ?>
 <link rel="preload" as="image" href="<?= e($hero['url']) ?>"<?= $heroMode === 'video' ? ' media="not all and (max-width: ' . max(1, (int)$heroMediaConfig['video']['mobile_max_width']) . 'px)"' : '' ?>>
 <?php if ($heroMode === 'video' && !empty($heroVideo['mobile_poster'])): ?>
@@ -118,7 +120,7 @@ require __DIR__ . '/components/icons.php';
 <script id="boot-scroll"><?php readfile(__DIR__ . '/assets/js/boot-scroll.js'); ?></script>
 <?php if ($debug && !$performanceDebug): ?><script src="assets/js/debug-boot.js"></script><?php endif; ?>
 <script type="module" src="assets/js/theme.js?v=13.5.4"></script>
-<script type="module" src="assets/js/main.js?v=13.7.2"></script>
+<script type="module" src="assets/js/main.js?v=14.1"></script>
 <script type="module" src="assets/js/beyond-design.js"></script>
 <script type="module" src="assets/js/why-partner.js"></script>
 <script type="module" src="assets/js/how-we-work.js"></script>
@@ -128,7 +130,7 @@ require __DIR__ . '/components/icons.php';
 <script type="module" src="assets/js/project-handoff.js?v=13.7.2"></script>
 <script type="module" src="assets/js/footer.js"></script>
 <script defer src="assets/js/heatmap-anchors.js?v=13.7.3"></script>
-<?php if($heatmapPreview): ?><link rel="stylesheet" href="/partner-console/heatmap-preview.css?v=13.5.5"><script defer src="/partner-console/heatmap-preview.js?v=13.7.3"></script><?php else: ?><script defer src="assets/js/analytics.js?v=13.7.3"></script><?php endif; ?>
+<?php if($heatmapPreview): ?><link rel="stylesheet" href="/partner-console/heatmap-preview.css?v=13.5.5"><script defer src="/partner-console/heatmap-preview.js?v=13.7.3"></script><?php else: ?><script defer src="assets/js/analytics.js?v=14.1"></script><?php endif; ?>
 </head>
 <body id="page-top" data-hero-mode="<?= e($heroMode) ?>">
 <a class="skip-link" href="#main">Skip to content</a>
@@ -145,5 +147,6 @@ require __DIR__ . '/components/icons.php';
 </main>
 <?php require __DIR__.'/components/footer.php'; ?>
 <?php require __DIR__.'/components/portfolio-dialog.php'; ?>
+<?php if($chatVisible) require __DIR__.'/components/live-chat.php'; ?>
 
 </body></html>

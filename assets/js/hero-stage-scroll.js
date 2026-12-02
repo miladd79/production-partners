@@ -207,7 +207,7 @@ export class HeroStageScroll {
 
   excluded(target, direction) {
     if (!(target instanceof Element)) return false;
-    if (target.closest('input, textarea, select, [contenteditable], dialog, .is-menu-open')) return true;
+    if (target.closest('input, textarea, select, [contenteditable], dialog, .is-menu-open, [data-pp-chat]')) return true;
     for (let el = target; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
       const style = getComputedStyle(el);
       if (!/^(auto|scroll|overlay)$/.test(style.overflowY) || el.scrollHeight <= el.clientHeight + 1) continue;

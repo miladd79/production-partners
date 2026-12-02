@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Setup','Migrate','Check','Serve','Prune')][string]$Action = 'Setup',
+    [ValidateSet('Setup','Migrate','Check','Serve','Prune','ChatTick')][string]$Action = 'Setup',
     [ValidateRange(1,65535)][int]$Port = 8001,
     [string]$Username = 'admin',
     [switch]$EnableAnalytics
@@ -56,6 +56,9 @@ if ($Action -eq 'Setup') {
 } elseif ($Action -eq 'Check') {
     & $phpExe dev/console-admin.php check
     if ($LASTEXITCODE -ne 0) { throw 'Readiness check failed. Review the preceding error; do not delete your database.' }
+} elseif ($Action -eq 'ChatTick') {
+    & $phpExe dev/console-admin.php chat-tick
+    if ($LASTEXITCODE -ne 0) { throw 'Chat tick failed.' }
 } elseif ($Action -eq 'Prune') {
     & $phpExe dev/console-admin.php prune
     if ($LASTEXITCODE -ne 0) { throw 'Prune failed.' }

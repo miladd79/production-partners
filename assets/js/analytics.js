@@ -171,6 +171,7 @@
   return 'section';
  }
  function click(e){
+  if(e.target instanceof Element&&e.target.closest('[data-pp-chat]'))return;
   if(!active||!visible()||overlay()||!e.isTrusted)return;
   const el=interactionSection(e.target);if(!el)return;
   const target=element(e,el);if(!target)return;
@@ -181,6 +182,7 @@
   enqueue('click',el,extra);
  }
  function pointer(e){
+  if(e.target instanceof Element&&e.target.closest('[data-pp-chat]'))return;
   if(!active||!visible()||overlay()||!e.isTrusted||e.pointerType!=='mouse'||performance.now()-lastPointer<500)return;
   const el=interactionSection(e.target);if(!el||isShared(el.id)||el.id==='project-handoff'||(el.id==='site-header'&&state(el)==='menu-open')||!element(e,el))return;
   const p=position(e,el);if(!p)return;lastPointer=performance.now();lastActivity=lastPointer;enqueue('pointer',el,{...p,...(window.PPHeatmapAnchors?.sample(el,e.target,e.clientX,e.clientY)||{})});

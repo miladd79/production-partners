@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
-define('PP_CONSOLE_ENTRY',true); require dirname(__DIR__).'/partner-console/core.php'; require dirname(__DIR__).'/partner-console/inquiries.php'; require dirname(__DIR__).'/partner-console/analytics.php';
+define('PP_CONSOLE_ENTRY',true); require dirname(__DIR__).'/partner-console/core.php'; require dirname(__DIR__).'/partner-console/inquiries.php'; require dirname(__DIR__).'/partner-console/analytics.php'; require dirname(__DIR__).'/partner-console/chat.php';
 try {
     $db=pp_db(); $command=$argv[1]??'';
     if ($command==='migrate') {
@@ -26,14 +26,15 @@ try {
             pp_analytics_geo_migrate($db);
             pp_analytics_precision_migrate($db);
             pp_analytics_anchor_migrate($db);
+            pp_chat_migrate($db);
         } finally { $db->query("SELECT RELEASE_LOCK('pp_console_migrate')"); }
-        echo "Migrations 13.2.001, 13.3.001, 13.3.002, 13.4.001, 13.4.002, 13.4.003, 13.5.001 and 13.5.002 ready.\n";
+        echo "Migrations 13.2.001, 13.3.001, 13.3.002, 13.4.001, 13.4.002, 13.4.003, 13.5.001, 13.5.002 and 14.1.001 ready.\n";
     } elseif ($command==='check') {
         echo "Database connection: OK\n";
         if (strlen(pp_env('PP_CONSOLE_KEY'))<32) throw new RuntimeException('Console key is missing or too short');
         echo "Console key: configured\n";
         $versions=$db->query('SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN);
-        foreach (['13.2.001','13.3.001','13.3.002','13.4.001','13.4.002','13.4.003','13.5.001','13.5.002'] as $version) {
+        foreach (['13.2.001','13.3.001','13.3.002','13.4.001','13.4.002','13.4.003','13.5.001','13.5.002','14.1.001'] as $version) {
             if (!in_array($version,$versions,true)) throw new RuntimeException('Missing migration '.$version.'; run -Action Migrate');
             echo "Migration $version: OK\n";
         }
@@ -46,7 +47,7 @@ try {
             'SELECT id,password_hash FROM admin_users LIMIT 0'
         ] as $sql) $db->query($sql);
         echo "Inquiry schema: OK\n";
-        foreach (['SELECT id,token_hash,scope,policy_version,expires_at,withdrawn_at,event_count,visitor_hash FROM privacy_consents LIMIT 0','SELECT id,public_id,consent_id,viewport,event_count,active_ms,click_count,page_views,country_code FROM visitor_sessions LIMIT 0','SELECT event_key,session_id,page_key,sequence_no,event_type,section_id,component_state,element_id,viewport,theme,layout_version,x,y,metric,offset_ms,x_bp,y_bp,geometry_key,anchor_id,anchor_x_bp,anchor_y_bp FROM analytics_events LIMIT 0','SELECT bucket_key,window_started,attempts FROM analytics_rate_limits LIMIT 0'] as $sql) $db->query($sql);
+        foreach (['SELECT public_id,token_hash,waiting_since,fallback_sent_at,unread_admin FROM chat_conversations LIMIT 0','SELECT conversation_id,request_id,sender,body FROM chat_messages LIMIT 0','SELECT bucket_key,window_started,attempts FROM chat_rate_limits LIMIT 0','SELECT id,token_hash,scope,policy_version,expires_at,withdrawn_at,event_count,visitor_hash FROM privacy_consents LIMIT 0','SELECT id,public_id,consent_id,viewport,event_count,active_ms,click_count,page_views,country_code FROM visitor_sessions LIMIT 0','SELECT event_key,session_id,page_key,sequence_no,event_type,section_id,component_state,element_id,viewport,theme,layout_version,x,y,metric,offset_ms,x_bp,y_bp,geometry_key,anchor_id,anchor_x_bp,anchor_y_bp FROM analytics_events LIMIT 0','SELECT bucket_key,window_started,attempts FROM analytics_rate_limits LIMIT 0'] as $sql) $db->query($sql);
         echo "Analytics schema: OK\n";
         echo "Read-only readiness check complete. No inquiry was created.\n";
     } elseif ($command==='create-admin') {
@@ -64,6 +65,11 @@ try {
         $db->exec('DELETE FROM admin_login_attempts WHERE window_started<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY)');
         $db->exec('DELETE FROM inquiry_rate_limits WHERE window_started<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY)');
         $db->exec('DELETE FROM admin_sessions WHERE expires_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 7 DAY)');
+        $db->exec('DELETE FROM chat_rate_limits WHERE window_started<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 DAY)');
         $db->exec('DELETE FROM admin_audit_logs WHERE occurred_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL 90 DAY)'); echo "Pruned expired records.\n";
-    } else { fwrite(STDERR,"Usage: php dev/console-admin.php migrate|check|create-admin [username]|prune\n"); exit(2); }
+    } elseif ($command==='chat-tick') {
+        if(!pp_chat_ready($db)) throw new RuntimeException('Run Migrate first');
+        foreach(pp_query($db,"SELECT id FROM chat_conversations WHERE status='waiting' AND fallback_sent_at IS NULL AND waiting_since<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 3 MINUTE) ORDER BY waiting_since LIMIT 200")->fetchAll(PDO::FETCH_COLUMN) as $id) pp_chat_fallback($db,(int)$id);
+        echo "Chat tick complete.\n";
+    } else { fwrite(STDERR,"Usage: php dev/console-admin.php migrate|check|create-admin [username]|prune|chat-tick\n"); exit(2); }
 } catch(Throwable $e) { fwrite(STDERR,"Console command failed: ".$e->getMessage()."\n"); exit(1); }
