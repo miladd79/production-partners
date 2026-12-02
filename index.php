@@ -125,7 +125,7 @@ require __DIR__ . '/components/icons.php';
 <script type="module" src="assets/js/faq.js"></script>
 <script type="module" src="assets/js/project-handoff.js?v=13.3.2"></script>
 <script type="module" src="assets/js/footer.js"></script>
-<script defer src="assets/js/analytics.js?v=13.4.2"></script>
+<script defer src="assets/js/analytics.js?v=13.4.3"></script>
 </head>
 <body id="page-top" data-hero-mode="<?= e($heroMode) ?>">
 <a class="skip-link" href="#main">Skip to content</a>

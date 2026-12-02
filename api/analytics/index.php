@@ -19,17 +19,18 @@ try{
     if(!is_array($input)||array_is_list($input))throw new InvalidArgumentException('Invalid payload');
     $action=pp_analytics_enum($input['action']??null,['grant','events','revoke']);
     $token=pp_analytics_token($input['token']??null);
-    if(array_diff(array_keys($input),$action==='events'?['action','token','events','source']:['action','token']))throw new InvalidArgumentException('Unexpected field');
-    if($action==='revoke'){pp_analytics_revoke(pp_db(),$token);pp_analytics_response(200,['ok'=>true]);}
+    if(array_diff(array_keys($input),$action==='events'?['action','token','events','source']:['action','token','visitor']))throw new InvalidArgumentException('Unexpected field');
+    $visitor=isset($input['visitor'])?pp_analytics_token($input['visitor']):null;
+    if($action==='revoke'){pp_analytics_revoke(pp_db(),$token,$visitor);pp_analytics_response(200,['ok'=>true]);}
     if(!pp_analytics_enabled()||($_SERVER['HTTP_SEC_GPC']??'')==='1')pp_analytics_response(403,['error'=>'Collection disabled']);
     $ua=substr($_SERVER['HTTP_USER_AGENT']??'',0,512);
     if($ua===''||preg_match('/bot\b|crawler|spider|headless|preview/i',$ua))pp_analytics_response(403,['error'=>'Collection excluded']);
     $events=$action==='events'?pp_analytics_batch($input['events']??null):[];
     $db=pp_db();pp_analytics_rate($db,$_SERVER['REMOTE_ADDR']??'unknown');
-    if($action==='grant'){pp_analytics_grant($db,$token);pp_analytics_response(200,['ok'=>true]);}
+    if($action==='grant'){pp_analytics_grant($db,$token,$visitor);pp_analytics_response(200,['ok'=>true]);}
     // Only coarse, allowlisted source labels reach the collector.
     $source=pp_analytics_source($input['source']??null);
-    $n=pp_analytics_store($db,$token,$events,$source,$ua);
+    $n=pp_analytics_store($db,$token,$events,$source,$ua,pp_analytics_request_country($_SERVER,pp_analytics_scope()));
     pp_analytics_response(200,['ok'=>true,'accepted'=>$n]);
 }catch(JsonException|InvalidArgumentException $e){pp_analytics_response(422,['error'=>'Invalid analytics data']);}
 catch(DomainException $e){pp_analytics_response(410,['error'=>'Consent expired or withdrawn']);}

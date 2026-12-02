@@ -1,4 +1,4 @@
-// Phase 13.4.2: operator-enabled loopback QA may grant automatically; production requires opt-in.
+// Phase 13.4.3: browser-scoped visitor estimate, one view per document, existing collection gates.
 (()=>{
  const root=document.documentElement,box=document.querySelector('#pp-analytics-choice'),trigger=document.querySelector('#pp-an-trigger');
  if(!box||!trigger)return;
@@ -8,6 +8,8 @@
  const auto=localAuto||productionAuto;
  const optoutKey='pp-analytics-optout-v1';
  let optedOut=false;try{optedOut=localStorage.getItem(optoutKey)==='1';}catch{}
+ const visitorKey='pp-analytics-browser-v1',approvalKey='pp-analytics-metrics-optin-v1';
+ let visitor=null,documentPage='',documentViewSent=false;
  const key='pp-analytics-tab-v1',allow=box.querySelector('#pp-an-allow'),decline=box.querySelector('#pp-an-decline'),status=box.querySelector('#pp-an-status');
  const registry=['hero-experience','beyond-design','why-partner','white-label-partnership','how-we-work','testimonials','faq','project-handoff','site-footer'];
  const sectionSelector=registry.map(id=>'#'+id).join(',');
@@ -16,6 +18,16 @@
  const savedMatch=/^(?:(pending|withdraw|expired|paused):)?([a-f0-9]{64})$/.exec(saved);
  let permission=savedMatch?.[1]||'',token=savedMatch?.[2]||'',active=false,busy=false,generation=0,queue=[],seq=0,page='',started=0,lastActivity=0,lastTick=0,lastPointer=0,lastFlush=0,timer=0,flushing=false,source=null,abort=null,retryAt=0;
  const reached=new Set(),progress=new Map(),states=new Map();
+ function browserVisitor(create=false){
+  try{
+   const saved=JSON.parse(localStorage.getItem(visitorKey)||'null');
+   if(saved&&/^[a-f0-9]{64}$/.test(saved.id||'')&&Number.isFinite(saved.expires)&&saved.expires>Date.now())return saved.id;
+   if(!create)return null;
+   const record={id:random(32),expires:Date.now()+90*86400000};
+   localStorage.setItem(visitorKey,JSON.stringify(record));
+   return JSON.parse(localStorage.getItem(visitorKey)||'null')?.id===record.id?record.id:null;
+  }catch{return null;}
+ }
  const persist=v=>{try{sessionStorage.setItem(key,v);}catch{}};
  const saveOptout=value=>{optedOut=value;try{if(value)localStorage.setItem(optoutKey,'1');else localStorage.removeItem(optoutKey);}catch{}};
  const remember=mode=>{permission=mode;persist(token?(mode?mode+':':'')+token:'declined');};
@@ -114,7 +126,7 @@
   const data=await r.json();if(data.ok!==true)throw Error('Analytics request not confirmed');return data;
  }
  function timed(payload){const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);return post(payload,false,c.signal).finally(()=>clearTimeout(t));}
- function stop(){active=false;generation++;clearInterval(timer);timer=0;queue=[];abort?.abort();abort=null;flushing=false;reached.clear();progress.clear();states.clear();}
+ function stop(){active=false;documentViewSent=false;generation++;clearInterval(timer);timer=0;queue=[];abort?.abort();abort=null;flushing=false;reached.clear();progress.clear();states.clear();}
  async function flush(keepalive=false){
   if(!active||flushing||!queue.length||performance.now()<retryAt)return;
   const stamp=generation,batch=queue.slice(0,40);flushing=true;abort=new AbortController();const c=abort,t=setTimeout(()=>c.abort(),10000);
@@ -131,8 +143,10 @@
  }
  function start(){
   if(!enabled||active)return;
-  active=true;generation++;seq=0;page=random(16);source=readSource();started=lastTick=performance.now();lastActivity=-Infinity;lastFlush=started;retryAt=0;lastPointer=0;
-  consentUI(false);sample();timer=setInterval(()=>{sample();if(queue.length>=20||performance.now()-lastFlush>=10000)void flush();},5000);
+  active=true;generation++;page=documentPage||(documentPage=random(16));source=readSource();started=lastTick=performance.now();lastActivity=-Infinity;lastFlush=started;retryAt=0;lastPointer=0;
+  consentUI(false);
+  if(!documentViewSent){enqueue('page_view',{id:'page'},{id:page});documentViewSent=true;}
+  sample();void flush();timer=setInterval(()=>{sample();if(queue.length>=20||performance.now()-lastFlush>=10000)void flush();},5000);
  }
  function setBusy(v){busy=v;allow.disabled=v;decline.disabled=v;allow.hidden=!enabled||permission==='withdraw';}
  async function grant(){
@@ -140,8 +154,9 @@
   setBusy(true);showStatus('Saving your choice…');
   try{
    if(permission==='expired'&&token){token='';}
+   visitor=browserVisitor(true);
    if(!token)token=random(32);remember('pending');
-   try{await timed({action:'grant',token});}catch(e){if(e.status!==410)throw e;token=random(32);remember('pending');await timed({action:'grant',token});}
+   try{await timed({action:'grant',token,visitor});}catch(e){if(e.status!==410)throw e;token=random(32);remember('pending');await timed({action:'grant',token,visitor});}
    if(!localAuto&&optedOut){remember('withdraw');setBusy(false);await withdraw();return;}
    remember('');start();showStatus('Analytics enabled.');
   }catch(e){if(e.status===410){remember('expired');showStatus('Permission expired. Allow again to renew, or withdraw.');}else showStatus('Could not enable analytics. You may decline or retry.');}
@@ -149,17 +164,17 @@
  }
  async function withdraw(){
   if(busy)return;stop();if(!localAuto)saveOptout(true);if(token)remember('withdraw');setBusy(true);
-  try{if(token){await timed({action:'revoke',token});token='';}remember('');showStatus('Analytics disabled.');consentUI(false);}
+  try{visitor=visitor||browserVisitor(false);if(token||visitor){await timed({action:'revoke',token:token||random(32),visitor});token='';}try{localStorage.removeItem(visitorKey);sessionStorage.removeItem(approvalKey);}catch{}visitor=null;remember('');showStatus('Analytics disabled.');consentUI(false);}
   catch{showStatus('Collection stopped. Deletion not confirmed; retry withdrawal.');}
   finally{setBusy(false);}
  }
  allow.hidden=!enabled||permission==='withdraw';
- if(!enabled&&!token)return;
+ if(!enabled&&!token&&!browserVisitor(false))return;
  if(!globalThis.crypto?.getRandomValues||!window.fetch||!window.AbortController)return;
  trigger.hidden=localAuto;
  const footer=document.querySelector('#pp-an-footer');if(footer)footer.hidden=localAuto;
  trigger.addEventListener('click',()=>consentUI(box.hidden));
- allow.addEventListener('click',()=>{if(active){consentUI(false);return;}saveOptout(false);void grant();});
+ allow.addEventListener('click',()=>{if(active){consentUI(false);return;}saveOptout(false);try{sessionStorage.setItem(approvalKey,'1');}catch{}void grant();});
  decline.addEventListener('click',()=>void withdraw());
  document.addEventListener('click',click,true);
  document.addEventListener('pointermove',pointer,{passive:true});
@@ -169,12 +184,13 @@
  // Consent is tab-scoped and expires at the server, not a persistent tracking cookie.
  // Never open a privacy panel automatically, including error states.
  consentUI(false);
- if(token&&(permission==='withdraw'||(!localAuto&&optedOut)))void withdraw();
- else if(enabled&&(localAuto||(!optedOut&&saved!=='declined'&&(productionAuto||(token&&!permission)))))void grant();
+ let manualApproved=false;try{manualApproved=sessionStorage.getItem(approvalKey)==='1';}catch{}
+ if((token||browserVisitor(false))&&(permission==='withdraw'||(!localAuto&&optedOut)))void withdraw();
+ else if(enabled&&(localAuto||(!optedOut&&saved!=='declined'&&(productionAuto||(token&&!permission&&manualApproved)))))void grant();
  else if(optedOut||saved==='declined')showStatus('Analytics disabled.');
  window.addEventListener('storage',e=>{
   if(e.key===optoutKey&&!localAuto&&e.newValue==='1'){
-   optedOut=true;stop();if(token){remember('withdraw');void withdraw();}
+   optedOut=true;stop();if(token||visitor||browserVisitor(false)){if(token)remember('withdraw');void withdraw();}
   }
  });
 })();

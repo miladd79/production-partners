@@ -22,4 +22,18 @@ check(pp_analytics_duration(65000)==='1m 5s','duration formatting');
 check(pp_analytics_source(['label'=>'Google','medium'=>'cpc'])===['label'=>'Google','medium'=>'cpc'],'coarse source');
 try{pp_analytics_source(['label'=>'Google','host'=>'private.example']);check(false,'raw host rejected');}catch(InvalidArgumentException){check(true,'raw host rejected');}
 try{pp_analytics_source(['label'=>'person@example.com']);check(false,'raw source rejected');}catch(InvalidArgumentException){check(true,'raw source rejected');}
+$page=array_replace($e,['id'=>$e['page'],'type'=>'page_view','section'=>'page','state'=>'default','element'=>'section','x'=>null,'y'=>null]);
+check(pp_analytics_event($page)===$page,'explicit page view');
+check(rejects(array_replace($page,['id'=>str_repeat('c',32)])),'page event key equals document key');
+check(rejects(array_replace($page,['section'=>'faq'])),'page view cannot pollute section reach');
+check(rejects(array_replace($page,['x'=>10])),'page view has no coordinates');
+check(rejects(array_replace($page,['type'=>'reach'])),'page pseudo section not a heatmap target');
+check(pp_analytics_visitor_hash(null)===null,'unidentified browser remains unknown');
+check(pp_analytics_country_code('ca')==='CA','valid ISO country');
+check(pp_analytics_country_code('XX')===null&&pp_analytics_country_code('T1')===null&&pp_analytics_country_code('ZZ')===null,'unknown or non-country codes rejected');
+check(pp_analytics_request_country(['HTTP_CF_IPCOUNTRY'=>'CA'],'production')===null,'untrusted header rejected');
+check(pp_analytics_request_country(['GEOIP_COUNTRY_CODE'=>'CA'],'local')===null,'loopback has no invented location');
+check(pp_analytics_request_country(['GEOIP_COUNTRY_CODE'=>'CA'],'production')==='CA','trusted server geo variable');
+check(pp_analytics_request_country(['PP_GEO_COUNTRY'=>['CA'],'MM_COUNTRY_CODE'=>'GB'],'production')==='GB','invalid value falls back to valid server variable');
+check(pp_analytics_country_label(null,'local')==='Local test'&&pp_analytics_country_label(null,'production')==='Unknown','accurate missing geography labels');
 echo "$n checks passed.\n";
