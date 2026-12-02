@@ -17,9 +17,17 @@
  const id=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
  const error=s=>{err.textContent=s||'';err.hidden=!s;};
  function receipts(){
-  if(!opened||busy||ackInFlight||!ref||document.hidden||!document.hasFocus()||thread.hidden)return;
+  if(!opened||panel.inert||busy||ackInFlight||!ref||document.hidden||!document.hasFocus()||thread.hidden)return;
   const box=messages.getBoundingClientRect();
-  const ids=Array.from(messages.querySelectorAll('[data-incoming-unread]')).filter(n=>{const r=n.getBoundingClientRect();return r.height>0&&r.bottom>box.top&&r.top<box.bottom&&!seen.has(n.dataset.messageId);}).slice(0,100).map(n=>n.dataset.messageId);
+  const top=Math.max(box.top,viewport?.offsetTop??0);
+  const bottom=Math.min(box.bottom,(viewport?.offsetTop??0)+(viewport?.height??innerHeight));
+  const left=Math.max(box.left,viewport?.offsetLeft??0);
+  const right=Math.min(box.right,(viewport?.offsetLeft??0)+(viewport?.width??innerWidth));
+  if(bottom<=top||right<=left)return;
+  const ids=Array.from(messages.querySelectorAll('[data-incoming-unread]')).filter(n=>{
+   const r=n.getBoundingClientRect();
+   return r.height>0&&r.bottom>top&&r.top<bottom&&r.right>left&&r.left<right&&!seen.has(n.dataset.messageId);
+  }).slice(0,100).map(n=>n.dataset.messageId);
   if(!ids.length)return;
   const current=ref;ackInFlight=true;api({action:'read',reference:current,ids}).then(()=>{if(ref===current)ids.forEach(id=>seen.add(id));}).catch(e=>{if(e.resetChat&&ref===current&&!busy){resetConversation();ready=false;refresh();}}).finally(()=>{ackInFlight=false;});
  }
@@ -133,7 +141,7 @@
   showPanel();
   focused.focus({preventScroll:true});
  });
- const resizePanel=()=>{if(panel.open)sizeFullscreenPanel();};
+ const resizePanel=()=>{if(panel.open){sizeFullscreenPanel();queueReceipts();}};
  viewport?.addEventListener('resize',resizePanel);
  viewport?.addEventListener('scroll',resizePanel);
  start.addEventListener('submit',async e=>{e.preventDefault();if(!ready)return;const f=new FormData(start);if(await write({action:'start',name:f.get('name'),email:f.get('email'),phone:f.get('phone'),notice:f.get('notice')==='on',telegram_notice:'telegram-support-v1',marketing_email:f.get('marketing_email')==='on',marketing_notice:'chat-email-v2'},start)){start.reset();send.elements.body.focus({preventScroll:true});}});
@@ -142,6 +150,7 @@
  window.addEventListener('pp-chat-notification-change',()=>{if(!busy){++epoch;request?.abort();refresh();}});
  window.addEventListener('pp-chat-push-refresh',()=>{if(!busy)refresh();});
  window.addEventListener('pp-chat-open',()=>{if(!opened)toggle(true);else refresh();});
+ panel.addEventListener('transitionend',e=>{if(e.target===panel)queueReceipts();});
  messages.addEventListener('scroll',queueReceipts,{passive:true});window.addEventListener('focus',queueReceipts);
  root.hidden=false;if(new URLSearchParams(location.search).get('chat')==='open')toggle(true);else refresh();
 })();

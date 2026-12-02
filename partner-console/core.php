@@ -59,7 +59,7 @@ function pp_reserve_attempt(PDO $db, string $username, string $ip): bool {
     try {
         $allowed = true;
         foreach ($buckets as $key=>$limit) {
-            pp_query($db,'INSERT IGNORE INTO admin_login_attempts (bucket_key,window_started,attempts) VALUES (?,UTC_TIMESTAMP(),0)',[$key]);
+            pp_query($db,'INSERT INTO admin_login_attempts (bucket_key,window_started,attempts) VALUES (?,UTC_TIMESTAMP(),0) ON DUPLICATE KEY UPDATE bucket_key=bucket_key',[$key]);
             $row = pp_query($db,'SELECT attempts,window_started<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 15 MINUTE) AS expired FROM admin_login_attempts WHERE bucket_key=? FOR UPDATE',[$key])->fetch();
             if ((int)$row['expired']) { pp_query($db,'UPDATE admin_login_attempts SET window_started=UTC_TIMESTAMP(),attempts=0 WHERE bucket_key=?',[$key]); $row['attempts']=0; }
             if ((int)$row['attempts'] >= $limit) $allowed=false;

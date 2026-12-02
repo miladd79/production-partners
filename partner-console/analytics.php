@@ -160,7 +160,7 @@ function pp_analytics_rate(PDO $db,string $ip):void{
     $key=hash_hmac('sha256','analytics:'.$ip,pp_env('PP_CONSOLE_KEY'));
     $db->beginTransaction();
     try{
-        pp_query($db,'INSERT IGNORE INTO analytics_rate_limits(bucket_key,window_started,attempts) VALUES (?,UTC_TIMESTAMP(),0)',[$key]);
+        pp_query($db,'INSERT INTO analytics_rate_limits(bucket_key,window_started,attempts) VALUES (?,UTC_TIMESTAMP(),0) ON DUPLICATE KEY UPDATE bucket_key=bucket_key',[$key]);
         $row=pp_query($db,'SELECT attempts,window_started<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 MINUTE) expired FROM analytics_rate_limits WHERE bucket_key=? FOR UPDATE',[$key])->fetch();
         if((int)$row['expired']){pp_query($db,'UPDATE analytics_rate_limits SET window_started=UTC_TIMESTAMP(),attempts=0 WHERE bucket_key=?',[$key]);$row['attempts']=0;}
         if((int)$row['attempts']>=120)throw new OverflowException('Rate limited');

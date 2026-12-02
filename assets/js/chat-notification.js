@@ -177,7 +177,10 @@
    try{const r=await fetch('/partner-console/chat-api.php?mode=notification',{credentials:'same-origin',cache:'no-store',signal:request.signal});if(ticket!==epoch)return;if(r.status===401||r.status===403){stopped=true;pushActive=false;pendingSound=null;setUnread(0);return;}if(r.ok){const data=await r.json();if(ticket===epoch){observe(data.latest_incoming);setUnread(data.unread);if(!document.hidden)verifyPush();}}}catch{}finally{if(ticket===epoch)schedule();}
   }
   function reconcile(){clearTimeout(timer);++epoch;request?.abort();poll();}
-  document.addEventListener('visibilitychange',reconcile);window.addEventListener('pp-chat-notification-change',reconcile);window.addEventListener('pp-chat-push-refresh',reconcile);poll();verifyPush(true);
+  // Navigating away also hides the document. Use the background interval
+  // instead of starting a request from a document that may be unloading.
+  function visibilityChanged(){if(document.hidden)schedule();else reconcile();}
+  document.addEventListener('visibilitychange',visibilityChanged);window.addEventListener('pp-chat-notification-change',reconcile);window.addEventListener('pp-chat-push-refresh',reconcile);poll();verifyPush(true);
  }
  syncUI();
 })();

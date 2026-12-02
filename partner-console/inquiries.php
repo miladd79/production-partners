@@ -91,7 +91,9 @@ function pp_inquiry_create(PDO $db,array $data,string $ip,string $ua): array {
     for($attempt=0;$attempt<5;$attempt++) {
     $db->beginTransaction();
     try {
-        pp_query($db,'INSERT IGNORE INTO inquiry_rate_limits(bucket_key,window_started,attempts) VALUES (?,UTC_TIMESTAMP(),0)',[$bucket]);
+        // Acquire the exclusive lock directly. INSERT IGNORE on an existing row
+        // permits concurrent shared locks that deadlock on the following read.
+        pp_query($db,'INSERT INTO inquiry_rate_limits(bucket_key,window_started,attempts) VALUES (?,UTC_TIMESTAMP(),0) ON DUPLICATE KEY UPDATE bucket_key=bucket_key',[$bucket]);
         $limit=pp_query($db,'SELECT attempts,window_started<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 15 MINUTE) AS expired FROM inquiry_rate_limits WHERE bucket_key=? FOR UPDATE',[$bucket])->fetch();
         if ((int)$limit['expired']) { pp_query($db,'UPDATE inquiry_rate_limits SET window_started=UTC_TIMESTAMP(),attempts=0 WHERE bucket_key=?',[$bucket]); $limit['attempts']=0; }
         $existing=pp_inquiry_existing($db,$key,$hash);
@@ -104,7 +106,9 @@ function pp_inquiry_create(PDO $db,array $data,string $ip,string $ua): array {
         $db->commit(); return ['reference'=>$reference,'created'=>true];
     } catch(Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
-        if ($e instanceof PDOException && ($e->errorInfo[1]??null)===1062) {
+        $driverCode=$e instanceof PDOException?(int)($e->errorInfo[1]??0):0;
+        if ($driverCode===1213 && $attempt<4) continue; // MariaDB rolled back the transaction.
+        if ($driverCode===1062) {
             $existing=pp_inquiry_existing($db,$key,$hash); if ($existing!==null) return ['reference'=>$existing,'created'=>false];
             if ($attempt<4) continue; // unique reference collision: retry with fresh random code
         }

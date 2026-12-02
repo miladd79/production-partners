@@ -137,7 +137,7 @@ function pp_chat_rate(PDO $db,string $kind,string $key,int $max): void {
     $bucket=hash_hmac('sha256','chat:'.$kind.':'.$key,$secret);
     $db->beginTransaction();
     try{
-        pp_query($db,'INSERT IGNORE INTO chat_rate_limits(bucket_key,window_started,attempts) VALUES (?,UTC_TIMESTAMP(),0)',[$bucket]);
+        pp_query($db,'INSERT INTO chat_rate_limits(bucket_key,window_started,attempts) VALUES (?,UTC_TIMESTAMP(),0) ON DUPLICATE KEY UPDATE bucket_key=bucket_key',[$bucket]);
         $r=pp_query($db,'SELECT attempts,window_started<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 MINUTE) AS expired FROM chat_rate_limits WHERE bucket_key=? FOR UPDATE',[$bucket])->fetch();
         if((int)$r['expired']){pp_query($db,'UPDATE chat_rate_limits SET attempts=0,window_started=UTC_TIMESTAMP() WHERE bucket_key=?',[$bucket]);$r['attempts']=0;}
         if((int)$r['attempts'] >= $max)throw new OverflowException('Please wait before trying again.');
