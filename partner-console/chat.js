@@ -33,12 +33,23 @@
    let b=link.querySelector('[data-chat-unread]');
    if(total>0){if(!b){b=node('span','crm-count');b.setAttribute('data-chat-unread','');link.append(b);}b.textContent=String(total);}else b?.remove();
   }
+  function presenceLabel(p){
+   if(p?.online)return 'Online';
+   if(!p?.last_seen_at)return 'Last seen unavailable';
+   const date=new Date(p.last_seen_at);if(!Number.isFinite(date.getTime()))return 'Last seen unavailable';
+   const zone='America/Toronto',day=new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'short',day:'numeric'});
+   const clock=new Intl.DateTimeFormat('en-CA',{timeZone:zone,hour:'numeric',minute:'2-digit'});
+   const today=day.format(date)===day.format(new Date());
+   return 'Last seen '+(today?'today':day.format(date))+' at '+clock.format(date);
+  }
   function render(d){
    rows=d.list;q('[data-lc-total]').textContent=String(d.unread);sidebarUnread(d.unread);renderList();
    const c=d.conversation;
    q('[data-lc-empty]').hidden=!!c;q('[data-lc-thread]').hidden=!c;
    if(!c){if(selected){selected=null;pending=null;sig='';seen.clear();messages.replaceChildren();form.reset();q('[data-lc-profile-dialog]').close();delete el.dataset.screen;renderList();}return;}
-   for(const [k,v] of Object.entries({name:c.name,'profile-name':c.name,avatar:c.name.slice(0,1).toUpperCase(),'header-avatar':c.name.slice(0,1).toUpperCase(),email:c.email,phone:c.phone,reference:c.reference,state:c.status==='waiting'?'Waiting for reply':c.status==='active'?'Active conversation':'Conversation'}))q('[data-lc-'+k+']').textContent=v;
+   for(const [k,v] of Object.entries({name:c.name,'profile-name':c.name,avatar:c.name.slice(0,1).toUpperCase(),'header-avatar':c.name.slice(0,1).toUpperCase(),email:c.email,phone:c.phone,reference:c.reference,state:presenceLabel(c.presence)}))q('[data-lc-'+k+']').textContent=v;
+   q('[data-lc-state]').dataset.online=String(c.presence?.online===true);
+   q('[data-lc-state]').title=c.presence?.last_seen_at?'Last confirmed presence · Toronto time':'';
    form.hidden=false;
    const key=c.reference+':'+c.messages.map(m=>m.id+':'+Number(m.read)).join(',');
    if(key!==sig){

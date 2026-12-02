@@ -35,6 +35,6 @@ try{
     }
     if($c){pp_chat_fallback($db,(int)$c['id']);$c=pp_query($db,'SELECT * FROM chat_conversations WHERE id=? AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY)',[$c['id']])->fetch();}
     $list=pp_query($db,"SELECT public_id,name,status,unread_admin,updated_at,waiting_since,(SELECT body FROM chat_messages WHERE conversation_id=c.id ORDER BY id DESC LIMIT 1) AS last_message FROM chat_conversations c WHERE updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY) ORDER BY updated_at DESC,id DESC LIMIT 100")->fetchAll();
-    $detail=$c?array_merge(pp_chat_snapshot($db,$c),['name'=>$c['name'],'phone'=>$c['phone'],'email'=>$c['email'],'waiting_since'=>$c['waiting_since']?str_replace(' ','T',$c['waiting_since']).'Z':null,'unread_admin'=>(int)$c['unread_admin']]):null;
+    $detail=$c?array_merge(pp_chat_snapshot($db,$c),['name'=>$c['name'],'phone'=>$c['phone'],'email'=>$c['email'],'waiting_since'=>$c['waiting_since']?str_replace(' ','T',$c['waiting_since']).'Z':null,'unread_admin'=>(int)$c['unread_admin'],'presence'=>pp_chat_presence($c)]):null;
     pp_chat_json(200,['list'=>$list,'conversation'=>$detail,'unread'=>(int)pp_query($db,'SELECT COALESCE(SUM(unread_admin),0) FROM chat_conversations WHERE updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY)')->fetchColumn()]);
 }catch(Throwable $e){pp_chat_failure($e);}

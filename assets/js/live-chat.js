@@ -1,8 +1,15 @@
 (()=>{
  const root=document.querySelector('[data-pp-chat]');if(!root||document.documentElement.dataset.heatmapPreview==='1'||window.top!==window.self)return;
  const q=s=>root.querySelector(s),launch=q('.pp-chat-launch'),panel=q('.pp-chat-panel'),start=q('[data-chat-start]'),thread=q('[data-chat-thread]'),send=q('[data-chat-send]'),messages=q('[data-chat-messages]'),err=q('[data-chat-error]'),loading=q('[data-chat-loading]');
- let opened=false,ready=false,busy=false,timer=0,request=null,epoch=0,ref=null,signature='',pending=null,hideTimer=0,wa=null,ackInFlight=false,seen=new Set(),receiptFrame=0;
- const endpoint='/api/chat/index.php';
+ let opened=false,ready=false,busy=false,timer=0,request=null,epoch=0,ref=null,signature='',pending=null,hideTimer=0,wa=null,ackInFlight=false,seen=new Set(),receiptFrame=0,activeConversation=false,unreadCount=0;
+ const endpoint='/api/chat/index.php',badge=q('.pp-chat-unread'),announcement=q('[data-chat-announcement]');
+ function updateUnread(value){
+  const count=Number.isSafeInteger(value)&&value>=0?value:0;
+  if(count!==unreadCount){announcement.textContent=count?count+' unread support '+(count===1?'message':'messages'):'';unreadCount=count;}
+  badge.hidden=count===0;badge.textContent=count>99?'99+':String(count);
+  root.toggleAttribute('data-unread',count>0);
+  launch.setAttribute('aria-label',(opened?'Minimize live chat':'Open live chat')+(count?' — '+count+' unread '+(count===1?'message':'messages'):''));
+ }
  const id=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
  const error=s=>{err.textContent=s||'';err.hidden=!s;};
  function receipts(){
@@ -15,6 +22,7 @@
  function queueReceipts(){cancelAnimationFrame(receiptFrame);receiptFrame=requestAnimationFrame(receipts);}
  function render(data){
   ready=true;loading.hidden=true;const c=data.conversation;wa=c?.whatsapp||data.whatsapp||null;
+  activeConversation=!!c;updateUnread(c?.unread_visitor??0);
   start.hidden=!!c;thread.hidden=!c;
   if(!c){ref=null;signature='';pending=null;seen.clear();send.reset();messages.querySelectorAll('.pp-chat-message').forEach(n=>n.remove());return;}
   if(ref!==c.reference){ref=c.reference;signature='';pending=null;seen.clear();send.reset();}
@@ -32,24 +40,28 @@
   }
   send.hidden=false;queueReceipts();
  }
- async function api(payload,signal){
-  const options={credentials:'same-origin',cache:'no-store',signal};
-  if(payload){options.method='POST';options.headers={'Content-Type':'application/json'};options.body=JSON.stringify(payload);}
-  const r=await fetch(endpoint,options),d=await r.json();if(!r.ok)throw Error(d.error||'Unable to connect.');return d;
+ async function api(payload,signal,summary=false){
+  const options={credentials:'same-origin',cache:'no-store',signal,headers:{}};
+  if(!document.hidden)options.headers['X-PP-Chat-Presence']='1';
+  if(payload){options.method='POST';options.headers['Content-Type']='application/json';options.body=JSON.stringify(payload);}
+  const r=await fetch(endpoint+(summary?'?mode=status':''),options),d=await r.json();if(!r.ok)throw Error(d.error||'Unable to connect.');return d;
  }
- function schedule(){clearTimeout(timer);if(opened&&!document.hidden)timer=setTimeout(refresh,3500);}
+ function schedule(){clearTimeout(timer);if(!document.hidden)timer=setTimeout(refresh,opened?3500:activeConversation?8000:30000);}
  async function refresh(){
-  if(!opened||document.hidden||busy){schedule();return;}
-  const ticket=++epoch;request?.abort();request=new AbortController();
-  try{const data=await api(null,request.signal);if(ticket===epoch&&opened){render(data);error('');}}
+  if(document.hidden||busy){schedule();return;}
+  const summary=!opened,ticket=++epoch;request?.abort();request=new AbortController();
+  try{const data=await api(null,request.signal,summary);if(ticket===epoch&&!document.hidden){
+    if(summary&&!opened){activeConversation=data.active===true;updateUnread(data.unread_visitor);}
+    else if(!summary&&opened){render(data);error('');}
+  }}
   catch(e){if(e.name!=='AbortError'&&ticket===epoch&&opened){loading.hidden=true;error(e.message||'Connection unavailable. Retrying…');}}
   finally{if(ticket===epoch)schedule();}
  }
  function toggle(value){
-  opened=value;launch.setAttribute('aria-expanded',String(value));launch.setAttribute('aria-label',value?'Minimize live chat':'Open live chat');
+  opened=value;launch.setAttribute('aria-expanded',String(value));updateUnread(unreadCount);
   clearTimeout(hideTimer);clearTimeout(timer);
   if(value){panel.hidden=false;panel.inert=false;requestAnimationFrame(()=>{if(opened){root.setAttribute('data-open','');q('[data-chat-close]').focus({preventScroll:true});}});refresh();}
-  else{root.removeAttribute('data-open');panel.inert=true;launch.focus({preventScroll:true});hideTimer=setTimeout(()=>{if(!opened)panel.hidden=true;},290);if(!busy){++epoch;request?.abort();}}
+  else{root.removeAttribute('data-open');panel.inert=true;launch.focus({preventScroll:true});hideTimer=setTimeout(()=>{if(!opened)panel.hidden=true;},290);if(!busy){++epoch;request?.abort();refresh();}else schedule();}
  }
  async function write(payload,form){
   if(busy)return false;busy=true;clearTimeout(timer);++epoch;request?.abort();error('');
@@ -62,7 +74,7 @@
  root.addEventListener('keydown',e=>{if(e.key==='Escape'&&opened){e.stopPropagation();toggle(false);}});
  start.addEventListener('submit',async e=>{e.preventDefault();if(!ready)return;const f=new FormData(start);if(await write({action:'start',name:f.get('name'),email:f.get('email'),phone:f.get('phone'),notice:f.get('notice')==='on',marketing_email:f.get('marketing_email')==='on'},start)){start.reset();send.elements.body.focus({preventScroll:true});}});
  send.addEventListener('submit',async e=>{e.preventDefault();const body=send.elements.body.value.trim();if(!body)return;if(!pending||pending.body!==body)pending={body,request_id:id()};if(await write({action:'send',reference:ref,...pending},send)){pending=null;send.reset();messages.scrollTop=messages.scrollHeight;}});
- document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(timer);if(!busy){++epoch;request?.abort();}}else if(opened)refresh();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(timer);if(!busy){++epoch;request?.abort();}}else refresh();});
  messages.addEventListener('scroll',queueReceipts,{passive:true});window.addEventListener('focus',queueReceipts);
- root.hidden=false;
+ root.hidden=false;refresh();
 })();

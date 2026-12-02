@@ -15,3 +15,9 @@ chat_check(pp_chat_text(' hello ',6000)==='hello','trim message');
 foreach(["\0",str_repeat('a',6001),''] as $bad){try{pp_chat_text($bad,6000);throw new RuntimeException('Invalid message accepted');}catch(InvalidArgumentException){echo "PASS rejects invalid message\n";}}
 putenv('PP_CHAT_WHATSAPP_NUMBER=invalid');chat_check(pp_chat_whatsapp()===null,'invalid WhatsApp config');
 putenv('PP_CHAT_WHATSAPP_NUMBER=14165550104');chat_check(pp_chat_whatsapp()==='https://wa.me/14165550104','valid WhatsApp config');
+
+putenv('PP_CHAT_WHATSAPP_NUMBER');
+chat_check(pp_chat_whatsapp()==='https://wa.me/14163034256','default footer WhatsApp destination');
+chat_check(pp_chat_presence(['visitor_last_seen_at'=>gmdate('Y-m-d H:i:s')])['online']===true,'recent presence');
+chat_check(pp_chat_presence(['visitor_last_seen_at'=>gmdate('Y-m-d H:i:s',time()-60)])['online']===false,'expired presence');
+chat_check(pp_chat_presence(['visitor_last_seen_at'=>null])===['online'=>false,'last_seen_at'=>null],'unknown historic presence');

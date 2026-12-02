@@ -42,8 +42,25 @@ function pp_chat_retention_migrate(PDO $db): void {
     $db->exec("UPDATE chat_conversations SET status='active',waiting_since=NULL WHERE status='resolved'");
     pp_query($db,'INSERT IGNORE INTO schema_migrations(version) VALUES (?)',['14.1.002']);
 }
+function pp_chat_presence_migrate(PDO $db): void {
+    if(pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['14.1.003'])->fetchColumn())return;
+    $db->exec("ALTER TABLE chat_conversations ADD COLUMN IF NOT EXISTS visitor_last_seen_at DATETIME NULL");
+    pp_query($db,'INSERT IGNORE INTO schema_migrations(version) VALUES (?)',['14.1.003']);
+}
 function pp_chat_ready(PDO $db): bool {
-    return (bool)pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['14.1.002'])->fetchColumn();
+    return (bool)pp_query($db,'SELECT version FROM schema_migrations WHERE version=?',['14.1.003'])->fetchColumn();
+}
+// Presence is separate from the retention clock.
+function pp_chat_touch_presence(PDO $db,int $id): void {
+    pp_query($db,"UPDATE chat_conversations SET visitor_last_seen_at=UTC_TIMESTAMP() WHERE id=? AND updated_at>DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 DAY) AND (visitor_last_seen_at IS NULL OR visitor_last_seen_at<=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 4 SECOND))",[$id]);
+}
+function pp_chat_presence(array $c): array {
+    $last=$c['visitor_last_seen_at']??null;
+    $seen=$last?strtotime($last.' UTC'):false;
+    return ['online'=>$seen!==false&&$seen>=time()-30,'last_seen_at'=>$seen!==false?gmdate('Y-m-d\TH:i:s\Z',$seen):null];
+}
+function pp_chat_unread_visitor(PDO $db,int $id): int {
+    return (int)pp_query($db,"SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND sender='admin' AND read_at IS NULL",[$id])->fetchColumn();
 }
 function pp_chat_prune(PDO $db,int $limit=100): int {
     // Preserve the separate contact record. Never delete a conversation whose contact copy is missing.
@@ -70,8 +87,8 @@ function pp_chat_enabled(): bool {
     return (pp_local()&&!$forwarded) || (pp_https() && getenv('PP_CHAT_ENABLED')==='1');
 }
 function pp_chat_whatsapp(): ?string {
-    $n=getenv('PP_CHAT_WHATSAPP_NUMBER');
-    return is_string($n)&&preg_match('/\A[1-9][0-9]{7,14}\z/',$n)?'https://wa.me/'.$n:null;
+    require_once dirname(__DIR__).'/config/chat-contact.php';
+    return pp_chat_contact_url();
 }
 function pp_chat_token(mixed $v): bool {return is_string($v)&&preg_match('/\A[a-f0-9]{64}\z/',$v)===1;}
 function pp_chat_request_id(mixed $v): string {
@@ -156,7 +173,7 @@ function pp_chat_fallback(PDO $db,int $id): void {
     }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 }
 function pp_chat_snapshot(PDO $db,array $c): array {
-    return ['reference'=>$c['public_id'],'status'=>$c['status'],'messages'=>pp_chat_messages($db,(int)$c['id']),'whatsapp'=>pp_chat_whatsapp()];
+    return ['reference'=>$c['public_id'],'status'=>$c['status'],'messages'=>pp_chat_messages($db,(int)$c['id']),'unread_visitor'=>pp_chat_unread_visitor($db,(int)$c['id']),'whatsapp'=>pp_chat_whatsapp()];
 }
 function pp_chat_json(int $status,array $payload): never {
     http_response_code($status);echo json_encode($payload,JSON_INVALID_UTF8_SUBSTITUTE|JSON_UNESCAPED_UNICODE);exit;

@@ -98,3 +98,6 @@
 
 .lc-contacts [hidden]{display:none!important}
 @media(max-width:520px){.lc-contacts table,.lc-contacts tbody{display:table!important}.lc-contacts tbody{display:table-row-group!important}.lc-contacts thead{display:table-header-group!important}.lc-contacts tr{display:table-row!important}.lc-contacts td,.lc-contacts th{display:table-cell!important;position:static!important}.lc-contacts tr[hidden]{display:none!important}}
+
+.lc-person [data-lc-state][data-online=true]{color:var(--green);font-weight:650}
+.lc-person [data-lc-state][data-online=true]::before{content:"";display:inline-block;width:7px;height:7px;margin-right:5px;vertical-align:1px;border-radius:50%;background:#56b777;box-shadow:0 0 0 2px #56b77726}

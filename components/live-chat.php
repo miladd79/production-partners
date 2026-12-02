@@ -1,14 +1,14 @@
 <?php
 $chatPhone=preg_replace('/[^+0-9]/','',$site['phone']??'');
-$chatWa=getenv('PP_CHAT_WHATSAPP_NUMBER');
-$chatWa=is_string($chatWa)&&preg_match('/\A[1-9][0-9]{7,14}\z/',$chatWa)?'https://wa.me/'.$chatWa:'';
+require_once __DIR__.'/../config/chat-contact.php';
+$chatWa=pp_chat_contact_url();
 ?>
 <div class="pp-chat" data-pp-chat hidden>
   <section class="pp-chat-panel" id="pp-chat-panel" aria-labelledby="pp-chat-title" inert hidden>
     <header class="pp-chat-head">
       <span class="pp-chat-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4V4Z"/><path d="M8 9h8m-8 4h5"/></svg></span>
       <div class="pp-chat-title"><strong id="pp-chat-title">Let's talk.</strong><span>Production Partners</span></div>
-      <?php if($chatWa): ?><a href="<?=e($chatWa)?>" target="_blank" rel="noopener noreferrer" title="WhatsApp" aria-label="Contact on WhatsApp"><svg viewBox="0 0 24 24"><path d="M20 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20l1.2-4.2A8.5 8.5 0 1 1 20 11.5Z"/><path d="m8 7 2 3-1 1c1 2 2 3 4 4l1-1 3 2c-1 3-5 1-7-1s-4-6-2-8Z"/></svg></a><?php endif; ?>
+      <?php if($chatWa): ?><a class="pp-chat-wa" href="<?=e($chatWa)?>" target="_blank" rel="noopener noreferrer" title="WhatsApp" aria-label="Contact on WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.6a8.6 8.6 0 0 1-12.8 7.5L3 20.5l1.5-4.6A8.6 8.6 0 1 1 20.5 11.6Z"/><path d="m8 7 2 3-1 1c1 2 2 3 4 4l1-1 3 2c-1 3-5 1-7-1s-4-6-2-8Z"/></svg></a><?php else: ?><button class="pp-chat-wa" type="button" disabled title="WhatsApp is not configured" aria-label="WhatsApp is not configured"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.6a8.6 8.6 0 0 1-12.8 7.5L3 20.5l1.5-4.6A8.6 8.6 0 1 1 20.5 11.6Z"/><path d="m8 7 2 3-1 1c1 2 2 3 4 4l1-1 3 2c-1 3-5 1-7-1s-4-6-2-8Z"/></svg></button><?php endif; ?>
       <?php if($chatPhone): ?><a href="tel:<?=e($chatPhone)?>" title="Call us" aria-label="Call us"><svg viewBox="0 0 24 24"><path d="m7 3 4 5-3 3a15 15 0 0 0 5 5l3-3 5 4-2 4C9 21 3 15 3 5Z"/></svg></a><?php endif; ?>
       <button type="button" data-chat-close aria-label="Minimize chat"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
     </header>
@@ -39,5 +39,6 @@ $chatWa=is_string($chatWa)&&preg_match('/\A[1-9][0-9]{7,14}\z/',$chatWa)?'https:
   <button class="pp-chat-launch" type="button" aria-label="Open live chat" aria-controls="pp-chat-panel" aria-expanded="false">
     <svg class="pp-chat-launch-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 5h22v17H15l-7 5v-5H5V5Z"/><path d="M10 12h12m-12 5h8"/></svg><svg class="pp-chat-x" viewBox="0 0 32 32" aria-hidden="true"><path d="m9 9 14 14M23 9 9 23"/></svg>
     <span class="pp-chat-unread" hidden aria-hidden="true"></span>
+    <span class="pp-chat-sr" data-chat-announcement aria-live="polite"></span>
   </button>
 </div>
