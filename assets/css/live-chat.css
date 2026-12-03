@@ -107,12 +107,13 @@
 .pp-chat-panel:modal .pp-chat-head{padding:max(9px,env(safe-area-inset-top)) var(--chat-right) 9px var(--chat-left)}
 .pp-chat-panel:modal .pp-chat-head [data-chat-close]{width:44px;height:44px}
 .pp-chat-panel:not(:modal) .pp-chat-close-icon,.pp-chat-panel:modal .pp-chat-minimize-icon{display:none}
-.pp-chat-panel:modal :is(.pp-chat-start,.pp-chat-messages,.pp-chat-compose,.pn-visitor-panel,.pp-chat-foot){
+.pp-chat-panel:modal :is(.pp-chat-start,.pp-chat-messages,.pp-chat-compose,.pp-chat-foot){
  padding-left:var(--chat-left);padding-right:var(--chat-right);
 }
 .pp-chat-panel:modal .pp-chat-foot{padding-bottom:max(8px,env(safe-area-inset-bottom))}
 :root[data-motion=off] :is(.pp-chat-launch,.pp-chat-panel[open]),:root[data-motion=off] .pp-chat-panel:modal::backdrop{transition:none}
 @media(prefers-reduced-motion:reduce){.pp-chat-launch,.pp-chat-panel,.pp-chat-panel:modal,.pp-chat-panel:modal::backdrop{transition:none}.pp-chat-launch::before,.pp-chat-launch::after{animation:none!important}}
+@media(max-width:380px){.pp-chat .pp-chat-head{gap:4px;padding-inline:8px}.pp-chat .pp-chat-head a,.pp-chat .pp-chat-head button{width:28px}.pp-chat .pp-chat-title strong{font-size:15px}}
 
 .pp-chat-receipt{font-size:15px;font-weight:700;line-height:1;letter-spacing:-4px;padding-right:4px;opacity:.72}
 .pp-chat-receipt[data-read="true"]{color:#86c6ff;opacity:1}

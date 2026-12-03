@@ -11,7 +11,7 @@
  const baseTitle=document.title,storageKey='pp-chat-notify-v2:'+scope,markKey=storageKey+':last';
  const defaults={sound:true,background:true,title:true,desktop:false};
  function stored(){try{const p=JSON.parse(localStorage.getItem(storageKey)||'{}');return Object.fromEntries(Object.entries(defaults).map(([k,v])=>[k,typeof p?.[k]==='boolean'?p[k]:v]));}catch{return {...defaults};}}
- let prefs=stored(),unread=0,context=null,buffer=null,loading=null,soundFile=null,pendingSound=null,lastPlayed=0,active=false,pushActive=false,reg=null,checking=false,lastCheck=0,apiState=null,stopped=false,desktopBusy=false;
+ let prefs=admin?stored():{...defaults,desktop:true},unread=0,context=null,buffer=null,loading=null,soundFile=null,pendingSound=null,lastPlayed=0,active=false,pushActive=false,reg=null,checking=false,lastCheck=0,apiState=null,stopped=false,desktopBusy=false,visitorPrompted=false;
  const endpoint=admin?'/partner-console/chat-api.php?mode=push':'/api/chat/index.php?mode=push';
  const workerPath=admin?'/partner-console/chat-push-sw.js':'/chat-push-sw.js',workerScope=admin?'/partner-console/':'/';
  const permission=()=>typeof Notification==='undefined'?'unsupported':Notification.permission;
@@ -21,13 +21,13 @@
  function updateTitle(){document.title=prefs.title&&unread>0?'('+ (unread>99?'99+':unread)+') '+baseTitle:baseTitle;}
  function setUnread(n){unread=Number.isSafeInteger(n)&&n>=0?n:0;updateTitle();if(admin){const link=document.querySelector('.live-side a[href="?page=chat"]');if(link){let badge=link.querySelector('[data-chat-unread]');if(unread){if(!badge){badge=document.createElement('span');badge.className='crm-count';badge.setAttribute('data-chat-unread','');link.append(badge);}badge.textContent=String(unread);}else badge?.remove();}const mobile=document.querySelector('[data-pp-mobile-chat]');if(mobile){const count=mobile.querySelector('[data-pp-mobile-unread]');if(count){count.hidden=unread===0;count.textContent=unread>99?'99+':String(unread);}mobile.setAttribute('aria-label','Live Chat'+(unread?', '+unread+' unread messages':''));}}}
  function syncUI(){
+  if(!admin){updateTitle();return;}
   document.querySelectorAll('[data-pn-pref]').forEach(n=>{n.checked=!!prefs[n.dataset.pnPref];});
   document.querySelectorAll('[data-pn-desktop]').forEach(n=>{
    n.disabled=desktopBusy||!desktopSupported()||(!admin&&!active);n.textContent=desktopBusy?'Working…':prefs.desktop&&permission()==='granted'?'Disable desktop notifications':'Enable desktop notifications';
   });
   document.querySelectorAll('[data-pn-retry]').forEach(n=>{n.hidden=!(prefs.desktop&&permission()==='granted'&&!pushActive&&pushSupported()&&(admin||active));n.disabled=desktopBusy;});
   document.querySelectorAll('[data-pn-state]').forEach(n=>{n.dataset.state=pushActive?'push':prefs.desktop&&permission()==='granted'?'browser':'off';n.textContent=pushActive?'Web Push enabled':prefs.desktop&&permission()==='granted'?'Browser alerts enabled':permission()==='denied'?'Blocked by browser':!desktopSupported()?'Not supported':'Desktop alerts off';});
-  document.querySelectorAll('[data-pn-toggle]').forEach(n=>{n.dataset.enabled=String(prefs.desktop&&permission()==='granted');});
   document.querySelectorAll('[data-pn-audio]').forEach(n=>{const ready=context?.state==='running'&&!!buffer;const label=!prefs.sound?'Message sound disabled in Settings':ready?'Message sound enabled':'Enable message sound';n.dataset.ready=String(ready);n.dataset.soundOff=String(!prefs.sound);n.setAttribute('aria-label',label);n.setAttribute('title',label);n.disabled=!prefs.sound;});
   updateTitle();
  }
@@ -77,7 +77,7 @@
  const observe=tracker((id,source)=>{
   queueSound(id);
   if(admin&&!document.hidden)toast();
-  if(source!=='push'&&prefs.desktop&&!pushActive&&((document.hidden&&prefs.background)||(admin&&!inChat())))claim(id,()=>browserAlert(id));
+  if(source!=='push'&&prefs.desktop&&permission()==='granted'&&!pushActive&&((document.hidden&&prefs.background)||(admin&&!inChat())))claim(id,()=>browserAlert(id));
  });
  async function requestPush(method='GET',data=null){
   const opts={method,credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}};
@@ -103,12 +103,36 @@
   return r;
  }
  const keyBytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
+ async function subscribePush(r,sub){
+  await waitActive(r);
+  const key=keyBytes(apiState.public_key);
+  if(sub){const existing=sub.options.applicationServerKey;if(existing&&Array.from(new Uint8Array(existing)).join(',')!==Array.from(key).join(',')){await sub.unsubscribe();sub=null;}}
+  sub??=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+  await requestPush('POST',{action:'subscribe',subscription:sub.toJSON()});
+ }
  async function verifyPush(force=false){
   if(checking||desktopBusy||!prefs.desktop||permission()!=='granted'||(!admin&&!active)||!pushSupported())return;
   if(!force&&Date.now()-lastCheck<60000)return;
   checking=true;lastCheck=Date.now();
-  try{reg=await registration();apiState=await requestPush();const sub=await reg?.pushManager.getSubscription();const registered=!!(apiState.available&&sub&&(await requestPush('POST',{action:'check',subscription:sub.toJSON()})).registered);pushActive=!!(registered&&prefs.desktop&&(admin||active)&&permission()==='granted');}
+  try{
+   apiState=await requestPush();
+   reg=await registration(!admin&&apiState.available&&active);
+   const sub=await reg?.pushManager.getSubscription();
+   let registered=!!(apiState.available&&sub&&(await requestPush('POST',{action:'check',subscription:sub.toJSON()})).registered);
+   if(!admin&&active&&permission()==='granted'&&apiState.available&&reg&&!registered){
+    await subscribePush(reg,sub);
+    registered=true;
+   }
+   pushActive=!!(registered&&prefs.desktop&&(admin||active)&&permission()==='granted');
+  }
   catch{pushActive=false;}finally{checking=false;syncUI();}
+ }
+ async function requestVisitorDesktop(){
+  if(admin||!desktopSupported())return;
+  if(permission()==='granted'){verifyPush(true);return;}
+  if(permission()!=='default'||visitorPrompted)return;
+  visitorPrompted=true;
+  try{if(await Notification.requestPermission()==='granted')verifyPush(true);}catch{}
  }
  async function toggleDesktop(retry=false){
   if(desktopBusy||(!admin&&!active))return;
@@ -131,13 +155,10 @@
    try{
     apiState=await requestPush();
     if(pushSupported()){
-     reg=await registration(true);await waitActive(reg);
+     reg=await registration(true);
      if(apiState.available){
-      let sub=await reg.pushManager.getSubscription();
-      const key=keyBytes(apiState.public_key);
-      if(sub){const existing=sub.options.applicationServerKey;if(existing&&Array.from(new Uint8Array(existing)).join(',')!==Array.from(key).join(',')){await sub.unsubscribe();sub=null;}}
-      sub??=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
-      await requestPush('POST',{action:'subscribe',subscription:sub.toJSON()});pushActive=true;
+      await subscribePush(reg,await reg.pushManager.getSubscription());
+      pushActive=true;
      }
     }
     feedback(pushActive?'Web Push enabled. Keep the delivery worker running.':'Browser alerts enabled. Web Push runtime is unavailable; open tabs use polling.');
@@ -146,24 +167,23 @@
   finally{desktopBusy=false;syncUI();}
  }
  function setActive(value){const changed=active!==!!value;active=!!value;if(!active&&!admin){pushActive=false;lastCheck=0;}if(active)verifyPush(changed);syncUI();}
- const api={tracker,play,observe,setUnread,setActive,background:()=>prefs.background};
+ const api={tracker,play,observe,setUnread,setActive,requestVisitorDesktop,background:()=>prefs.background};
  window.PPChatNotification=api;
  if(document.documentElement.dataset.heatmapPreview==='1'||window.top!==window.self)return;
  void preload();
  document.addEventListener('pointerdown',unlock,{passive:true,capture:true});document.addEventListener('keydown',unlock,true);
  document.addEventListener('click',unlock,true);
- document.addEventListener('change',e=>{const key=e.target.dataset?.pnPref;if(!Object.hasOwn(defaults,key)||key==='desktop')return;prefs[key]=e.target.checked;save();window.dispatchEvent(new Event('pp-chat-notification-change'));});
- document.addEventListener('click',e=>{
+ if(admin)document.addEventListener('change',e=>{const key=e.target.dataset?.pnPref;if(!Object.hasOwn(defaults,key)||key==='desktop')return;prefs[key]=e.target.checked;save();window.dispatchEvent(new Event('pp-chat-notification-change'));});
+ if(admin)document.addEventListener('click',e=>{
   if(e.target.closest?.('[data-pn-audio]')){unlock();return;}
   if(e.target.closest?.('[data-pn-toast-dismiss]')){const node=document.querySelector('[data-pn-inbox-toast]');if(node)node.hidden=true;return;}
   if(e.target.closest?.('[data-pn-desktop]')){void toggleDesktop();return;}
   if(e.target.closest?.('[data-pn-retry]')){void toggleDesktop(true);return;}
   if(e.target.closest?.('[data-pn-test]')){unlock();if(loading)loading.then(play);else play();if(prefs.desktop&&permission()==='granted')browserAlert('test',true);feedback('Test requested. Sound and desktop alerts depend on browser permission.');return;}
-  const toggle=e.target.closest?.('[data-pn-toggle]');if(toggle){const panel=document.querySelector('[data-pn-panel]');if(panel){panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));syncUI();}}
  });
  // Settings is replaced via AJAX; synchronize only when a new preferences panel is inserted.
  if(admin&&typeof MutationObserver==='function')new MutationObserver(records=>{if(records.some(r=>Array.from(r.addedNodes).some(n=>n.nodeType===1&&(n.matches?.('[data-pn-settings]')||n.querySelector?.('[data-pn-settings]')))))syncUI();}).observe(document.body,{childList:true,subtree:true});
- window.addEventListener('storage',e=>{if(e.key===storageKey){prefs=stored();if(!prefs.sound)pendingSound=null;if(!prefs.desktop)pushActive=false;syncUI();window.dispatchEvent(new Event('pp-chat-notification-change'));}});
+ if(admin)window.addEventListener('storage',e=>{if(e.key===storageKey){prefs=stored();if(!prefs.sound)pendingSound=null;if(!prefs.desktop)pushActive=false;syncUI();window.dispatchEvent(new Event('pp-chat-notification-change'));}});
  if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{
   if(e.data?.type==='pp-chat-push'&&e.data.scope===scope&&prefs.desktop){observe(e.data.id,'push');window.dispatchEvent(new Event('pp-chat-push-refresh'));}
   if(!admin&&e.data?.type==='pp-chat-open')openChat();

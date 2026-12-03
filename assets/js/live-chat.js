@@ -132,7 +132,7 @@
   catch(e){if(e.resetChat){resetConversation();ready=false;if(opened){loading.hidden=false;start.hidden=true;}}error(e.message||'Message could not be sent. Try again.');return false;}
   finally{controls.forEach(n=>n.disabled=false);if(form===send)composer.lock(false);busy=false;if(!ready&&opened)refresh();else schedule();}
  }
- launch.addEventListener('click',()=>toggle(!opened));closeButton.addEventListener('click',()=>toggle(false));
+ launch.addEventListener('click',()=>{if(!opened&&activeConversation)notify?.requestVisitorDesktop();toggle(!opened);});closeButton.addEventListener('click',()=>toggle(false));
  panel.addEventListener('cancel',e=>{e.preventDefault();toggle(false);});
  root.addEventListener('keydown',e=>{if(e.key==='Escape'&&opened){e.preventDefault();e.stopPropagation();toggle(false);}});
  fullscreen.addEventListener('change',()=>{
@@ -144,7 +144,7 @@
  const resizePanel=()=>{if(panel.open){sizeFullscreenPanel();queueReceipts();}};
  viewport?.addEventListener('resize',resizePanel);
  viewport?.addEventListener('scroll',resizePanel);
- start.addEventListener('submit',async e=>{e.preventDefault();if(!ready)return;const f=new FormData(start);if(await write({action:'start',name:f.get('name'),email:f.get('email'),phone:f.get('phone'),notice:f.get('notice')==='on',telegram_notice:'telegram-support-v1',marketing_email:f.get('marketing_email')==='on',marketing_notice:'chat-email-v2'},start)){start.reset();send.elements.body.focus({preventScroll:true});}});
+ start.addEventListener('submit',async e=>{e.preventDefault();if(!ready||busy)return;notify?.requestVisitorDesktop();const f=new FormData(start);if(await write({action:'start',name:f.get('name'),email:f.get('email'),phone:f.get('phone'),notice:f.get('notice')==='on',telegram_notice:'telegram-support-v1',marketing_email:f.get('marketing_email')==='on',marketing_notice:'chat-email-v2'},start)){start.reset();send.elements.body.focus({preventScroll:true});}});
  send.addEventListener('submit',async e=>{e.preventDefault();const body=send.elements.body.value.trim(),attachment=composer.get();if(!ref||composer.recording()||(!body&&!attachment))return;if(!pending||pending.body!==body||pending.attachment!==attachment)pending={body,attachment,request_id:id()};const focus=document.activeElement===send.elements.body,current=ref;if(await write({action:'send',reference:ref,...pending},send)){pending=null;composer.reset();send.reset();messages.scrollTop=messages.scrollHeight;}if(focus&&opened&&ref===current&&!document.hidden&&(document.activeElement===document.body||send.contains(document.activeElement)))send.elements.body.focus({preventScroll:true});});
  document.addEventListener('visibilitychange',()=>{if(document.hidden){composer.suspend();media.stopAudio(messages);clearTimeout(timer);if(!busy){++epoch;request?.abort();refresh();}}else refresh();});
  window.addEventListener('pp-chat-notification-change',()=>{if(!busy){++epoch;request?.abort();refresh();}});

@@ -36,3 +36,58 @@ test('settings controls, gesture permissions, cross-tab deduplication and scoped
  assert.ok(js.includes('navigator.locks.request'));assert.ok(js.includes("source!=='push'"));assert.ok(js.includes('localStorage.setItem(key,id)'));
  assert.ok(js.includes('baseTitle'));assert.ok(js.includes("action:'check'"));
 });
+
+test('visitor defaults ignore saved opt-outs and provision push after permission and registration',async()=>{
+ const markup=read('components/live-chat.php');
+ assert.doesNotMatch(markup,/data-pn-|chat-notification-preferences\.php/);
+ const document={title:'Landing',hidden:false,documentElement:{dataset:{}},addEventListener(){}};
+ const window={isSecureContext:true,PushManager:class {},addEventListener(){}};window.top=window;window.self=window;
+ let prompts=0,resolvePermission,subscription=null,worker=null,shown=0;
+ class Notification {
+  static permission='default';
+  static requestPermission(){prompts++;return new Promise(resolve=>{resolvePermission=resolve;});}
+ }
+ const calls=[];
+ const serviceWorker={
+  addEventListener(){},
+  getRegistration:async()=>worker,
+  register:async(path,{scope})=>{
+   assert.equal(path,'/chat-push-sw.js');assert.equal(scope,'/');
+   worker={active:{},pushManager:{
+    getSubscription:async()=>subscription,
+    subscribe:async options=>{
+     assert.equal(options.userVisibleOnly,true);
+     subscription={options,toJSON:()=>({endpoint:'https://example.invalid/fixture'})};
+     return subscription;
+    }
+   },showNotification:async()=>{shown++;}};
+   return worker;
+  }
+ };
+ const fetch=async(url,options)=>{
+  if(url.includes('.mp3'))return {ok:true,arrayBuffer:async()=>new ArrayBuffer(1)};
+  calls.push(options.method==='POST'?JSON.parse(options.body).action:'status');
+  return {ok:true,json:async()=>({available:true,public_key:'AQ'})};
+ };
+ const storage={getItem:()=>JSON.stringify({sound:false,background:false,title:false,desktop:false}),setItem(){}};
+ new Function('window','document','location','navigator','localStorage','fetch','Notification',js)(
+  window,document,{pathname:'/'},{serviceWorker},storage,fetch,Notification);
+ const controller=window.PPChatNotification;
+ assert.equal(controller.background(),true);
+ controller.setUnread(2);
+ assert.equal(document.title,'(2) Landing');
+ assert.equal(prompts,0);
+ controller.requestVisitorDesktop();
+ controller.requestVisitorDesktop();
+ assert.equal(prompts,1);
+ Notification.permission='granted';
+ resolvePermission('granted');
+ await new Promise(setImmediate);
+ assert.deepEqual(calls,[]);
+ controller.setActive(true);
+ await new Promise(setImmediate);
+ assert.deepEqual(calls,['status','subscribe']);
+ document.hidden=true;
+ controller.observe('10');controller.observe('11');
+ assert.equal(shown,0,'polling does not duplicate working Web Push');
+});

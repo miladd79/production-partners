@@ -1,4 +1,4 @@
-/* Browser-specific preferences, shared with the visitor popover and console. */
+/* Browser-specific Partner Console preferences. */
 .pn-options{--pn-bg:var(--chat-bg,var(--surface));--pn-line:var(--chat-line,var(--line));--pn-muted:var(--chat-muted,var(--muted));--pn-accent:var(--chat-focus,var(--green));display:grid;gap:10px;min-width:0}
 .pn-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .pn-heading strong{font-size:15px}.pn-state{font-size:10px;color:var(--pn-muted);border:1px solid var(--pn-line);padding:4px 8px;border-radius:20px}
@@ -8,12 +8,8 @@
 .pn-options input[type=checkbox]{appearance:auto;width:17px;height:17px;flex:none;accent-color:var(--pn-accent);margin:0}
 .pn-actions{display:flex;gap:7px;flex-wrap:wrap}.pn-button{border:1px solid var(--pn-line);border-radius:8px;color:inherit;background:transparent;padding:9px 10px;cursor:pointer;font:inherit;font-size:11px;min-height:36px}
 .pn-button:hover{border-color:var(--pn-accent)}.pn-button:disabled{opacity:.55;cursor:not-allowed}.pn-feedback:empty{display:none}
-.pn-visitor-panel{flex:none;padding:11px 12px;border-bottom:1px solid var(--chat-line);background:var(--chat-bg);max-height:min(350px,48dvh);overflow-y:auto;overscroll-behavior:contain}
-.pp-chat-head [data-pn-toggle][data-enabled=true]{color:#a6c5a5;background:#344b3b}
-.pp-chat .pn-options>label{padding:7px}.pp-chat .pn-heading strong{font-size:13px}.pp-chat .pn-hint{font-size:10px}.pn-console-card{max-width:760px}
-@media(max-width:380px){.pp-chat .pp-chat-head{gap:4px;padding-inline:8px}.pp-chat .pp-chat-head a,.pp-chat .pp-chat-head button{width:28px}.pp-chat .pp-chat-title strong{font-size:15px}}
-
-.pn-options [hidden],.pn-visitor-panel[hidden]{display:none!important}
+.pn-console-card{max-width:760px}
+.pn-options [hidden]{display:none!important}
 
 /* Persistent console notification status; independent of the Live Chat module. */
 .pn-audio{white-space:nowrap;min-height:32px;font-size:11px}.pn-audio[data-ready=true]{color:var(--green)}
